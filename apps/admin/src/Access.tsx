@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, startTransition, useEffect, useState } from "react";
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { Fingerprint, Key } from "@phosphor-icons/react";
 import { request } from "./client";
@@ -6,7 +6,8 @@ import { Brand } from "./Brand";
 import { Button } from "./Button";
 import styles from "./Access.module.css";
 
-const Workspace = lazy(() => import("./Workspace").then(({ Workspace }) => ({ default: Workspace })));
+const loadWorkspace = () => import("./Workspace");
+const Workspace = lazy(() => loadWorkspace().then(({ Workspace }) => ({ default: Workspace })));
 type Session = { signedIn: boolean; enrolled: boolean };
 
 async function authenticateDevice(register: boolean, secret?: string) {
@@ -36,9 +37,10 @@ export function Access() {
 		setBusy(true);
 		setError("");
 		try {
+			void loadWorkspace().catch(() => {});
 			await authenticateDevice(redeem || !session?.enrolled, secret);
 			setRedeem(false);
-			setSession({ signedIn: true, enrolled: true });
+			startTransition(() => setSession({ signedIn: true, enrolled: true }));
 		} catch (cause) {
 			setError(
 				cause instanceof Error && cause.name === "NotAllowedError"
@@ -54,7 +56,13 @@ export function Access() {
 
 	if (session?.signedIn)
 		return (
-			<Suspense fallback={<p>Opening workspace…</p>}>
+			<Suspense
+				fallback={
+					<main className={styles.screen} aria-busy="true">
+						<Brand />
+					</main>
+				}
+			>
 				<Workspace
 					onBackup={() => authenticateDevice(true)}
 					onSignOut={async () => {
@@ -65,6 +73,12 @@ export function Access() {
 			</Suspense>
 		);
 
+	if (!session && !error)
+		return (
+			<main className={styles.screen} aria-busy="true">
+				<Brand />
+			</main>
+		);
 	const setup = session && (!session.enrolled || redeem);
 	return (
 		<main className={styles.screen}>

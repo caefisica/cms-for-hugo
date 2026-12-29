@@ -1,35 +1,30 @@
-import { useEffect, useState } from "react";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import { request, title, type Document } from "./client";
 import { frontMatter } from "./frontMatter";
 import styles from "./Preview.module.css";
 
 export function Preview({ draft }: { draft: Document }) {
-	const [html, setHtml] = useState<string | null>();
-	const [error, setError] = useState("");
+	const attachments = draft.resources.map((file) => file.id);
+	const { data: html } = useSuspenseQuery({
+		queryKey: ["preview", draft.id, draft.source, attachments],
+		queryFn: () =>
+			request<string | null>("pages/" + draft.id + "/preview", "POST", {
+				source: draft.source,
+				attachments,
+			}).catch(() => false as const),
+		gcTime: 0,
+	});
+
 	const meta = frontMatter(draft.source);
-
-	useEffect(() => {
-		let active = true;
-		request<string | null>("pages/" + draft.id + "/preview", "POST", {
-			source: draft.source,
-			attachments: draft.resources.map((file) => file.id),
-		})
-			.then((result) => {
-				if (active) setHtml(result);
-			})
-			.catch(() => {
-				if (active) setError("Hugo could not render this draft. Showing Markdown instead.");
-			});
-		return () => {
-			active = false;
-		};
-	}, [draft]);
-
-	if (error || html === null)
+	if (!html)
 		return (
 			<section className={styles.preview}>
-				<p>{error || "Markdown preview · The Hugo theme and shortcodes render during the site build."}</p>
+				<p>
+					{html === false
+						? "Hugo could not render this draft. Showing Markdown instead."
+						: "Markdown preview · The Hugo theme and shortcodes render during the site build."}
+				</p>
 				<h1>{String(meta?.fields.get("title")?.value ?? title(draft))}</h1>
 				<Markdown
 					components={{
@@ -44,7 +39,6 @@ export function Preview({ draft }: { draft: Document }) {
 				</Markdown>
 			</section>
 		);
-	if (!html) return <p>Rendering preview…</p>;
 	return (
 		<iframe
 			className={styles.frame}

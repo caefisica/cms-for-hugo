@@ -1,0 +1,139 @@
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { request, type Document, type Resource } from "./client";
+import { articleQuery, libraryQuery } from "./queries";
+import { Compare } from "./Compare";
+import { Editor } from "./Editor";
+import type { Action } from "./PublishBar";
+
+export function Article({ initial }: { initial: Document }) {
+	const client = useQueryClient();
+	const navigate = useNavigate();
+	const [page, setPage] = useState(initial);
+	const [draft, setDraft] = useState(initial);
+	const [revision, setRevision] = useState<Document>();
+	const key = "draft:" + initial.id;
+	const [message, setMessage] = useState("");
+	const [busy, setBusy] = useState(false);
+
+	const dirty = draft.source !== page.source || JSON.stringify(draft.resources) !== JSON.stringify(page.resources);
+	async function run(task: () => Promise<void>) {
+		setBusy(true);
+		setMessage("");
+		try {
+			await task();
+		} catch (cause) {
+			setMessage(cause instanceof Error ? cause.message : "Request failed");
+		} finally {
+			setBusy(false);
+		}
+	}
+
+	useBlocker({
+		shouldBlockFn: () => {
+			if (busy) return true;
+			if (!dirty) return false;
+			if (!confirm("Discard unsaved changes?")) return true;
+			sessionStorage.removeItem(key);
+			return false;
+		},
+		enableBeforeUnload: dirty,
+	});
+
+	useEffect(() => {
+		const cached = sessionStorage.getItem(key);
+		if (!cached) return;
+		const recovered = JSON.parse(cached) as Document;
+		if (recovered.draft === initial.draft && confirm("Recover the changes from this tab?")) {
+			setDraft({ ...initial, source: recovered.source, resources: recovered.resources });
+		} else sessionStorage.removeItem(key);
+	}, [key, initial]);
+
+	function load(doc: Document) {
+		client.setQueryData(articleQuery(doc.id).queryKey, doc);
+		const { source, resources, history, ...summary } = doc;
+		client.setQueryData(libraryQuery.queryKey, (library) => {
+			if (!library) return;
+			const pages = library.pages.map((item) => (item.id === doc.id ? summary : item));
+			pages.sort((a, b) => (b.updated ?? "").localeCompare(a.updated ?? "") || a.path.localeCompare(b.path));
+			return { ...library, pages };
+		});
+		setPage(doc);
+		setDraft(doc);
+	}
+
+	async function compare(id: string) {
+		setRevision(await request<Document>("pages/" + page.id + "?revision=" + id));
+	}
+
+	async function update(action: Action) {
+		if (action === "unpublish" && !confirm("Remove the published page and keep the draft?")) return;
+		const path = "pages/" + page.id;
+		const token = { live: page.live, draft: page.draft };
+		if (action === "save") {
+			const attachments = draft.resources.map((file) => file.id);
+			load(await request<Document>(path, "PUT", { ...token, source: draft.source, attachments }));
+			sessionStorage.removeItem("draft:" + page.id);
+			setMessage("Draft saved");
+		} else {
+			load(await request<Document>(path + "/" + action, "POST", token));
+			setMessage(
+				action === "publish"
+					? "Published to the Hugo target. Site visibility depends on the next build and front matter."
+					: "Unpublished",
+			);
+		}
+	}
+
+	useEffect(() => {
+		if (!dirty || busy || revision || message) return;
+		try {
+			sessionStorage.setItem("draft:" + draft.id, JSON.stringify(draft));
+		} catch {
+			setMessage("Browser recovery unavailable. Save the draft manually.");
+			return;
+		}
+		const timer = window.setTimeout(() => void run(() => update("save")), 5000);
+		return () => window.clearTimeout(timer);
+	}, [draft, dirty, busy, revision, message]);
+
+	async function upload(file: File) {
+		const form = new FormData();
+		form.set("file", file);
+		const resource = await request<Resource>("resources", "POST", form);
+		setDraft({ ...draft, resources: [...draft.resources.filter((item) => item.filename !== file.name), resource] });
+	}
+
+	return (
+		<>
+			<Editor
+				page={page}
+				draft={draft}
+				onBack={() => void navigate({ to: "/" })}
+				message={message}
+				busy={busy}
+				dirty={dirty}
+				onChange={(doc) => {
+					setDraft(doc);
+					setMessage("");
+				}}
+				onAction={(action) => run(() => update(action))}
+				onRestore={(id) => run(() => compare(id))}
+				onUpload={(file) => run(() => upload(file))}
+			/>
+			{revision && draft && (
+				<Compare
+					current={draft}
+					revision={revision}
+					close={() => setRevision(undefined)}
+					restore={() => {
+						setDraft({ ...draft, source: revision.source, resources: revision.resources });
+						setMessage("");
+						setRevision(undefined);
+					}}
+				/>
+			)}
+		</>
+	);
+}

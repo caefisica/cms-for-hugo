@@ -3,7 +3,7 @@
 	grid-template-columns: 230px minmax(0, 1fr);
 }
 
-button.item:hover {
+a.item:hover {
 	background: var(--tint);
 }
 
@@ -38,6 +38,7 @@ button.item:hover {
 }
 
 .item {
+	text-decoration: none;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 130px 110px;
 	width: 100%;
@@ -65,7 +66,7 @@ button.item:hover {
 	margin-left: 12px;
 }
 
-.entry button {
+.entry a {
 	min-width: 0;
 }
 
@@ -73,7 +74,7 @@ button.item:hover {
 	margin-top: 16px;
 }
 
-button.item > span:first-child {
+a.item > span:first-child {
 	font-size: 14px;
 	color: var(--ink);
 	font-weight: 600;

@@ -1,3 +1,4 @@
+import { metadata } from "./metadata.js";
 import { publicationQueue } from "./schedule.js";
 import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
@@ -45,7 +46,14 @@ function apiError(code: string, message: string, status: number, details?: unkno
 
 function document(store: CmsStore, page: Page, revision: Revision) {
 	const resources = revision.attachments.map((id) => ({ id, filename: store.resource(id)!.filename }));
-	return { ...page, source: revision.source, resources, history: store.history(page.id) };
+	return {
+		...page,
+		...metadata(revision.source),
+		updated: revision.created,
+		source: revision.source,
+		resources,
+		history: store.history(page.id),
+	};
 }
 
 function validResources(store: CmsStore, path: string, ids: unknown): ids is string[] {
