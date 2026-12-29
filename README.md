@@ -1,8 +1,8 @@
 # cms-for-hugo
 
 CMS for Hugo is a content management system for Hugo sites. It keeps editorial
-state in SQLite, mounts the EmDash admin application, and turns published
-entries into ordinary Hugo Markdown files and page resources. Drafts stay in
+state in SQLite. Editors work directly with Markdown and front matter.
+Drafts stay in
 the CMS database; Hugo receives only published content. It runs locally or as
 a Cloudflare Worker.
 
@@ -20,21 +20,24 @@ bun run build
 bun run dev
 ```
 
-Open <http://127.0.0.1:4317/_emdash/admin/>. The server starts with the fixture
+Open <http://127.0.0.1:4317/admin/>. The server starts with the fixture
 site in `fixtures/basic-site`. Set `HUGO_SITE_DIR` to manage another Hugo site
 and `CMS_FOR_HUGO_DB` to choose the SQLite database path.
 
+Use a separate database for each site. Back up an existing database before
+upgrading. The first launch converts stored revisions to Markdown once.
+Clients must switch to the [page API](docs/publishing.md).
+
 ## What it does
 
-- Creates and edits collection content through the EmDash admin API.
-- Keeps draft, published and revision state in SQLite.
-- Uploads media and places file fields beside the Markdown as page resources.
-- Writes YAML front matter, Markdown and Hugo shortcode blocks deterministically.
-- Imports existing posts from `content/posts` without losing handwritten Markdown.
+- Imports Markdown from every section under `content/` with **Import from Hugo**.
+- Finds pages by path and filters drafts, changes and published pages.
+- Saves complete Markdown revisions and restores previous versions for review.
+- Adds uploaded resources to page bundles.
 - Detects outside edits to managed files and refuses to overwrite them silently.
 - Runs as a filesystem target or publishes the same file set to a GitHub branch.
 - Deploys to Cloudflare Workers with SQLite-backed Durable Object storage.
-- Serves a public marketing page at `/` on the Worker and protects `/_emdash`
+- Serves a public marketing page at `/` on the Worker and protects `/admin`
   with HTTP Basic authentication.
 
 ## Documentation

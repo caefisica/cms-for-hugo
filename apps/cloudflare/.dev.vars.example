@@ -4,5 +4,5 @@ GITHUB_TOKEN=
 CMS_FOR_HUGO_GITHUB_REPO=
 # Example: published-content
 CMS_FOR_HUGO_GITHUB_BRANCH=
-# Password for the admin user. The public site stays open; /_emdash is private.
+# Password for the admin user. The public site stays open; /admin is private.
 CMS_ADMIN_PASSWORD=

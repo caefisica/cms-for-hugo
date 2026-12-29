@@ -36,18 +36,24 @@ set, it uses `fixtures/basic-site`. The SQLite database path is
 `CMS_FOR_HUGO_DB`; when the variable is not set, it uses
 `.cms-for-hugo/cms.db` in this repository.
 
-Publication happens when the content API receives
-`POST /_emdash/api/content/:collection/:id/publish`. The server exports every
-published row after the state change. `POST /_emdash/api/hugo/export` exports
-the current published state without changing content.
+## Page API
 
-## Importing posts
+Use `/admin/api` as the base path. Responses wrap results in `data`.
 
-`POST /_emdash/api/hugo/import` scans `content/posts` below `HUGO_SITE_DIR`.
-Markdown files become published posts. A leaf bundle keeps its sibling files as
-page resources. The importer links the first PDF in a bundle to the `pdf` file
-field. The response lists the imported entries and the files written by the
-export that follows it.
+- `POST /import` scans local `content/` for new Markdown paths. Existing files
+  enter the CMS as live revisions. Hugo still applies front matter such as
+  `draft`. Existing sibling assets stay in place.
+- `GET /pages` lists paths and revision IDs. `GET /pages/:id` returns source,
+  resources and history. Add `?revision=ID` to read an older version.
+- `POST /pages` creates a draft from `path` and `source`. Include the
+  `content/` prefix and full filename, such as `content/blog/item/index.md`.
+- `POST /resources` takes a multipart `file`. Include its ID in the list of
+  `attachments` when saving a bundle.
+- `PUT /pages/:id` saves `source`, `attachments` and the current `draft` ID.
+  A stale draft returns HTTP 409.
+- `POST /pages/:id/publish` and `POST /pages/:id/unpublish` take the current
+  `draft` and `live` IDs. Use JSON null for an unpublished page.
+- `POST /export` writes all live revisions without changing their status.
 
 ## Outside edits
 
@@ -59,7 +65,7 @@ reconcile it intentionally before exporting again.
 
 ## GitHub target
 
-In the Node runtime, `POST /_emdash/api/hugo/publish/github` accepts this JSON
+In the Node runtime, `POST /admin/api/github` accepts this JSON
 body:
 
 ```json

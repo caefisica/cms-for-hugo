@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hashContent, parseExportManifest, type ExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
-import { assertManifestUnchanged, MANIFEST_PATH, materializeStore, staleOutputPaths } from "./export-plan.js";
+import { ExternalEditConflict, assertKnownRemovals, assertManifestUnchanged, MANIFEST_PATH, materializeStore, staleOutputPaths } from "./export-plan.js";
 import type { CmsStore } from "./store.js";
 
 function readIfExists(path: string): Uint8Array | undefined {
@@ -37,7 +37,7 @@ function removeStaleFiles(targetDir: string, previousManifest: ExportManifest | 
 	}
 }
 
-export function targetManifest(targetDir: string): ExportManifest | null {
+function targetManifest(targetDir: string): ExportManifest | null {
 	const manifestFile = join(targetDir, MANIFEST_PATH);
 	return existsSync(manifestFile) ? parseExportManifest(readFileSync(manifestFile, "utf8")) : null;
 }
@@ -52,6 +52,20 @@ export function exportStoreToHugo(store: CmsStore, targetDir: string): OutputFil
 	const previousManifest = targetManifest(targetDir);
 	if (previousManifest) assertManifestUnchanged(previousManifest, readManifestFiles(targetDir, previousManifest));
 	const files = materializeStore(store);
+	assertKnownRemovals(store, staleOutputPaths(previousManifest, files));
+	for (const file of files) {
+		let current = targetDir;
+		for (const part of file.path.split("/")) {
+			current = join(current, part);
+			if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) {
+				throw new ExternalEditConflict([file.path], []);
+			}
+		}
+		if (file.path === MANIFEST_PATH || previousManifest?.files[file.path]) continue;
+		const existing = readIfExists(current);
+		if (existing && hashContent(existing) !== hashContent(file.content)) throw new ExternalEditConflict([file.path], []);
+	}
+
 	writeFiles(targetDir, files);
 	removeStaleFiles(targetDir, previousManifest, files);
 	return files;

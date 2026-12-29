@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MANIFEST_PATH } from "./export-plan.js";
 import { exportStoreToHugo } from "./exporter.js";
 import type { CmsStore } from "./store.js";
 
@@ -51,6 +52,7 @@ export function publishStoreToGitHub(store: CmsStore, options: GitHubPublishOpti
 		git(["checkout", "--quiet", "-B", options.branch, checkoutBase], cloneDir);
 
 		const files = exportStoreToHugo(store, cloneDir);
+		git(["add", "-f", "--", MANIFEST_PATH], cloneDir);
 		const changed = git(["status", "--porcelain"], cloneDir) !== "";
 		let commit: string | null = null;
 		if (changed) {

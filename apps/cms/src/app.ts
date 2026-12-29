@@ -36,26 +36,27 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 	const app = createCmsApi(store, createNodeRuntime(options.hugoSiteDir));
 
 	const adminDist = options.adminDistDir ?? fileURLToPath(new URL("../../admin/dist", import.meta.url));
-	app.get("/_emdash/admin", (c) => c.redirect("/_emdash/admin/"));
+	app.all("/admin/api/*", (c) => c.notFound());
+	app.get("/admin", (c) => c.redirect("/admin/"));
 	app.use(
-		"/_emdash/admin/*",
+		"/admin/*",
 		serveStatic({
 			root: adminDist,
-			rewriteRequestPath: (path) => path.replace(/^\/_emdash\/admin/, "") || "/",
+			rewriteRequestPath: (path) => path.replace(/^\/admin/, "") || "/",
 		}),
 	);
-	app.get("/_emdash/admin/*", (c) => {
+	app.get("/admin/*", (c) => {
 		const index = `${adminDist}/index.html`;
 		if (!existsSync(index)) return c.text("Admin bundle is not built. Run bun run build.", 503);
 		return c.html(readFileSync(index, "utf8"));
 	});
-	app.get("/", (c) => c.redirect("/_emdash/admin/"));
+	app.get("/", (c) => c.redirect("/admin/"));
 	return app;
 }
 
 export function startCmsServer(options: CmsAppOptions & { port: number; hostname?: string }): void {
 	const app = createCmsApp(options);
 	serve({ fetch: app.fetch, port: options.port, hostname: options.hostname ?? "127.0.0.1" }, (info) => {
-		console.log(`cms-for-hugo listening at http://${info.address}:${info.port}/_emdash/admin/`);
+		console.log(`cms-for-hugo listening at http://${info.address}:${info.port}/admin/`);
 	});
 }
