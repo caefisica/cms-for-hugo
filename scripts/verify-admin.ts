@@ -67,7 +67,7 @@ try {
 	await page.getByLabel("Add block").selectOption({ label: "Heading" });
 	await page.getByLabel("Block 2").fill("## A heading");
 	await click("Write");
-	await click("Media");
+	await click("Insert media");
 	await page
 		.locator("article section input[type=file]")
 		.first()
@@ -85,13 +85,28 @@ try {
 	await page.getByText("Compare with selected revision").waitFor();
 	await click("Cancel");
 	await click("← Pages");
+	const articleLink = page.getByRole("link", { name: /My article revised/ });
+	await articleLink.waitFor();
+	const requests: string[] = [];
+	page.on("request", (request) => {
+		if (request.method() === "GET" && request.url().includes("/api/pages/")) requests.push(request.url());
+	});
+
+	await articleLink.click();
+	await page.getByLabel("Article body").waitFor();
+	await page.goBack();
+	await articleLink.waitFor();
+	await page.goForward();
+	await page.getByLabel("Article body").waitFor();
+	assert.deepEqual(requests, []);
+	await click("← Pages");
 	await click("View all pages");
 	await page.getByLabel("Select My article revised").check();
 	page.once("dialog", (dialog) => dialog.accept());
 	await click("Publish selected");
 	await page.getByText("Updated 1 pages").first().waitFor();
 	assert(existsSync(join(site, "content/posts/test/note.txt")));
-	await page.getByRole("button", { name: /My article revised/ }).waitFor();
+	await page.getByRole("link", { name: /My article revised/ }).waitFor();
 	await page.setViewportSize({ width: 375, height: 740 });
 	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 	await page.setViewportSize({ width: 1280, height: 800 });
@@ -105,7 +120,7 @@ try {
 	await page.getByText("Sign in with a passkey").waitFor();
 	assert.equal((await pages()).status(), 401);
 	await click("Sign in with a passkey");
-	await page.getByRole("button", { name: /My article revised/ }).waitFor();
+	await page.getByRole("link", { name: /My article revised/ }).waitFor();
 	assert.equal((await pages()).status(), 200);
 	await click("Team");
 	await page.getByLabel("Editor name").fill("Sam");

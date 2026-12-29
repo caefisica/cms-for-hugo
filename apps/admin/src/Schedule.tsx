@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { request, type Page } from "./client";
 import { Button } from "./Button";
 import styles from "./Schedule.module.css";
@@ -6,20 +7,24 @@ import styles from "./Schedule.module.css";
 type Job = { due: number; error: string | null } | null;
 
 export function Schedule({ page, disabled }: { page: Page; disabled: boolean }) {
-	const [job, setJob] = useState<Job>(null);
+	const client = useQueryClient();
 	const [date, setDate] = useState("");
 	const [error, setError] = useState("");
 	const path = "pages/" + page.id + "/schedule";
-	useEffect(() => {
-		request<Job>(path)
-			.then(setJob)
-			.catch((cause) => setError(String(cause)));
-	}, [path, page.draft, page.live]);
+	const queryKey = ["schedule", page.id, page.draft, page.live];
+	const {
+		data: job,
+		error: loadError,
+		isPending,
+	} = useQuery({
+		queryKey,
+		queryFn: () => request<Job>(path),
+	});
 
 	async function submit(due: number | null) {
 		try {
 			setError("");
-			setJob(await request<Job>(path, "POST", { draft: page.draft, due }));
+			client.setQueryData(queryKey, await request<Job>(path, "POST", { draft: page.draft, due }));
 		} catch (cause) {
 			setError(String(cause));
 		}
@@ -41,13 +46,13 @@ export function Schedule({ page, disabled }: { page: Page; disabled: boolean }) 
 						value={date}
 						onChange={(event) => setDate(event.target.value)}
 					/>
-					<Button disabled={disabled || !date} onClick={() => submit(new Date(date).getTime())}>
+					<Button disabled={disabled || isPending || !date} onClick={() => submit(new Date(date).getTime())}>
 						Schedule
 					</Button>
 				</>
 			)}
 			<p>Local time. Saving a new draft cancels the schedule. The server must be running.</p>
-			<p role="alert">{error}</p>
+			<p role="alert">{error || loadError?.message}</p>
 		</details>
 	);
 }

@@ -1,3 +1,4 @@
+import { Link, useNavigate } from "@tanstack/react-router";
 import { PageFinder } from "./PageFinder";
 import { Overview } from "./Overview";
 import { Media } from "./Media";
@@ -10,6 +11,8 @@ import { Button } from "./Button";
 import styles from "./PageBrowser.module.css";
 
 interface Props {
+	children: React.ReactNode;
+	editing: boolean;
 	library?: Library;
 	message: string;
 	onSignOut(): void;
@@ -23,6 +26,8 @@ interface Props {
 }
 
 export function PageBrowser({
+	children,
+	editing,
 	library,
 	message,
 	onBackup,
@@ -36,7 +41,12 @@ export function PageBrowser({
 	const [query, setQuery] = useState("");
 	const [filter, setFilter] = useState("");
 	const [folder, setFolder] = useState<string>();
-	const [view, navigate] = useState("Dashboard");
+	const go = useNavigate();
+	function navigate(next: string) {
+		if (editing) void go({ to: "/" });
+		setView(next);
+	}
+	const [view, setView] = useState("Dashboard");
 	const [sort, setSort] = useState("Updated");
 	const [offset, setOffset] = useState(0);
 	const [selected, select] = useState<string[]>([]);
@@ -93,14 +103,16 @@ export function PageBrowser({
 				groups={groups}
 				folder={folder}
 				setFolder={collection}
-				view={view}
+				view={editing ? "Pages" : view}
+				editing={editing}
 				navigate={navigate}
 				busy={busy}
 				onImport={onImport}
 				onBackup={onBackup}
 				onSignOut={onSignOut}
 			/>
-			<div className={styles.collection}>
+			{children}
+			<div hidden={editing} className={styles.collection}>
 				<header>
 					<h1>{view !== "Pages" ? view : folder === undefined ? "All pages" : folder || "Root"}</h1>
 					<PageFinder pages={library?.pages ?? []} busy={busy} onOpen={onOpen} />
@@ -179,13 +191,7 @@ export function PageBrowser({
 											}
 										/>
 									)}
-									<button
-										className={styles.item}
-										key={item.id}
-										disabled={busy}
-
-										onClick={() => onOpen(item.id)}
-									>
+									<Link className={styles.item} to="/pages/$id" params={{ id: item.id }} disabled={busy}>
 										<span>
 											{title(item)}
 											<small>{item.path.slice(8)}</small>
@@ -194,7 +200,7 @@ export function PageBrowser({
 											{status(item)}
 										</span>
 										<span>{item.updated && new Date(item.updated).toLocaleDateString()}</span>
-									</button>
+									</Link>
 								</div>
 							))}
 							{library && !pages.length && <p>{library.pages.length ? "No matching pages" : "No pages yet"}</p>}

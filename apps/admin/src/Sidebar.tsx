@@ -6,6 +6,7 @@ import { Button } from "./Button";
 import styles from "./Sidebar.module.css";
 
 interface Props {
+	editing: boolean;
 	library?: Library;
 	groups: Partial<Record<string, Page[]>>;
 	folder?: string;
@@ -19,6 +20,7 @@ interface Props {
 }
 
 export function Sidebar({
+	editing,
 	library,
 	groups,
 	folder,
@@ -67,21 +69,23 @@ export function Sidebar({
 						</button>
 					))}
 			</nav>
-			<footer data-open={expanded}>
-				{library?.canImport && (
-					<Button disabled={busy} onClick={onImport}>
-						Import from Hugo
-					</Button>
-				)}
-				<button disabled={busy} onClick={onBackup}>
-					<Key size={18} />
-					Add passkey
-				</button>
-				<button disabled={busy} onClick={onSignOut}>
-					<SignOut size={18} />
-					Sign out
-				</button>
-			</footer>
+			{!editing && (
+				<footer data-open={expanded}>
+					{library?.canImport && (
+						<Button disabled={busy} onClick={onImport}>
+							Import from Hugo
+						</Button>
+					)}
+					<button disabled={busy} onClick={onBackup}>
+						<Key size={18} />
+						Add passkey
+					</button>
+					<button disabled={busy} onClick={onSignOut}>
+						<SignOut size={18} />
+						Sign out
+					</button>
+				</footer>
+			)}
 		</aside>
 	);
 }
