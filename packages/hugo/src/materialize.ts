@@ -123,7 +123,7 @@ export function materializeHugo(items: MaterializedContentItem[], options: Mater
 		}
 	}
 
-	const manifestPath = options.manifestPath ?? ".emdash-hugo/export-manifest.json";
+	const manifestPath = options.manifestPath ?? ".cms-for-hugo/export-manifest.json";
 	const manifest: ExportManifest = {
 		version: 1,
 		mappingVersion: options.mappingVersion ?? 1,

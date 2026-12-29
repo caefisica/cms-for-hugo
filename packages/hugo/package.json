@@ -1,5 +1,5 @@
 {
-  "name": "@emdash-hugo/hugo",
+  "name": "@cms-for-hugo/hugo",
   "version": "0.1.0",
   "type": "module",
   "exports": {

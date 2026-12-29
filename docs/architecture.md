@@ -1,6 +1,6 @@
 # Architecture
 
-EmDash Hugo is a local server with three parts: the admin application, the CMS
+CMS for Hugo is a local server with three parts: the admin application, the CMS
 API and the Hugo materializer. The CMS owns editorial state. Hugo owns rendering.
 
 ## Path from edit to Hugo output
@@ -18,7 +18,7 @@ API and the Hugo materializer. The CMS owns editorial state. Hugo owns rendering
 5. [apps/cms/src/exporter.ts](../apps/cms/src/exporter.ts) reads every live
    revision and calls [packages/hugo/src/materialize.ts](../packages/hugo/src/materialize.ts).
 6. The materializer writes YAML front matter, Markdown, typed shortcode blocks,
-   page resources and `.emdash-hugo/export-manifest.json`. The manifest records
+   page resources and `.cms-for-hugo/export-manifest.json`. The manifest records
    the hash of every managed file.
 7. Hugo reads the resulting `content` tree normally. The fixture in
    [fixtures/basic-site](../fixtures/basic-site) proves the output with the real

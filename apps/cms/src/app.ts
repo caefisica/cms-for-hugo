@@ -136,7 +136,7 @@ function manifest(store: CmsStore): Record<string, unknown> {
 	const serialized = JSON.stringify(collections);
 	return {
 		version: "0.1.0",
-		siteTitle: "EmDash Hugo",
+		siteTitle: "CMS for Hugo",
 		timezone: "UTC",
 		hash: createHash("sha256").update(serialized).digest("hex").slice(0, 16),
 		collections,
@@ -170,7 +170,7 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 	api.get("/setup/status", (c) => data({ needsSetup: false }));
 	api.get("/manifest", (c) => data(manifest(store)));
 	api.get("/settings", (c) =>
-		data({ title: "EmDash Hugo", postsPerPage: 10, dateFormat: "yyyy-MM-dd", timezone: "UTC" }),
+		data({ title: "CMS for Hugo", postsPerPage: 10, dateFormat: "yyyy-MM-dd", timezone: "UTC" }),
 	);
 	api.get("/settings/domain", (c) => data({ configuredUrl: null, siteOrigin: null }));
 
@@ -389,8 +389,8 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 
 	api.post("/hugo/publish/github", async (c) => {
 		const input = await c.req.json().catch(() => ({}));
-		const repo = typeof input.repo === "string" ? input.repo : process.env.EMDASH_HUGO_GITHUB_REPO;
-		const branch = typeof input.branch === "string" ? input.branch : process.env.EMDASH_HUGO_GITHUB_BRANCH;
+		const repo = typeof input.repo === "string" ? input.repo : process.env.CMS_FOR_HUGO_GITHUB_REPO;
+		const branch = typeof input.branch === "string" ? input.branch : process.env.CMS_FOR_HUGO_GITHUB_BRANCH;
 		if (!repo || !branch) return apiError("VALIDATION", "repo and branch are required", 400);
 
 		try {
@@ -431,6 +431,6 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 export function startCmsServer(options: CmsAppOptions & { port: number; hostname?: string }): void {
 	const app = createCmsApp(options);
 	serve({ fetch: app.fetch, port: options.port, hostname: options.hostname ?? "127.0.0.1" }, (info) => {
-		console.log(`emdash-hugo listening at http://${info.address}:${info.port}/_emdash/admin/`);
+		console.log(`cms-for-hugo listening at http://${info.address}:${info.port}/_emdash/admin/`);
 	});
 }

@@ -31,13 +31,13 @@ function Boot() {
 	if (error) {
 		return (
 			<main style={{ padding: "2rem", fontFamily: "system-ui" }}>
-				<h1>EmDash Hugo failed to load</h1>
+				<h1>CMS for Hugo failed to load</h1>
 				<p>{error}</p>
 			</main>
 		);
 	}
 	if (!messages) return null;
-	return <AdminApp locale="en" messages={messages} adminBranding={{ siteName: "EmDash Hugo" }} />;
+	return <AdminApp locale="en" messages={messages} adminBranding={{ siteName: "CMS for Hugo" }} />;
 }
 
 const root = document.getElementById("admin-root");

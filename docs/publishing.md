@@ -15,16 +15,16 @@ Verify the GitHub branch target:
 bun run verify:github
 ```
 
-The command publishes to `verify/hugo-target` in `caefisica/emdash-hugo` and
-prints the URL of the proof file. Set `EMDASH_HUGO_VERIFY_REPO` and
-`EMDASH_HUGO_VERIFY_BRANCH` to use another owned repository or branch.
+The command publishes to `verify/hugo-target` in `caefisica/cms-for-hugo` and
+prints the URL of the proof file. Set `CMS_FOR_HUGO_VERIFY_REPO` and
+`CMS_FOR_HUGO_VERIFY_BRANCH` to use another owned repository or branch.
 
 ## Local target
 
 The server writes published files to `HUGO_SITE_DIR`. When the variable is not
 set, it uses `fixtures/basic-site`. The SQLite database path is
-`EMDASH_HUGO_DB`; when the variable is not set, it uses
-`.emdash-hugo/cms.db` in this repository.
+`CMS_FOR_HUGO_DB`; when the variable is not set, it uses
+`.cms-for-hugo/cms.db` in this repository.
 
 Publication happens when the content API receives
 `POST /_emdash/api/content/:collection/:id/publish`. The server exports every
@@ -41,7 +41,7 @@ export that follows it.
 
 ## Outside edits
 
-`.emdash-hugo/export-manifest.json` records each managed path and its hash. An
+`.cms-for-hugo/export-manifest.json` records each managed path and its hash. An
 export compares the manifest with the target before writing. If a managed file
 changed or disappeared outside the CMS, the API returns status 409 with
 `EXTERNAL_EDIT_CONFLICT` and does not overwrite the file. Restore the file or
@@ -64,5 +64,5 @@ the clone, commits only changed files and pushes the branch. The target
 repository must already exist, and the local git credentials must be able to
 push to it.
 
-The same values can come from `EMDASH_HUGO_GITHUB_REPO` and
-`EMDASH_HUGO_GITHUB_BRANCH` when the request body omits them.
+The same values can come from `CMS_FOR_HUGO_GITHUB_REPO` and
+`CMS_FOR_HUGO_GITHUB_BRANCH` when the request body omits them.

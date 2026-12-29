@@ -72,7 +72,7 @@ describe("materializeHugo", () => {
 		expect(String(byPath.get("content/posts/hello/index.md")?.content)).toContain('title: Hello');
 		expect(String(byPath.get("content/posts/hello/index.md")?.content)).toContain("Body");
 		expect(byPath.get("content/posts/hello/guide.pdf")?.content).toBeInstanceOf(Uint8Array);
-		expect(byPath.has(".emdash-hugo/export-manifest.json")).toBe(true);
+		expect(byPath.has(".cms-for-hugo/export-manifest.json")).toBe(true);
 	});
 });
 
@@ -94,7 +94,7 @@ describe("import and reconciliation", () => {
 			],
 			{ collections: [{ collection: "posts" }] },
 		);
-		const actual = new Map(files.filter((file) => !file.path.startsWith(".emdash-hugo/")).map((file) => [file.path, file.content]));
+		const actual = new Map(files.filter((file) => !file.path.startsWith(".cms-for-hugo/")).map((file) => [file.path, file.content]));
 		const manifest = parseExportManifest(String(files.find((file) => file.path.endsWith("export-manifest.json"))?.content));
 		expect(reconcileExport(manifest, actual).modified).toEqual([]);
 

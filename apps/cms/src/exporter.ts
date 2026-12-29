@@ -8,7 +8,7 @@ import {
 	type ExportManifest,
 	type MaterializedContentItem,
 	type OutputFile,
-} from "@emdash-hugo/hugo";
+} from "@cms-for-hugo/hugo";
 import type { CmsStore } from "./store.js";
 
 export class ExternalEditConflict extends Error {
@@ -23,7 +23,7 @@ export class ExternalEditConflict extends Error {
 	}
 }
 
-const MANIFEST_PATH = ".emdash-hugo/export-manifest.json";
+const MANIFEST_PATH = ".cms-for-hugo/export-manifest.json";
 
 function readIfExists(path: string): Uint8Array | undefined {
 	if (!existsSync(path)) return undefined;

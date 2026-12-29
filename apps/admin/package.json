@@ -1,5 +1,5 @@
 {
-  "name": "@emdash-hugo/admin",
+  "name": "@cms-for-hugo/admin",
   "private": true,
   "type": "module",
   "scripts": {

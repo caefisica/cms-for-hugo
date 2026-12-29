@@ -1,6 +1,6 @@
 node_modules/
 dist/
-.emdash-hugo/
+.cms-for-hugo/
 public/
 resources/
 .hugo_build.lock

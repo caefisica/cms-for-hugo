@@ -11,7 +11,7 @@
       },
     },
     "apps/admin": {
-      "name": "@emdash-hugo/admin",
+      "name": "@cms-for-hugo/admin",
       "dependencies": {
         "@emdash-cms/admin": "1.8.0",
         "@vitejs/plugin-react": "6.0.4",
@@ -26,9 +26,9 @@
       },
     },
     "apps/cms": {
-      "name": "@emdash-hugo/cms",
+      "name": "@cms-for-hugo/cms",
       "dependencies": {
-        "@emdash-hugo/hugo": "workspace:*",
+        "@cms-for-hugo/hugo": "workspace:*",
         "@hono/node-server": "1.19.8",
         "hono": "4.11.4",
       },
@@ -38,10 +38,10 @@
       },
     },
     "fixtures/basic-site": {
-      "name": "@emdash-hugo/fixture-basic-site",
+      "name": "@cms-for-hugo/fixture-basic-site",
     },
     "packages/hugo": {
-      "name": "@emdash-hugo/hugo",
+      "name": "@cms-for-hugo/hugo",
       "version": "0.1.0",
       "dependencies": {
         "yaml": "2.8.2",
@@ -93,6 +93,14 @@
 
     "@cloudflare/kumo": ["@cloudflare/kumo@2.19.0", "", { "dependencies": { "@base-ui/react": "^1.9.0", "@shikijs/langs": "^4.0.0", "@shikijs/themes": "^4.0.0", "cn": "0.4.0", "d3-geo": "^3.1.1", "motion": "^12.34.1", "react-day-picker": "^9.13.2", "shiki": "^4.0.0", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "@phosphor-icons/react": "^2.1.10", "echarts": "^6.0.0", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0", "zod": "^4.0.0" }, "optionalPeers": ["echarts", "zod"], "bin": { "kumo": "./bin/kumo.js" } }, "sha512-r6fQduVNZzRAIEATQLnIbCkYjbfBiELp51donxYkly2a1JE1GW3y+8HRmzp66s0s7xhwAbk9Wp6xFnZmbf6eoA=="],
 
+    "@cms-for-hugo/admin": ["@cms-for-hugo/admin@workspace:apps/admin"],
+
+    "@cms-for-hugo/cms": ["@cms-for-hugo/cms@workspace:apps/cms"],
+
+    "@cms-for-hugo/fixture-basic-site": ["@cms-for-hugo/fixture-basic-site@workspace:fixtures/basic-site"],
+
+    "@cms-for-hugo/hugo": ["@cms-for-hugo/hugo@workspace:packages/hugo"],
+
     "@codemirror/autocomplete": ["@codemirror/autocomplete@6.20.4", "", { "dependencies": { "@codemirror/language": "^6.0.0", "@codemirror/state": "^6.0.0", "@codemirror/view": "^6.17.0", "@lezer/common": "^1.0.0" } }, "sha512-yF8RhOf2SXlg00+qtupzLhrglcas61boqaONiNcbPIebHCpJocpqTBA6dyrtUrQO47hqyTdeob/3XnYilT7TaQ=="],
 
     "@codemirror/commands": ["@codemirror/commands@6.11.2", "", { "dependencies": { "@codemirror/language": "^6.0.0", "@codemirror/state": "^6.7.0", "@codemirror/view": "^6.27.0", "@lezer/common": "^1.1.0" } }, "sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg=="],
@@ -136,14 +144,6 @@
     "@emdash-cms/registry-lexicons": ["@emdash-cms/registry-lexicons@0.7.1", "", { "dependencies": { "@atcute/atproto": "^4.0.2", "@atcute/lexicons": "^2.0.0" } }, "sha512-aJt83KiWrQZ+EGpbmILN0CmOo9k7pKfwIhr8hq7M4zikuX0vEWpjMFeXztGkLNFZbeTIbQYcMdG9vQLx5wS3Pg=="],
 
     "@emdash-cms/registry-moderation": ["@emdash-cms/registry-moderation@0.3.0", "", { "dependencies": { "@atcute/cbor": "^2.3.3", "@atcute/cid": "^2.4.1", "@atcute/crypto": "^2.4.1", "@atcute/multibase": "^1.2.0" } }, "sha512-FMeFwSP6S9nnCkUOou6XCoHe16lcd0C8UZ/lVvbnX9EmhncN3ssuo4/474vzfruisx+uQNHM/6wqH1a3nwVqeQ=="],
-
-    "@emdash-hugo/admin": ["@emdash-hugo/admin@workspace:apps/admin"],
-
-    "@emdash-hugo/cms": ["@emdash-hugo/cms@workspace:apps/cms"],
-
-    "@emdash-hugo/fixture-basic-site": ["@emdash-hugo/fixture-basic-site@workspace:fixtures/basic-site"],
-
-    "@emdash-hugo/hugo": ["@emdash-hugo/hugo@workspace:packages/hugo"],
 
     "@emnapi/core": ["@emnapi/core@1.11.3", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.3", "tslib": "^2.4.0" } }, "sha512-zLpS5asjEb7lq8jYLq37N6XKaE41DIexlY1rF/z4/tIl3wo13Sqm28fRyfIsKZD+NZ8mM5RoKkpW/rBcuoSZSg=="],
 

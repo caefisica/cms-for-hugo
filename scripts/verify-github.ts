@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCmsApp } from "../apps/cms/src/app.js";
 
-const repo = process.env.EMDASH_HUGO_VERIFY_REPO ?? "caefisica/emdash-hugo";
-const branch = process.env.EMDASH_HUGO_VERIFY_BRANCH ?? "verify/hugo-target";
+const repo = process.env.CMS_FOR_HUGO_VERIFY_REPO ?? "caefisica/cms-for-hugo";
+const branch = process.env.CMS_FOR_HUGO_VERIFY_BRANCH ?? "verify/hugo-target";
 
 async function call(app: ReturnType<typeof createCmsApp>, path: string, init?: RequestInit): Promise<any> {
 	const response = await app.fetch(new Request(`http://verify.test/_emdash/api${path}`, init));
@@ -18,7 +18,7 @@ async function call(app: ReturnType<typeof createCmsApp>, path: string, init?: R
 
 async function main(): Promise<void> {
 	const root = fileURLToPath(new URL("..", import.meta.url));
-	const workDir = mkdtempSync(join(tmpdir(), "emdash-hugo-github-proof-"));
+	const workDir = mkdtempSync(join(tmpdir(), "cms-for-hugo-github-proof-"));
 	const siteDir = join(workDir, "site");
 	cpSync(join(root, "fixtures/basic-site"), siteDir, { recursive: true });
 

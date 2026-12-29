@@ -1,6 +1,6 @@
-# emdash-hugo
+# cms-for-hugo
 
-EmDash Hugo is a local content management system for Hugo sites. It keeps
+CMS for Hugo is a local content management system for Hugo sites. It keeps
 editorial state in SQLite, mounts the EmDash admin application, and turns
 published entries into ordinary Hugo Markdown files and page resources. Drafts
 stay in the CMS database; Hugo receives only published content.
@@ -21,7 +21,7 @@ bun run dev
 
 Open <http://127.0.0.1:4317/_emdash/admin/>. The server starts with the fixture
 site in `fixtures/basic-site`. Set `HUGO_SITE_DIR` to manage another Hugo site
-and `EMDASH_HUGO_DB` to choose the SQLite database path.
+and `CMS_FOR_HUGO_DB` to choose the SQLite database path.
 
 ## What it does
 

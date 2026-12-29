@@ -25,7 +25,7 @@ export function parseExportManifest(source: string): ExportManifest {
 		(parsed as ExportManifest).version !== 1 ||
 		typeof (parsed as ExportManifest).files !== "object"
 	) {
-		throw new Error("Invalid emdash-hugo export manifest");
+		throw new Error("Invalid cms-for-hugo export manifest");
 	}
 	return parsed as ExportManifest;
 }

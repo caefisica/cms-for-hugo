@@ -38,7 +38,7 @@ export function publishStoreToGitHub(store: CmsStore, options: GitHubPublishOpti
 	if (!/^[\w.-]+\/[\w.-]+$/.test(options.repo)) throw new Error(`Invalid GitHub repository ${options.repo}`);
 	if (!/^\w[\w./-]*$/.test(options.branch)) throw new Error(`Invalid GitHub branch ${options.branch}`);
 
-	const workDir = mkdtempSync(join(tmpdir(), "emdash-hugo-github-"));
+	const workDir = mkdtempSync(join(tmpdir(), "cms-for-hugo-github-"));
 	const cloneDir = join(workDir, "repo");
 	try {
 		git(["clone", "--quiet", `https://github.com/${options.repo}.git`, cloneDir], workDir);
@@ -58,9 +58,9 @@ export function publishStoreToGitHub(store: CmsStore, options: GitHubPublishOpti
 			git(
 				[
 					"-c",
-					`user.name=${options.authorName ?? "EmDash Hugo"}`,
+					`user.name=${options.authorName ?? "CMS for Hugo"}`,
 					"-c",
-					`user.email=${options.authorEmail ?? "emdash-hugo@localhost"}`,
+					`user.email=${options.authorEmail ?? "cms-for-hugo@localhost"}`,
 					"commit",
 					"--quiet",
 					"-m",

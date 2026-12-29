@@ -1,5 +1,5 @@
 baseURL = "https://example.test/"
-title = "EmDash Hugo fixture"
+title = "CMS for Hugo fixture"
 theme = []
 
 [params]

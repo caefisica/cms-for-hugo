@@ -1,5 +1,5 @@
 {
-  "name": "@emdash-hugo/cms",
+  "name": "@cms-for-hugo/cms",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@emdash-hugo/hugo": "workspace:*",
+    "@cms-for-hugo/hugo": "workspace:*",
     "@hono/node-server": "1.19.8",
     "hono": "4.11.4"
   },

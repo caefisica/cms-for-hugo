@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
-import { parseHugoMarkdown } from "@emdash-hugo/hugo";
+import { parseHugoMarkdown } from "@cms-for-hugo/hugo";
 import type { CmsStore } from "./store.js";
 
 export interface ImportedHugoEntry {

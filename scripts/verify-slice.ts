@@ -33,7 +33,7 @@ function runHugo(siteDir: string): void {
 
 async function main(): Promise<void> {
 	const root = fileURLToPath(new URL("..", import.meta.url));
-	const workDir = mkdtempSync(join(tmpdir(), "emdash-hugo-slice-"));
+	const workDir = mkdtempSync(join(tmpdir(), "cms-for-hugo-slice-"));
 	const siteDir = join(workDir, "site");
 	cpSync(join(root, "fixtures/basic-site"), siteDir, { recursive: true });
 
