@@ -1,0 +1,9 @@
+.primary {
+	background: #15575b;
+	color: white;
+	border-color: transparent;
+}
+
+.primary:hover:enabled {
+	background: #103e42;
+}

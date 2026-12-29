@@ -1,0 +1,60 @@
+.sidebar {
+	display: grid;
+	grid-template-rows: auto auto minmax(0, 1fr) auto;
+	min-height: 0;
+	background: #f4f7f7;
+	border-right: 1px solid #d6e0e2;
+}
+
+.logo {
+	display: inline-block;
+	background: #15575b;
+	color: white;
+	border-radius: 8px;
+	padding: 4px 10px;
+	margin-right: 8px;
+}
+
+.tools {
+	display: grid;
+	gap: 10px;
+	padding: 18px;
+}
+
+.list {
+	overflow: auto;
+	padding: 0 12px;
+}
+
+.item {
+	display: grid;
+	text-align: left;
+	border: 0;
+	background: transparent;
+	width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.item[aria-current="true"] {
+	background: #d7e9e7;
+	color: #0c484d;
+}
+
+@media (max-width: 760px) {
+	.sidebar {
+		height: max(350px, 42dvh);
+	}
+
+	.tools {
+		grid-template-columns: auto 1fr;
+		padding: 8px 12px;
+	}
+
+	.tools select {
+		grid-column: span 2;
+	}
+
+	.list {
+		min-height: 0;
+	}
+}

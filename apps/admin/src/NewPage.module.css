@@ -1,0 +1,21 @@
+.dialog {
+	width: min(440px, 94vw);
+	border: 1px solid #b9c8cc;
+	border-radius: 14px;
+	padding: 28px;
+}
+
+.dialog::backdrop {
+	background: #11283066;
+}
+
+.dialog label,
+.dialog input {
+	display: block;
+	width: 100%;
+	margin: 10px 0 20px;
+}
+
+.dialog button {
+	margin-right: 10px;
+}
