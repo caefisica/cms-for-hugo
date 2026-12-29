@@ -1,0 +1,3 @@
+{{- $file := .Get "file" -}}
+{{- $title := .Get "title" | default $file -}}
+<p class="pdf"><a href="{{ $file | relURL }}">{{ $title }}</a></p>

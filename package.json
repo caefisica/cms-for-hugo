@@ -1,0 +1,22 @@
+{
+  "name": "emdash-hugo",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "fixtures/*"
+  ],
+  "scripts": {
+    "build": "cd packages/hugo && bun run build && cd ../../apps/admin && bun run build",
+    "typecheck": "cd packages/hugo && bun run typecheck && cd ../../apps/cms && bun run typecheck && cd ../../apps/admin && bun run typecheck",
+    "test": "cd packages/hugo && bun run test",
+    "verify": "bun scripts/verify-slice.ts",
+    "check": "bun run typecheck && bun run test && bun run build && bun run verify"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.13",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  }
+}

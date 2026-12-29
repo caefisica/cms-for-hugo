@@ -1,0 +1,9 @@
+<!doctype html>
+<html>
+  <body>
+    <h1>{{ .Site.Title }}</h1>
+    {{ range where .Site.RegularPages "Section" "posts" }}
+      <article><a href="{{ .RelPermalink }}">{{ .Title }}</a></article>
+    {{ end }}
+  </body>
+</html>

@@ -1,0 +1,9 @@
+<!doctype html>
+<html>
+  <body>
+    <main>
+      <h1>{{ .Title }}</h1>
+      {{ range .Pages }}<article><a href="{{ .RelPermalink }}">{{ .Title }}</a></article>{{ end }}
+    </main>
+  </body>
+</html>

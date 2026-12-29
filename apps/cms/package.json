@@ -1,0 +1,19 @@
+{
+  "name": "@emdash-hugo/cms",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun src/server.ts",
+    "start": "node --experimental-strip-types src/server.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@emdash-hugo/hugo": "workspace:*",
+    "@hono/node-server": "1.19.8",
+    "hono": "4.11.4"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.13",
+    "typescript": "5.9.3"
+  }
+}

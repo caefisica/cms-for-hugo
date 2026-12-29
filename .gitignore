@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.emdash-hugo/
+public/
+resources/
+.hugo_build.lock
+*.tsbuildinfo
+.env

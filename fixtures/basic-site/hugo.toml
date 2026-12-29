@@ -1,0 +1,6 @@
+baseURL = "https://example.test/"
+title = "EmDash Hugo fixture"
+theme = []
+
+[params]
+description = "Fixture site for the CMS vertical slice"
