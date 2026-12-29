@@ -11,25 +11,39 @@ const BRASS = "#b88945";
 const INKED = "#2a1718";
 const SHADOW = "#1d1114";
 
+function drawSheetFrame(context, wide, high) {
+	context.fillStyle = PAPER;
+	context.fillRect(0, 0, wide, high);
+	context.strokeStyle = "rgba(42,23,24,.42)";
+	context.lineWidth = 12;
+	context.strokeRect(24, 24, wide - 48, high - 48);
+}
+
+function drawSheetText(context, title, lines, stamp, high) {
+	context.fillStyle = INKED;
+	context.font = "700 122px Georgia, serif";
+	context.fillText(title, 74, 170);
+
+	context.font = "500 64px Georgia, serif";
+	lines.forEach((line, index) => context.fillText(line, 78, 310 + index * 92));
+
+	context.fillStyle = "#7e342e";
+	context.font = "700 54px Georgia, serif";
+	context.fillText(stamp, 82, high - 92);
+}
+
+function drawSheetRules(context, wide, high) {
+	for (let y = 560; y < high - 180; y += 42) {
+		context.fillStyle = "rgba(42,23,24,.22)";
+		context.fillRect(82, y, wide - 164, 4);
+	}
+}
+
 function printMaterial(kit, title, lines, stamp) {
 	return kit.printed((context, wide, high) => {
-		context.fillStyle = PAPER;
-		context.fillRect(0, 0, wide, high);
-		context.strokeStyle = "rgba(42,23,24,.42)";
-		context.lineWidth = 12;
-		context.strokeRect(24, 24, wide - 48, high - 48);
-		context.fillStyle = INKED;
-		context.font = "700 122px Georgia, serif";
-		context.fillText(title, 74, 170);
-		context.font = "500 64px Georgia, serif";
-		lines.forEach((line, index) => context.fillText(line, 78, 310 + index * 92));
-		context.fillStyle = "#7e342e";
-		context.font = "700 54px Georgia, serif";
-		context.fillText(stamp, 82, high - 92);
-		for (let y = 560; y < high - 180; y += 42) {
-			context.fillStyle = "rgba(42,23,24,.22)";
-			context.fillRect(82, y, wide - 164, 4);
-		}
+		drawSheetFrame(context, wide, high);
+		drawSheetText(context, title, lines, stamp, high);
+		drawSheetRules(context, wide, high);
 	}, 800, 1000);
 }
 
