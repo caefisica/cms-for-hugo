@@ -1,8 +1,14 @@
 import { parse as parseYaml } from "yaml";
 import { parse as parseToml } from "smol-toml";
 
+const frontMatter = /^(---|\+\+\+)\r?\n([\s\S]*?)\r?\n\1(?:\r?\n|$)/;
+
+export function markdownBody(source: string) {
+	return source.replace(frontMatter, "");
+}
+
 export function metadata(source: string) {
-	const header = source.match(/^(---|\+\+\+)\r?\n([\s\S]*?)\r?\n\1(?:\r?\n|$)/);
+	const header = source.match(frontMatter);
 	if (!header) return {};
 
 	try {

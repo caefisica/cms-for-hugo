@@ -8,10 +8,10 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@cms-for-hugo/hugo": "workspace:*",
     "@hono/node-server": "1.19.8",
     "@simplewebauthn/server": "^14.2.1",
-    "csv-parse": "^7.0.3",
     "hono": "4.11.4",
     "smol-toml": "^1.9.1",
     "yaml": "^2.9.1"

@@ -1,8 +1,11 @@
+import { workerPreview } from "./worker-preview.js";
+import { catalog as inventory } from "../../cloudflare/dist/catalog.js";
+import { importCatalog } from "./catalog.js";
 import { protectAdmin } from "./auth.js";
 import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime, type GitHubTargetRequest } from "./api.js";
-import { publishFilesToGitHub } from "./github-api.js";
+import { currentCommit, publishFilesToGitHub } from "./github-api.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
 
 interface Env {
@@ -51,6 +54,7 @@ class DurableSqlDatabase implements SqlDatabase {
 }
 
 function createCloudflareRuntime(env: Env): CmsRuntime {
+	const catalog = inventory;
 	function target(input: GitHubTargetRequest = {}) {
 		const repo = input.repo ?? env.CMS_FOR_HUGO_GITHUB_REPO;
 		const branch = input.branch ?? env.CMS_FOR_HUGO_GITHUB_BRANCH;
@@ -65,6 +69,8 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 	}
 
 	return {
+		preview: workerPreview,
+		importHugo: catalog ? async (store) => importCatalog(store, catalog, await currentCommit(target())) : undefined,
 		assertPublishReady: () => {
 			target();
 		},

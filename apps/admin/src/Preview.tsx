@@ -9,7 +9,7 @@ export function Preview({ draft }: { draft: Document }) {
 	const { data: html } = useSuspenseQuery({
 		queryKey: ["preview", draft.id, draft.source, attachments],
 		queryFn: () =>
-			request<string | null>("pages/" + draft.id + "/preview", "POST", {
+			request<string | { markdown: string } | null>("pages/" + draft.id + "/preview", "POST", {
 				source: draft.source,
 				attachments,
 			}).catch(() => false as const),
@@ -39,15 +39,19 @@ export function Preview({ draft }: { draft: Document }) {
 				</Markdown>
 			</section>
 		);
+	const markdown = typeof html === "object";
 	return (
-		<iframe
-			className={styles.frame}
-			title="Hugo preview"
-			sandbox=""
-			srcDoc={
-				`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">` +
-				html
-			}
-		/>
+		<>
+			{markdown && <p>Markdown preview · The Hugo theme and shortcodes render during the site build.</p>}
+			<iframe
+				className={styles.frame}
+				title={markdown ? "Markdown preview" : "Hugo preview"}
+				sandbox=""
+				srcDoc={
+					`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">` +
+					(markdown ? html.markdown : html)
+				}
+			/>
+		</>
 	);
 }

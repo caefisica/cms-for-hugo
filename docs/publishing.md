@@ -71,7 +71,7 @@ set, it uses `fixtures/basic-site`. The SQLite database path is
 
 Use `/admin/api` as the base path. Responses wrap results in `data`.
 
-- `POST /import` scans local `content/` for new Markdown paths. Existing files
+- `POST /import` uses Hugo to discover Markdown pages under `content/`. Existing files
   enter the CMS as live revisions. Hugo still applies front matter such as
   `draft`. Existing sibling assets stay in place.
 - `GET /pages` lists paths and revision IDs. `GET /pages/:id` returns source,
@@ -81,7 +81,8 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
 - `POST /resources` takes a multipart `file`. Include its ID in the list of
   `attachments` when saving a bundle.
 - `PUT /pages/:id` saves `source`, `attachments` and the current `draft` ID.
-  A stale draft returns HTTP 409.
+  Set `autosave` to `true` to replace the temporary draft on the next save.
+  Manual saves and published versions stay in history. A stale draft returns HTTP 409.
 - `POST /pages/:id/publish` and `POST /pages/:id/unpublish` take the current
   `draft` and `live` IDs. Use JSON null for an unpublished page.
 - `POST /export` writes all live revisions without changing their status.

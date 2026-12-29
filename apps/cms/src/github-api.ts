@@ -79,6 +79,11 @@ async function refForBranch(options: GitHubApiPublishOptions, branch: string): P
 	return (await response.json()) as GitHubRef;
 }
 
+export async function currentCommit(options: GitHubApiPublishOptions) {
+	validateTarget(options.repo, options.branch);
+	return (await refForBranch(options, options.branch))?.object.sha;
+}
+
 async function ensureBranch(options: GitHubApiPublishOptions): Promise<string> {
 	const existing = await refForBranch(options, options.branch);
 	if (existing) return existing.object.sha;

@@ -10,7 +10,9 @@ owns rendering.
    `/admin/api/pages` and requests the selected revision separately.
 2. [The API](../apps/cms/src/api.ts) checks the draft ID before saving.
    [The store](../apps/cms/src/store.ts) keeps separate draft and live
-   pointers to immutable Markdown revisions at each path.
+   pointers to Markdown revisions at each path. A new autosave replaces the
+   previous temporary revision in one transaction. Manual saves and published
+   versions stay in history.
    [The migration](../apps/cms/src/migration.ts) converts structured revisions
    once, using original imported Markdown where available.
 3. [The export plan](../apps/cms/src/export-plan.ts) selects live revisions,
@@ -36,15 +38,33 @@ images. [apps/cloudflare](../apps/cloudflare) holds the Cloudflare project
 configuration. [scripts/build-cloudflare.ts](../scripts/build-cloudflare.ts)
 copies the site and admin build output into the assets directory.
 
-The Worker has no Hugo checkout and no git binary. Its publish and unpublish
+The Worker keeps GitHub credentials and passkeys outside the Hugo process. Its publish and unpublish
 operations call [apps/cms/src/github-api.ts](../apps/cms/src/github-api.ts),
 which writes the materialized file set to a GitHub branch through the GitHub
-REST API. Only the local runtime registers the import route.
+REST API.
+
+[The build](../scripts/build-cloudflare.ts) uses Hugo to index the configured
+Git checkout. The compressed inventory ships in the private Worker module.
+The Durable Object checks the branch head before importing. An outdated
+inventory requires a fresh deployment.
+
+[Worker preview](../apps/cms/src/worker-preview.ts) sends the Markdown body
+to [Goldmark](../apps/engine/markdown/main.go), compiled for WASI with Go.
+Each request gets fresh memory and three in-memory streams. The Worker
+adds the title and inline image resources. A sandboxed frame displays the
+result. Preview bypasses the write queue.
+
+Local preview runs the full Hugo binary on a temporary copy. It overlays
+the draft and resources and reads the HTML at Hugo's resolved permalink.
+Both discovery and local preview disable Git metadata in temporary copies.
 
 ## Import and reconciliation
 
-[apps/cms/src/importer.ts](../apps/cms/src/importer.ts) scans `content/`
-recursively. It records new Markdown files under their original paths.
+[The Go engine](../apps/engine/hugo.go) runs `hugo list all`. It imports
+Markdown pages under `content/` using the original source bytes. Generated
+pages and bundle resources do not become separate editable articles.
+The [importer](../apps/cms/src/engine.ts) inserts new paths in one
+transaction. Cloudflare imports never publish to GitHub.
 Repeated scans leave known drafts alone. The exporter reports conflicts when
 a managed file changes or disappears outside the CMS.
 

@@ -4,7 +4,7 @@ import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
 import { ExternalEditConflict, validName, validPagePath } from "./export-plan.js";
 import type { GitHubPublishOptions, GitHubPublishResult } from "./github.js";
-import type { ImportedHugoEntry } from "./importer.js";
+import type { ImportedHugoEntry } from "./engine.js";
 import { CmsStore, type Page, type Revision } from "./store.js";
 
 export interface GitHubTargetRequest {
@@ -19,7 +19,7 @@ export interface CmsRuntime {
 		path: string,
 		source: string,
 		files: Array<{ filename: string; data: ArrayBuffer | Uint8Array }>,
-	): Promise<string>;
+	): Promise<string | { markdown: string }>;
 	assertPublishReady?(): void | Promise<void>;
 	exportPublished(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;
@@ -49,6 +49,7 @@ function document(store: CmsStore, page: Page, revision: Revision) {
 	return {
 		...page,
 		...metadata(revision.source),
+		autosave: revision.id === page.draft && store.isAutosave(page),
 		updated: revision.created,
 		source: revision.source,
 		resources,
@@ -86,7 +87,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	api.use("*", async (c, next) => {
 		const origin = c.req.header("Origin");
 		if (origin && origin !== new URL(c.req.url).origin) return apiError("FORBIDDEN", "Invalid origin", 403);
-		if (c.req.method === "GET") return next();
+		if (c.req.method === "GET" || c.req.path.endsWith("/preview")) return next();
 
 		const operation = pending.then(next);
 		pending = operation.catch(() => {});
@@ -148,14 +149,14 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.put("/pages/:id", async (c) => {
-		const { source, draft, attachments } = await c.req.json();
+		const { source, draft, attachments, autosave } = await c.req.json();
 		const page = store.page(c.req.param("id")!);
 		if (!page) return apiError("NOT_FOUND", "Page not found", 404);
 		if (draft !== page.draft) return apiError("STALE", "Draft changed. Reload before saving.", 409);
 		if (typeof source !== "string" || !validResources(store, page.path, attachments)) {
 			return apiError("VALIDATION", "Check the Markdown and bundle resources.", 400);
 		}
-		const saved = store.save(page, source, attachments);
+		const saved = store.save(page, source, attachments, autosave === true);
 		queue.cancel(page.id);
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
 	});
@@ -247,7 +248,6 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	if (runtime.importHugo)
 		api.post("/import", async () => {
 			const pages = await runtime.importHugo!(store);
-			await runtime.exportPublished(store);
 			return data({ count: pages.length });
 		});
 	api.post("/export", async () => data({ files: await runtime.exportPublished(store) }));

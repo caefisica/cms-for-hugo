@@ -11,6 +11,23 @@ and API under `/admin`. A SQLite-backed Durable Object holds the editorial
 state. Publishing writes the Hugo files directly to a GitHub branch through
 the GitHub REST API.
 
+## Hugo discovery and Markdown preview
+
+The deployment workflow checks out the configured publishing branch and
+runs Hugo during the build. For a manual deployment, set `HUGO_SITE_DIR`
+to a clean Git checkout of that branch. Without this directory the build
+omits the import inventory. The site must have its Hugo project at the
+repository root. Vendor any theme modules it needs.
+
+**Import from Hugo** reads the private inventory bundled with the Worker.
+The build allows up to 24 MiB of inventory JSON. If the publishing branch
+has moved, run the deployment workflow again before importing.
+
+The Worker renders Markdown with Goldmark compiled to WebAssembly. The
+input limit is 1 MiB per preview. Theme templates and shortcodes render
+in local Hugo preview and in the published site. The sandboxed frame
+blocks scripts and external assets.
+
 ## Settings
 
 Copy the local settings file and fill in every value:
