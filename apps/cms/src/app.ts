@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { createCmsApi, type CmsRuntime } from "./api.js";
 import { assertHugoTargetClean, exportStoreToHugo } from "./exporter.js";
 import { publishStoreToGitHub } from "./github.js";
-import { importHugoPosts } from "./importer.js";
+import { importHugoContent } from "./importer.js";
 import { createNodeCmsStore } from "./node-store.js";
 
 export interface CmsAppOptions {
@@ -19,7 +19,10 @@ export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
 	return {
 		assertPublishReady: () => assertHugoTargetClean(hugoSiteDir),
 		exportPublished: (store) => exportStoreToHugo(store, hugoSiteDir),
-		importHugo: (store) => importHugoPosts(store, hugoSiteDir),
+		importHugo: (store) => {
+			assertHugoTargetClean(hugoSiteDir);
+			return importHugoContent(store, hugoSiteDir);
+		},
 		publishGitHub: (store, input) => publishStoreToGitHub(store, { repo: input.repo!, branch: input.branch!, baseBranch: input.baseBranch }),
 		githubTarget: () => ({
 			repo: process.env.CMS_FOR_HUGO_GITHUB_REPO,

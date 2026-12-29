@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createCmsApp } from "../apps/cms/src/app.js";
@@ -31,9 +31,49 @@ function runHugo(siteDir: string): void {
 	assert.equal(result.status, 0, `hugo build failed\n${result.stdout}\n${result.stderr}`);
 }
 
+async function verifyNativePaths(workDir: string): Promise<void> {
+	const site = join(workDir, "native");
+	const pages = [
+		"content/_index.md",
+		"content/blog/_index.md",
+		"content/blog/nested/one/index.md",
+		"content/blog/other/one/index.md",
+		"content/blog/flat.md",
+	];
+	const originals = pages.map((path) => `---\r\ntitle: "${path}" # keep\r\n---\r\n{{< example >}}\r\n`);
+	for (const [index, path] of pages.entries()) {
+		mkdirSync(dirname(join(site, path)), { recursive: true });
+		writeFileSync(join(site, path), originals[index]);
+	}
+
+	const app = createCmsApp({ databasePath: join(workDir, "native.db"), hugoSiteDir: site });
+	for (const [step, action] of ["import", "export", "import"].entries()) {
+		const result = await callApi(app, "/hugo/" + action, { method: "POST" });
+		assertApi(result, 200, action);
+		if (action === "import") assert.equal(result.body.data.count, pages.length);
+
+		const listing = await callApi(app, "/content/blog");
+		assertApi(listing, 200, "list imported pages");
+		assert.equal(listing.body.data.total, 4);
+		const page = listing.body.data.items.find((item: { slug: string }) => item.slug === "flat");
+		if (step > 0) assert.equal(page.data.title, "Draft title");
+		else {
+			const draft = await callApi(app, "/content/blog/" + page.id, jsonInit({ data: { title: "Draft title" } }, "PUT"));
+			assertApi(draft, 200, "save a draft without modifying the source");
+		}
+
+		const manifest = JSON.parse(readFileSync(join(site, ".cms-for-hugo/export-manifest.json"), "utf8"));
+		assert.deepEqual(Object.keys(manifest.files).sort(), [...pages].sort());
+		for (const [index, path] of pages.entries()) {
+			assert.equal(readFileSync(join(site, path), "utf8"), originals[index]);
+		}
+	}
+}
+
 async function main(): Promise<void> {
 	const root = fileURLToPath(new URL("..", import.meta.url));
 	const workDir = mkdtempSync(join(tmpdir(), "cms-for-hugo-slice-"));
+	await verifyNativePaths(workDir);
 	const siteDir = join(workDir, "site");
 	cpSync(join(root, "fixtures/basic-site"), siteDir, { recursive: true });
 

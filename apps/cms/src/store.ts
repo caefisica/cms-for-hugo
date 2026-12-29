@@ -152,6 +152,12 @@ export class CmsStore {
 				created_at TEXT NOT NULL
 			);
 			CREATE INDEX IF NOT EXISTS revisions_content ON revisions(content_id, created_at DESC);
+			CREATE TABLE IF NOT EXISTS hugo_sources (
+				content_id TEXT PRIMARY KEY REFERENCES content(id) ON DELETE CASCADE,
+				path TEXT NOT NULL UNIQUE,
+				markdown TEXT NOT NULL,
+				revision_id TEXT NOT NULL
+			);
 			CREATE TABLE IF NOT EXISTS media (
 				id TEXT PRIMARY KEY,
 				filename TEXT NOT NULL,
@@ -420,6 +426,27 @@ export class CmsStore {
 			| undefined;
 		if (!row) return null;
 		return { slug: row.slug === null ? null : String(row.slug), data: parseJson(row.data_json, {}) };
+	}
+
+	hugoSourcePaths(): Set<string> {
+		const rows = this.db.prepare("SELECT path FROM hugo_sources").all() as { path: string }[];
+		return new Set(rows.map((row) => row.path));
+	}
+
+	recordHugoSource(item: ContentRow, path: string, markdown: string): void {
+		this.db.prepare("INSERT INTO hugo_sources (content_id, path, markdown, revision_id) VALUES (?, ?, ?, ?)")
+			.run(item.id, path, markdown, item.liveRevisionId);
+	}
+
+	hugoSource(item: ContentRow): { path: string; markdown?: string } | undefined {
+		const source = this.db.prepare("SELECT * FROM hugo_sources WHERE content_id = ?").get(item.id) as
+			| { path: string; markdown: string; revision_id: string }
+			| undefined;
+		if (!source) return undefined;
+
+		const original = this.getRevisionData(source.revision_id);
+		const unchanged = JSON.stringify(original?.data) === JSON.stringify(item.data);
+		return { path: source.path, markdown: unchanged ? source.markdown : undefined };
 	}
 
 	publishedContent(): ContentRow[] {

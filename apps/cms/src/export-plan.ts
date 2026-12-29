@@ -51,6 +51,7 @@ export function materializeStore(store: CmsStore): OutputFile[] {
 		slug: item.slug,
 		status: "published",
 		data: item.data,
+		source: store.hugoSource(item),
 		resources: store.mediaForContent(item),
 	}));
 	return materializeHugo(items, { collections, manifestPath: MANIFEST_PATH });
