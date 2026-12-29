@@ -1,68 +1,46 @@
 package main
 
 import (
-	"archive/tar"
 	"bytes"
-	"compress/gzip"
+	"context"
 	"encoding/json"
-	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func archive(t *testing.T, files map[string]string) *bytes.Buffer {
-	t.Helper()
-	var buf bytes.Buffer
-	gzipper := gzip.NewWriter(&buf)
-	writer := tar.NewWriter(gzipper)
-
-	for path, source := range files {
-		if err := writer.WriteHeader(&tar.Header{Name: "site/" + path, Size: int64(len(source)), Mode: 0600}); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := writer.Write([]byte(source)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := gzipper.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return &buf
-}
-
 func TestSnapshot(t *testing.T) {
-	e := &engine{}
-	defer func() { os.RemoveAll(e.site) }()
-	commit := strings.Repeat("a", 40)
-
-	request := func(method, path string, body *bytes.Buffer, status int) string {
+	dir := t.TempDir()
+	request := func(operation string, input *bytes.Buffer) string {
 		t.Helper()
-		r := httptest.NewRequest(method, path, body)
-		r.Header.Set("X-Commit", commit)
-		response := httptest.NewRecorder()
-		e.ServeHTTP(response, r)
-		if response.Code != status {
-			t.Fatalf("%s: %d %s", path, response.Code, response.Body.String())
+		var result bytes.Buffer
+		if err := run(context.Background(), dir, operation, input, &result); err != nil {
+			t.Fatal(err)
 		}
-		return response.Body.String()
+		return result.String()
 	}
-	request("POST", "/discover", &bytes.Buffer{}, 412)
+
 	source := "---\ntitle: Original\n---\n"
 	const path = "content/posts/one/index.md"
-	request("PUT", "/site", archive(t, map[string]string{
+	for name, text := range map[string]string{
 		"hugo.toml":                    "title = 'Fixture'",
 		path:                           source,
 		"layouts/_default/single.html": "Theme: {{ .Title }} {{ .Content }} {{ with .Resources.GetMatch \"note.txt\" }}{{ .Content }}{{ end }}",
 		"layouts/shortcodes/test.html": "shortcode",
-	}), 204)
+	} {
+		file := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	checkSource := func() {
 		t.Helper()
-		result := request("POST", "/discover", &bytes.Buffer{}, 200)
+		result := request("discover", &bytes.Buffer{})
 		var pages []page
 		if err := json.Unmarshal([]byte(result), &pages); err != nil {
 			t.Fatal(err)
@@ -73,22 +51,19 @@ func TestSnapshot(t *testing.T) {
 	}
 	checkSource()
 
-	draftJSON, err := json.Marshal(draft{Path: path, Source: "---\ntitle: Draft\ndraft: true\n---\n{{< test >}}", Files: map[string][]byte{"note.txt": []byte("attachment")}})
+	draftJSON, err := json.Marshal(draft{
+		Path:   path,
+		Source: "---\ntitle: Draft\ndraft: true\n---\n{{< test >}}",
+		Files:  map[string][]byte{"note.txt": []byte("attachment")},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	html := request("POST", "/preview", bytes.NewBuffer(draftJSON), 200)
+	html := request("preview", bytes.NewBuffer(draftJSON))
 	for _, part := range []string{"Theme: Draft", "shortcode", "attachment"} {
 		if !strings.Contains(html, part) {
 			t.Fatalf("missing %s in %s", part, html)
 		}
 	}
-	checkSource()
-
-	commit = strings.Repeat("b", 40)
-	request("POST", "/preview", bytes.NewBuffer(draftJSON), 412)
-	request("PUT", "/site", archive(t, map[string]string{"content/../../escape": "invalid"}), 422)
-
-	commit = strings.Repeat("a", 40)
 	checkSource()
 }

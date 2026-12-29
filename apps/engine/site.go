@@ -1,8 +1,6 @@
 package main
 
 import (
-	"archive/tar"
-	"compress/gzip"
 	"errors"
 	"io"
 	"io/fs"
@@ -62,37 +60,4 @@ func writeFile(path string, src io.Reader) error {
 	}
 	_, err = io.Copy(file, src)
 	return errors.Join(err, file.Close())
-}
-
-func extract(dst string, archive io.Reader) error {
-	gz, err := gzip.NewReader(archive)
-	if err != nil {
-		return err
-	}
-	defer gz.Close()
-
-	reader := tar.NewReader(io.LimitReader(gz, 512<<20))
-	for {
-		header, err := reader.Next()
-		if err == io.EOF {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		_, name, ok := strings.Cut(header.Name, "/")
-		if !ok || header.Typeflag != tar.TypeReg || !included(name) {
-			continue
-		}
-		if !filepath.IsLocal(name) || name != filepath.Clean(name) {
-			return errors.New("invalid archive path")
-		}
-		path := filepath.Join(dst, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-			return err
-		}
-		if err := writeFile(path, reader); err != nil {
-			return err
-		}
-	}
 }

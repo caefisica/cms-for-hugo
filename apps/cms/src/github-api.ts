@@ -79,23 +79,9 @@ async function refForBranch(options: GitHubApiPublishOptions, branch: string): P
 	return (await response.json()) as GitHubRef;
 }
 
-export async function siteSnapshot(options: GitHubApiPublishOptions) {
+export async function currentCommit(options: GitHubApiPublishOptions) {
 	validateTarget(options.repo, options.branch);
-	const ref = await refForBranch(options, options.branch);
-	if (!ref) throw new Error("Hugo branch does not exist");
-	const commit = ref.object.sha;
-	return {
-		commit,
-		async archive() {
-			const response = await githubResponse(options, "/tarball/" + commit, { redirect: "manual" });
-			const location = new URL(response.headers.get("location") ?? "about:blank");
-			if (response.status !== 302 || location.origin !== "https://codeload.github.com")
-				throw new Error("GitHub archive unavailable");
-			const archive = await fetch(location, { redirect: "error" });
-			if (!archive.ok || !archive.body) throw new Error("GitHub archive download failed");
-			return archive.body;
-		},
-	};
+	return (await refForBranch(options, options.branch))?.object.sha;
 }
 
 async function ensureBranch(options: GitHubApiPublishOptions): Promise<string> {

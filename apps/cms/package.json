@@ -8,7 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@cloudflare/containers": "^0.3.7",
+    "@bjorn3/browser_wasi_shim": "^0.4.2",
     "@cms-for-hugo/hugo": "workspace:*",
     "@hono/node-server": "1.19.8",
     "@simplewebauthn/server": "^14.2.1",

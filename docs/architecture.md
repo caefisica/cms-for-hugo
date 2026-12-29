@@ -41,16 +41,22 @@ copies the site and admin build output into the assets directory.
 The Worker keeps GitHub credentials and passkeys outside the Hugo process. Its publish and unpublish
 operations call [apps/cms/src/github-api.ts](../apps/cms/src/github-api.ts),
 which writes the materialized file set to a GitHub branch through the GitHub
-REST API. With the private Hugo binding enabled, the Durable Object sends a commit ID
-to the [engine](../apps/engine/main.go). On a cache miss the Worker streams
-the GitHub archive to the container. It follows the signed download URL
-without forwarding the token. The container has no outbound network access.
+REST API.
 
-The engine serializes operations on its cached snapshot. Each operation
-uses a temporary copy. Only a complete archive replaces the previous
-snapshot. A mismatched commit returns HTTP 412 before rendering. Preview
-overlays the unsaved Markdown and resources, reads the permalink from Hugo
-and returns the built HTML. The Worker does not queue preview behind writes.
+[The build](../scripts/build-cloudflare.ts) uses Hugo to index the configured
+Git checkout. The compressed inventory ships in the private Worker module.
+The Durable Object checks the branch head before importing. An outdated
+inventory requires a fresh deployment.
+
+[Worker preview](../apps/cms/src/worker-preview.ts) sends the Markdown body
+to [Goldmark](../apps/engine/markdown/main.go), compiled for WASI with Go.
+Each request gets fresh memory and three in-memory streams. The Worker
+adds the title and inline image resources. A sandboxed frame displays the
+result. Preview bypasses the write queue.
+
+Local preview runs the full Hugo binary on a temporary copy. It overlays
+the draft and resources and reads the HTML at Hugo's resolved permalink.
+Both discovery and local preview disable Git metadata in temporary copies.
 
 ## Import and reconciliation
 

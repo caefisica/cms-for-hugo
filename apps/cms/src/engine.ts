@@ -9,7 +9,7 @@ export interface ImportedHugoEntry {
 type Entry = ImportedHugoEntry & { source: string };
 type Execute = (operation: "discover" | "preview", body: string) => Promise<unknown>;
 
-function ingest(store: CmsStore, entries: Entry[]) {
+export function ingest(store: CmsStore, entries: Entry[]) {
 	const known = new Set(store.list().map((page) => page.path));
 	const pages = new Map<string, string>();
 	for (const { path, source } of entries) {

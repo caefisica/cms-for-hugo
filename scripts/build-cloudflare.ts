@@ -1,4 +1,7 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
+import { resolve } from "node:path";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -12,5 +15,23 @@ rmSync(output, { recursive: true, force: true });
 mkdirSync(`${output}/admin`, { recursive: true });
 if (existsSync(siteDist)) cpSync(siteDist, output, { recursive: true });
 cpSync(adminDist, `${output}/admin`, { recursive: true });
+
+function buildCatalog(site: string) {
+	const commit = execFileSync("git", ["-C", site, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+	const pages = execFileSync("go", ["run", ".", resolve(site), "discover"], {
+		cwd: resolve(root, "apps/engine"),
+		maxBuffer: 24 * 1024 * 1024,
+	});
+	return { commit, data: gzipSync(pages).toString("base64") };
+}
+
+execFileSync("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", resolve(output, "../markdown.wasm"), "./markdown"], {
+	cwd: resolve(root, "apps/engine"),
+	env: { ...process.env, GOOS: "wasip1", GOARCH: "wasm", CGO_ENABLED: "0" },
+});
+
+const site = process.env.HUGO_SITE_DIR;
+const catalog = site ? buildCatalog(site) : null;
+writeFileSync(resolve(output, "../catalog.js"), "export const catalog = " + JSON.stringify(catalog) + ";\n");
 
 console.log(`built Cloudflare assets in ${output}`);

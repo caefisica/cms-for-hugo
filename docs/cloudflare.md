@@ -11,24 +11,22 @@ and API under `/admin`. A SQLite-backed Durable Object holds the editorial
 state. Publishing writes the Hugo files directly to a GitHub branch through
 the GitHub REST API.
 
-## Native Hugo previews and imports
+## Hugo discovery and Markdown preview
 
-Set the repository variable `CMS_HUGO_ENGINE` to `true` for an approved
-[Cloudflare Containers deployment](https://developers.cloudflare.com/containers/pricing/).
-It requires Workers Paid, permission to deploy containers and a runner
-with Docker. For a local deployment, set the same environment variable.
-The configuration limits the service to one basic instance. It sleeps
-after two minutes of inactivity. Editing, autosaves and publishing use
-the Worker and Durable Object without starting a container.
+The deployment workflow checks out the configured publishing branch and
+runs Hugo during the build. For a manual deployment, set `HUGO_SITE_DIR`
+to a clean Git checkout of that branch. Without this directory the build
+omits the import inventory. The site must have its Hugo project at the
+repository root. Vendor any theme modules it needs.
 
-The configured GitHub branch must contain the Hugo project at its root.
-Commit the theme and vendor modules. The container cannot download
-dependencies. Snapshots omit Git history, symlinks and `node_modules`.
-Preview disables Git metadata and uses the site's templates. The sandboxed
-frame blocks scripts and external assets. The engine accepts archives up
-to 512 MiB after decompression and allows 45 seconds for Hugo commands.
+**Import from Hugo** reads the private inventory bundled with the Worker.
+The build allows up to 24 MiB of inventory JSON. If the publishing branch
+has moved, run the deployment workflow again before importing.
 
-Without the binding, the editor offers Markdown preview and hides import.
+The Worker renders Markdown with Goldmark compiled to WebAssembly. The
+input limit is 1 MiB per preview. Theme templates and shortcodes render
+in local Hugo preview and in the published site. The sandboxed frame
+blocks scripts and external assets.
 
 ## Settings
 

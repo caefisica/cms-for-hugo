@@ -19,7 +19,7 @@ export interface CmsRuntime {
 		path: string,
 		source: string,
 		files: Array<{ filename: string; data: ArrayBuffer | Uint8Array }>,
-	): Promise<string>;
+	): Promise<string | { markdown: string }>;
 	assertPublishReady?(): void | Promise<void>;
 	exportPublished(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;

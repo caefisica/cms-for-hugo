@@ -31,9 +31,13 @@ jobs:
 
       - run: bun scripts/build-cloudflare.ts
 
-      - name: Build the private Hugo container and Worker
+      - name: Render drafts in workerd
+        working-directory: apps/cloudflare/test
+        run: node preview.mjs
+
+      - name: Validate the Worker bundle
         working-directory: apps/cloudflare
-        run: CMS_HUGO_ENGINE=true bunx cf deploy --dry-run
+        run: bunx cf deploy --dry-run
 
   deploy:
     needs: check
@@ -47,7 +51,6 @@ jobs:
     env:
       CF_SEND_TELEMETRY: "false"
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CMS_HUGO_ENGINE: ${{ vars.CMS_HUGO_ENGINE }}
       CMS_GITHUB_TOKEN: ${{ secrets.CMS_FOR_HUGO_GITHUB_TOKEN }}
       CMS_GITHUB_REPO: ${{ vars.CMS_FOR_HUGO_GITHUB_REPO }}
       CMS_GITHUB_BRANCH: ${{ vars.CMS_FOR_HUGO_GITHUB_BRANCH }}
@@ -74,6 +77,15 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: Read the Hugo publishing branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.CMS_GITHUB_REPO }}
+          ref: ${{ env.CMS_GITHUB_BRANCH }}
+          token: ${{ env.CMS_GITHUB_TOKEN }}
+          path: .cms-for-hugo/target
+          persist-credentials: false
+
       - name: Write the worker secrets file
         working-directory: apps/cloudflare
         run: |
@@ -86,3 +98,5 @@ jobs:
           } > .dev.vars
 
       - run: bun run deploy:cloudflare
+        env:
+          HUGO_SITE_DIR: .cms-for-hugo/target

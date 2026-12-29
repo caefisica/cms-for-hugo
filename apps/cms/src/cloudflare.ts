@@ -1,20 +1,14 @@
-import { Container, getContainer } from "@cloudflare/containers";
-import { cloudEngine } from "./cloud-engine.js";
+import { workerPreview } from "./worker-preview.js";
+import { catalog as inventory } from "../../cloudflare/dist/catalog.js";
+import { importCatalog } from "./catalog.js";
 import { protectAdmin } from "./auth.js";
 import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime, type GitHubTargetRequest } from "./api.js";
-import { publishFilesToGitHub, siteSnapshot } from "./github-api.js";
+import { currentCommit, publishFilesToGitHub } from "./github-api.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
 
-export class HugoEngine extends Container {
-	defaultPort = 8080;
-	sleepAfter = "2m";
-	enableInternet = false;
-}
-
 interface Env {
-	HUGO_ENGINE?: DurableObjectNamespace<HugoEngine>;
 	ASSETS: Fetcher;
 	CMS_STORE: DurableObjectNamespace;
 	CMS_ADMIN_PASSWORD?: string;
@@ -60,6 +54,7 @@ class DurableSqlDatabase implements SqlDatabase {
 }
 
 function createCloudflareRuntime(env: Env): CmsRuntime {
+	const catalog = inventory;
 	function target(input: GitHubTargetRequest = {}) {
 		const repo = input.repo ?? env.CMS_FOR_HUGO_GITHUB_REPO;
 		const branch = input.branch ?? env.CMS_FOR_HUGO_GITHUB_BRANCH;
@@ -73,11 +68,9 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 		return publishFilesToGitHub(store, { ...target(input), baseBranch: input.baseBranch });
 	}
 
-	const engine = env.HUGO_ENGINE
-		? cloudEngine(getContainer(env.HUGO_ENGINE, "primary"), () => siteSnapshot(target()))
-		: {};
 	return {
-		...engine,
+		preview: workerPreview,
+		importHugo: catalog ? async (store) => importCatalog(store, catalog, await currentCommit(target())) : undefined,
 		assertPublishReady: () => {
 			target();
 		},
