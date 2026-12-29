@@ -1,0 +1,58 @@
+.settings {
+	flex: 0 0 310px;
+	min-width: 0;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	padding: 22px;
+}
+
+.settings h2 {
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.settings small {
+	color: var(--muted);
+}
+
+.settings > label {
+	font-weight: 550;
+	font-size: 13px;
+	text-transform: capitalize;
+}
+
+.settings textarea {
+	display: block;
+	width: 100%;
+	resize: vertical;
+	margin-top: 6px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 9px;
+	font:
+		400 14px/1.5 "Noto Sans Variable",
+		system-ui,
+		sans-serif;
+	color: var(--ink);
+}
+
+.settings input[type="checkbox"] {
+	float: right;
+	accent-color: var(--accent);
+}
+
+.settings header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+@media (max-width: 820px) {
+	.settings {
+		grid-row: 1;
+	}
+}
