@@ -25,6 +25,8 @@ jobs:
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
 
+      - run: bun install --frozen-lockfile
+
       - run: bun run check
 
   deploy:
@@ -62,6 +64,8 @@ jobs:
           fetch-depth: 0
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - run: bun install --frozen-lockfile
 
       - name: Write the worker secrets file
         working-directory: apps/cloudflare
