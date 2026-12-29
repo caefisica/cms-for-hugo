@@ -1,3 +1,4 @@
+import { protectAdmin } from "./auth.js";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
@@ -13,6 +14,7 @@ export interface CmsAppOptions {
 	databasePath: string;
 	hugoSiteDir: string;
 	adminDistDir?: string;
+	access?: { origin: string; secret?: string };
 }
 
 export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
@@ -33,10 +35,12 @@ export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
 
 export function createCmsApp(options: CmsAppOptions): Hono {
 	const store = createNodeCmsStore(options.databasePath);
-	const app = createCmsApi(store, createNodeRuntime(options.hugoSiteDir));
+	const api = createCmsApi(store, createNodeRuntime(options.hugoSiteDir));
+	const app = new Hono();
+	const secured = options.access ? protectAdmin(api, store.db, options.access.origin, options.access.secret) : api;
+	app.all("/admin/api/*", (c) => secured.fetch(c.req.raw));
 
 	const adminDist = options.adminDistDir ?? fileURLToPath(new URL("../../admin/dist", import.meta.url));
-	app.all("/admin/api/*", (c) => c.notFound());
 	app.get("/admin", (c) => c.redirect("/admin/"));
 	app.use(
 		"/admin/*",
@@ -55,8 +59,11 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 }
 
 export function startCmsServer(options: CmsAppOptions & { port: number; hostname?: string }): void {
-	const app = createCmsApp(options);
+	const origin = "http://localhost:" + options.port;
+	const secret = process.env.CMS_ADMIN_PASSWORD ?? crypto.randomUUID();
+	if (!process.env.CMS_ADMIN_PASSWORD) console.log("First passkey setup code", secret);
+	const app = createCmsApp({ ...options, access: { origin, secret } });
 	serve({ fetch: app.fetch, port: options.port, hostname: options.hostname ?? "127.0.0.1" }, (info) => {
-		console.log(`cms-for-hugo listening at http://${info.address}:${info.port}/admin/`);
+		console.log(`cms-for-hugo listening at ${origin}/admin/`);
 	});
 }

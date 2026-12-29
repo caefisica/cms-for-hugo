@@ -1,3 +1,4 @@
+import { metadata } from "./metadata.js";
 import { migratePages } from "./migration.js";
 
 export interface SqlStatement {
@@ -42,6 +43,15 @@ export class CmsStore {
 			);
 		`);
 		migratePages(db);
+	}
+
+	summaries() {
+		const rows = this.db.prepare(`
+			SELECT pages.*, substr(versions.source, 1, 16384) AS header, versions.created AS updated
+			FROM pages JOIN versions ON versions.id = pages.draft
+			ORDER BY versions.created DESC, pages.path
+		`).all() as (Page & { header: string; updated: string })[];
+		return rows.map(({ header, ...page }) => ({ ...page, ...metadata(header) }));
 	}
 
 	list(): Page[] {

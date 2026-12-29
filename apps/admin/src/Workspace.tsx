@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { request, type Document, type Library, type Resource } from "./client";
-import { Editor } from "./Editor";
+
 import { PageBrowser } from "./PageBrowser";
-import { SplitView } from "./SplitView";
+
 import { NewPage } from "./NewPage";
 import type { Action } from "./PublishBar";
 
-export function Workspace() {
+const Editor = lazy(() => import("./Editor").then(({ Editor }) => ({ default: Editor })));
+
+export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; onSignOut(): Promise<void> }) {
 	const [library, setLibrary] = useState<Library>();
 	const [page, setPage] = useState<Document>();
 	const [draft, setDraft] = useState<Document>();
@@ -39,7 +41,6 @@ export function Workspace() {
 		}
 		const result = await request<Library>("pages");
 		setLibrary(result);
-		if (!page && result.pages.length) load(await request<Document>("pages/" + result.pages[0].id));
 	}
 
 	useEffect(() => {
@@ -93,37 +94,54 @@ export function Workspace() {
 	}
 
 	return (
-		<SplitView busy={busy}>
-			<PageBrowser
-				key={library?.pages.length}
-				library={library}
-				selected={page?.id}
-				busy={busy}
-				dirty={dirty}
-				onOpen={(id) => run(() => open(id))}
-				onCreate={() => {
-					setMessage("");
-					dialog.current?.showModal();
-				}}
-				onImport={() => run(() => refresh(true))}
-			/>
-			<Editor
-				page={page}
-				draft={draft}
-				ready={Boolean(library)}
-				canImport={library?.canImport}
-				message={message}
-				busy={busy}
-				dirty={dirty}
-				onChange={(doc) => {
-					setDraft(doc);
-					setMessage("");
-				}}
-				onAction={(action) => run(() => update(action))}
-				onRestore={(id) => page && run(() => open(page.id, id))}
-				onUpload={(file) => run(() => upload(file))}
-			/>
+		<main aria-busy={busy}>
+			<div hidden={!!page}>
+				<PageBrowser
+					message={message}
+					onBackup={() =>
+						run(async () => {
+							await onBackup();
+							setMessage("Passkey added");
+						})
+					}
+					onSignOut={() => run(onSignOut)}
+					library={library}
+
+					busy={busy}
+
+					onOpen={(id) => run(() => open(id))}
+					onCreate={() => {
+						setMessage("");
+						dialog.current?.showModal();
+					}}
+					onImport={() => run(() => refresh(true))}
+				/>
+			</div>
+			{page && draft && (
+				<Suspense fallback={<p>Opening editor…</p>}>
+					<Editor
+						page={{ ...page, ...library?.pages.find((item) => item.id === page.id) }}
+						draft={draft}
+						onBack={() => {
+							if (dirty && !confirm("Discard unsaved changes?")) return;
+							setPage(undefined);
+							setDraft(undefined);
+							setMessage("");
+						}}
+						message={message}
+						busy={busy}
+						dirty={dirty}
+						onChange={(doc) => {
+							setDraft(doc);
+							setMessage("");
+						}}
+						onAction={(action) => run(() => update(action))}
+						onRestore={(id) => page && run(() => open(page.id, id))}
+						onUpload={(file) => run(() => upload(file))}
+					/>
+				</Suspense>
+			)}
 			<NewPage dialog={dialog} message={message} busy={busy} onCreate={(form) => run(() => create(form))} />
-		</SplitView>
+		</main>
 	);
 }

@@ -1,3 +1,4 @@
+import { protectAdmin } from "./auth.js";
 import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime, type GitHubTargetRequest } from "./api.js";
@@ -8,6 +9,7 @@ interface Env {
 	ASSETS: Fetcher;
 	CMS_STORE: DurableObjectNamespace;
 	CMS_ADMIN_PASSWORD?: string;
+	CMS_ADMIN_ORIGIN?: string;
 	GITHUB_TOKEN?: string;
 	CMS_FOR_HUGO_GITHUB_REPO?: string;
 	CMS_FOR_HUGO_GITHUB_BRANCH?: string;
@@ -77,7 +79,9 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		const store = new CmsStore(new DurableSqlDatabase(ctx.storage));
-		this.app = createCmsApi(store, createCloudflareRuntime(env));
+		const api = createCmsApi(store, createCloudflareRuntime(env));
+		const origin = env.CMS_ADMIN_ORIGIN ?? "https://cms-for-hugo.caefisica.workers.dev";
+		this.app = protectAdmin(api, store.db, origin, env.CMS_ADMIN_PASSWORD);
 	}
 
 	fetch(request: Request): Promise<Response> | Response {
@@ -89,47 +93,9 @@ function assetPathForAdmin(pathname: string): string {
 	return pathname.split("/").at(-1)?.includes(".") ? pathname : "/admin/";
 }
 
-function sameSecret(left: string, right: string): boolean {
-	const leftBytes = new TextEncoder().encode(left);
-	const rightBytes = new TextEncoder().encode(right);
-	if (leftBytes.length !== rightBytes.length) return false;
-	let difference = 0;
-	for (let index = 0; index < leftBytes.length; index += 1) difference |= leftBytes[index] ^ rightBytes[index];
-	return difference === 0;
-}
-
-function decodeBase64Utf8(value: string): string {
-	const binary = atob(value);
-	const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-	return new TextDecoder().decode(bytes);
-}
-
-function adminAuthorized(request: Request, password: string | undefined): boolean {
-	if (!password) return false;
-	const encoded = request.headers.get("authorization")?.match(/^Basic\s+(\S+)\s*$/i)?.[1];
-	if (!encoded) return false;
-	let credentials: string;
-	try {
-		credentials = decodeBase64Utf8(encoded);
-	} catch {
-		return false;
-	}
-	const separator = credentials.indexOf(":");
-	if (separator === -1) return false;
-	return credentials.slice(0, separator) === "admin" && sameSecret(credentials.slice(separator + 1), password);
-}
-
-function authenticationRequired(): Response {
-	return new Response("Authentication required", {
-		status: 401,
-		headers: { "www-authenticate": 'Basic realm="cms-for-hugo", charset="UTF-8"' },
-	});
-}
-
 export default {
 	async fetch(request, env): Promise<Response> {
 		const url = new URL(request.url);
-		if (url.pathname.startsWith("/admin") && !adminAuthorized(request, env.CMS_ADMIN_PASSWORD)) return authenticationRequired();
 		if (url.pathname.startsWith("/admin/api")) {
 			const id = env.CMS_STORE.idFromName("primary");
 			return env.CMS_STORE.get(id).fetch(request);

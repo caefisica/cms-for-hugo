@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "cf dev",
+    "dev": "cf dev -- --var CMS_ADMIN_ORIGIN:http://localhost:8787",
     "deploy": "cf deploy --secrets-file .dev.vars"
   },
   "devDependencies": {

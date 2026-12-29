@@ -1,19 +1,38 @@
 export interface Page {
+	title?: string;
+	updated?: string;
+	hidden?: boolean;
+	invalid?: boolean;
 	id: string;
 	path: string;
 	draft: string;
 	live: string | null;
 }
 
-export interface Resource { id: string; filename: string }
+export interface Resource {
+	id: string;
+	filename: string;
+}
 export interface Document extends Page {
 	source: string;
 	resources: Resource[];
 	history: { id: string; created: string }[];
 }
-export interface Library { pages: Page[]; canImport: boolean }
+export interface Library {
+	pages: Page[];
+	canImport: boolean;
+}
+
+export function title(page: Page) {
+	if (page.title) return page.title;
+	const parts = page.path.slice(8).split("/");
+	const filename = parts.pop()!.replace(/\.md$/, "");
+	return ["index", "_index"].includes(filename) ? (parts.pop() ?? "Home") : filename;
+}
 
 export function status(page: Page) {
+	if (page.invalid) return "Check source";
+	if (page.live === page.draft && page.hidden) return "Hugo draft";
 	if (!page.live) return "Draft";
 	return page.live === page.draft ? "Published" : "Changes";
 }

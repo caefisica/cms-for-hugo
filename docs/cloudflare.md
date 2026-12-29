@@ -26,8 +26,7 @@ chmod 600 apps/cloudflare/.dev.vars
   the target Hugo repository only.
 - `CMS_FOR_HUGO_GITHUB_REPO`: the target repository, as `owner/repository`.
 - `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
-- `CMS_ADMIN_PASSWORD`: the password for the `admin` user. The Worker protects
-  every `/admin` route with HTTP Basic authentication.
+- `CMS_ADMIN_PASSWORD`: the setup code for the first passkey.
 
 The deployment command uploads these values as Worker secrets. The Cloudflare
 credentials are separate: set `CLOUDFLARE_API_TOKEN` to a token with Workers
@@ -44,8 +43,13 @@ bun run dev:cloudflare
 ```
 
 Open <http://localhost:8787/> for the public page or
-<http://localhost:8787/admin/> for the admin. The browser asks for
-the user `admin` and the `CMS_ADMIN_PASSWORD` value. The local runtime reads
+<http://localhost:8787/admin/> for the admin. Enter the setup code and follow the device prompt.
+Use **Add passkey** to register a backup before signing out. Once enrolled,
+the code cannot sign you in or recover a lost key. Local and deployed
+instances have separate credentials. Set `CMS_ADMIN_ORIGIN` to your exact
+HTTPS origin when deploying outside `https://cms-for-hugo.caefisica.workers.dev`.
+
+The local runtime reads
 the same `.dev.vars` file. Publishing from it writes to the real GitHub
 target.
 
@@ -58,7 +62,7 @@ target.
   account.
 - Secret `CMS_FOR_HUGO_GITHUB_TOKEN`: the fine-grained GitHub token described
   above.
-- Secret `CMS_FOR_HUGO_ADMIN_PASSWORD`: the password for the `admin` user.
+- Secret `CMS_FOR_HUGO_ADMIN_PASSWORD`: the initial passkey setup code.
 - Variable `CMS_FOR_HUGO_GITHUB_REPO`: the target repository.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
 - Variable `CMS_FOR_HUGO_DEPLOY`: `true` once the other values are ready.

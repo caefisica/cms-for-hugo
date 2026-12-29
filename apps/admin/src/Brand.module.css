@@ -1,0 +1,25 @@
+.brand {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 16px;
+	font-weight: 650;
+	letter-spacing: -0.035em;
+}
+
+.logo {
+	position: relative;
+	color: white;
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	isolation: isolate;
+}
+
+.logo svg {
+	position: absolute;
+	inset: 0;
+	color: var(--accent);
+	z-index: -1;
+}
