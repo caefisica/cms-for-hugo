@@ -4,6 +4,33 @@ Sign in at `http://localhost:4317/admin/` before calling the local content API.
 Requests need the session cookie. Writes also require the matching Origin header.
 The verification scripts use isolated app instances.
 
+## Editorial workflow
+
+Use **Find page** or Ctrl/Command + K to open a page. **Save filter**
+remembers the current section, search, status and sort order in this
+browser. Select up to 20 pages to publish or unpublish in one export.
+
+**Blocks** edits Markdown sections. Use **Source** for nested front matter
+or complex shortcodes. **Media** inserts uploads into a page bundle
+(`index.md` or `_index.md`). The editor saves a draft after five seconds
+of inactivity. Reloading the tab offers to recover unsaved changes when
+the underlying revision still matches.
+
+**Preview** runs Hugo on a temporary local copy. The sandbox blocks scripts
+and external assets. The Worker shows Markdown and uploaded images without
+running the Hugo theme or shortcodes.
+
+**Schedule publication** queues the saved revision in your local time.
+A new save or manual publication cancels the schedule. Local servers pick
+up overdue work on restart. The Worker uses Durable Object alarms.
+Check page settings for export errors. Publication exports the source.
+Hugo still applies its own draft and date rules when the target builds.
+
+## Verification
+
+Run `bun run verify:admin` with `CHROME_PATH` pointing to a Chromium
+executable to test the editor on a temporary fixture with virtual passkeys.
+
 Verify the filesystem and Hugo publication path:
 
 ```sh

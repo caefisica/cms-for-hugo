@@ -14,7 +14,7 @@
     "dev:cloudflare": "bun run build:cloudflare && cd apps/cloudflare && bun run dev",
     "deploy:cloudflare": "bun run build:cloudflare && cd apps/cloudflare && bun run deploy",
     "typecheck": "cd packages/hugo && bun run typecheck && cd ../../apps/cms && bun run typecheck && cd ../../apps/admin && bun run typecheck",
-    "test": "bun test apps/admin/test && cd packages/hugo && bun run test",
+    "test": "bun test apps/admin/test apps/cms/test && cd packages/hugo && bun run test",
     "verify:admin": "bun scripts/verify-admin.ts",
     "verify": "bun scripts/verify-slice.ts",
     "verify:github": "bun scripts/verify-github.ts",

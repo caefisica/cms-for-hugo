@@ -1,3 +1,4 @@
+import { Schedule } from "./Schedule";
 import { BundleResources } from "./BundleResources";
 import { Button } from "./Button";
 import type { Document } from "./client";
@@ -8,13 +9,14 @@ interface Props {
 	draft: Document;
 	meta: ReturnType<typeof frontMatter>;
 	busy: boolean;
+	dirty: boolean;
 	source: boolean;
 	onClose(): void;
 	onUpload(file: File): void;
 	onChange(doc: Document): void;
 }
 
-export function PageSettings({ draft, meta, busy, source, onClose, onUpload, onChange }: Props) {
+export function PageSettings({ draft, meta, busy, dirty, source, onClose, onUpload, onChange }: Props) {
 	const update = (text: string) => onChange({ ...draft, source: text });
 
 	return (
@@ -26,6 +28,7 @@ export function PageSettings({ draft, meta, busy, source, onClose, onUpload, onC
 				</Button>
 			</header>
 			<small>{draft.path}</small>
+			<Schedule page={draft} disabled={busy || dirty} />
 			{meta &&
 				Array.from(meta.fields, ([name, field]) => {
 					if (name === "title") return null;
@@ -42,7 +45,7 @@ export function PageSettings({ draft, meta, busy, source, onClose, onUpload, onC
 							) : (
 								<textarea
 									rows={field.value.length > 50 ? 4 : 1}
-									disabled={busy || source}
+									readOnly={busy || source}
 									value={field.value}
 									onChange={(event) => update(meta.change(field, event.target.value))}
 								/>

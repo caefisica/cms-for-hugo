@@ -1,3 +1,4 @@
+import { Compare } from "./Compare";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import { request, type Document, type Library, type Resource } from "./client";
@@ -10,6 +11,7 @@ import type { Action } from "./PublishBar";
 const Editor = lazy(() => import("./Editor").then(({ Editor }) => ({ default: Editor })));
 
 export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; onSignOut(): Promise<void> }) {
+	const [revision, setRevision] = useState<Document>();
 	const [library, setLibrary] = useState<Library>();
 	const [page, setPage] = useState<Document>();
 	const [draft, setDraft] = useState<Document>();
@@ -30,6 +32,7 @@ export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; 
 	}
 
 	function load(doc: Document) {
+		history.replaceState(null, "", "#page/" + doc.id);
 		setPage(doc);
 		setDraft(doc);
 	}
@@ -44,7 +47,11 @@ export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; 
 	}
 
 	useEffect(() => {
-		void run(refresh);
+		void run(async () => {
+			await refresh();
+			const id = location.hash.match(/^#page\/([\w-]+)$/)?.[1];
+			if (id) await open(id);
+		});
 	}, []);
 	useEffect(() => {
 		if (!dirty) return;
@@ -54,10 +61,20 @@ export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; 
 	}, [dirty]);
 
 	async function open(id: string, revision?: string) {
-		if (dirty && !confirm("Discard unsaved changes?")) return;
 		const doc = await request<Document>("pages/" + id + (revision ? "?revision=" + revision : ""));
-		if (revision) setDraft(doc);
-		else load(doc);
+		if (revision) {
+			setRevision(doc);
+			return;
+		}
+		load(doc);
+		const key = "draft:" + doc.id;
+		const cached = sessionStorage.getItem(key);
+		if (cached) {
+			const recovered = JSON.parse(cached) as Document;
+			if (recovered.draft === doc.draft && confirm("Recover the changes from this tab?"))
+				setDraft({ ...doc, source: recovered.source, resources: recovered.resources });
+			else sessionStorage.removeItem(key);
+		}
 	}
 
 	async function create(form: FormData) {
@@ -77,13 +94,30 @@ export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; 
 		if (action === "save") {
 			const attachments = draft.resources.map((file) => file.id);
 			load(await request<Document>(path, "PUT", { ...token, source: draft.source, attachments }));
+			sessionStorage.removeItem("draft:" + page.id);
 			setMessage("Draft saved");
 		} else {
 			load(await request<Document>(path + "/" + action, "POST", token));
-			setMessage(action === "publish" ? "Published" : "Unpublished");
+			setMessage(
+				action === "publish"
+					? "Published to the Hugo target. Site visibility depends on the next build and front matter."
+					: "Unpublished",
+			);
 		}
 		await refresh();
 	}
+
+	useEffect(() => {
+		if (!dirty || !draft || busy || revision || message) return;
+		try {
+			sessionStorage.setItem("draft:" + draft.id, JSON.stringify(draft));
+		} catch {
+			setMessage("Browser recovery unavailable. Save the draft manually.");
+			return;
+		}
+		const timer = window.setTimeout(() => void run(() => update("save")), 5000);
+		return () => window.clearTimeout(timer);
+	}, [draft, dirty, busy, revision, message]);
 
 	async function upload(file: File) {
 		if (!draft) return;
@@ -114,6 +148,13 @@ export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; 
 						setMessage("");
 						dialog.current?.showModal();
 					}}
+					onBulk={(pages, action) =>
+						run(async () => {
+							await request("bulk", "POST", { pages, action });
+							await refresh();
+							setMessage("Updated " + pages.length + " pages");
+						})
+					}
 					onImport={() => run(() => refresh(true))}
 				/>
 			</div>
@@ -124,6 +165,8 @@ export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; 
 						draft={draft}
 						onBack={() => {
 							if (dirty && !confirm("Discard unsaved changes?")) return;
+							sessionStorage.removeItem("draft:" + page.id);
+							history.replaceState(null, "", location.pathname);
 							setPage(undefined);
 							setDraft(undefined);
 							setMessage("");
@@ -140,6 +183,18 @@ export function Workspace({ onBackup, onSignOut }: { onBackup(): Promise<void>; 
 						onUpload={(file) => run(() => upload(file))}
 					/>
 				</Suspense>
+			)}
+			{revision && draft && (
+				<Compare
+					current={draft}
+					revision={revision}
+					close={() => setRevision(undefined)}
+					restore={() => {
+						setDraft({ ...draft, source: revision.source, resources: revision.resources });
+						setMessage("");
+						setRevision(undefined);
+					}}
+				/>
 			)}
 			<NewPage dialog={dialog} message={message} busy={busy} onCreate={(form) => run(() => create(form))} />
 		</main>

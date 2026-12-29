@@ -1,0 +1,17 @@
+.schedule {
+	border-top: 1px solid var(--line);
+	padding-top: 12px;
+}
+
+.schedule summary {
+	cursor: pointer;
+	font-weight: 550;
+}
+
+.schedule > * + * {
+	margin-top: 10px;
+}
+
+.schedule p {
+	font-size: 13px;
+}

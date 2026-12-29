@@ -21,6 +21,7 @@ async function authenticateDevice(register: boolean, secret?: string) {
 }
 
 export function Access() {
+	const [redeem, setRedeem] = useState(false);
 	const [session, setSession] = useState<Session>();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
@@ -35,13 +36,14 @@ export function Access() {
 		setBusy(true);
 		setError("");
 		try {
-			await authenticateDevice(!session?.enrolled, secret);
+			await authenticateDevice(redeem || !session?.enrolled, secret);
+			setRedeem(false);
 			setSession({ signedIn: true, enrolled: true });
 		} catch (cause) {
 			setError(
 				cause instanceof Error && cause.name === "NotAllowedError"
 					? "Passkey request canceled. Try again."
-					: session?.enrolled
+					: session?.enrolled && !redeem
 						? "Could not sign in. Try a registered passkey."
 						: "Could not create a passkey. Check the setup code and try again.",
 			);
@@ -63,12 +65,12 @@ export function Access() {
 			</Suspense>
 		);
 
-	const setup = session && !session.enrolled;
+	const setup = session && (!session.enrolled || redeem);
 	return (
 		<main className={styles.screen}>
 			<section className={styles.panel}>
 				<Brand />
-				<h1>{setup ? "Set up your passkey" : "Sign in to your workspace"}</h1>
+				<h1>{redeem ? "Register a new device" : setup ? "Set up your passkey" : "Sign in to your workspace"}</h1>
 				{session && (
 					<form
 						className={styles.form}
@@ -81,12 +83,14 @@ export function Access() {
 						<Fingerprint size={42} weight="duotone" color="var(--accent)" />
 						<p>
 							{setup
-								? "Enter the administrator setup code to register your first device."
+								? redeem
+									? "Paste your invitation or recovery code, then approve the device prompt. Recovery replaces all previous passkeys."
+									: "Enter the site setup code, then approve your device prompt. After registration, open Team to save a recovery code."
 								: "Use your fingerprint, face, device PIN or security key."}
 						</p>
 						{setup && (
 							<label>
-								Setup code
+								{redeem ? "Invitation or recovery code" : "Setup code"}
 								<input name="secret" type="password" autoComplete="off" required />
 							</label>
 						)}
@@ -94,6 +98,18 @@ export function Access() {
 							<Key size={18} />
 							{busy ? "Waiting for device…" : setup ? "Create passkey" : "Sign in with a passkey"}
 						</Button>
+						{session.enrolled && (
+							<Button
+								type="button"
+								disabled={busy}
+								onClick={() => {
+									setError("");
+									setRedeem(!redeem);
+								}}
+							>
+								{redeem ? "Back to sign in" : "Use invitation or recovery code"}
+							</Button>
+						)}
 					</form>
 				)}
 				{error && <p role="alert">{error}</p>}

@@ -1,7 +1,12 @@
+import { cpSync, mkdtempSync, rmSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { createCmsApp } from "../apps/cms/src/app";
 
+const site = mkdtempSync(join(tmpdir(), "verify-editor-"));
+cpSync("fixtures/basic-site", site, { recursive: true });
 const secret = crypto.randomUUID();
 const server = Bun.serve({
 	hostname: "127.0.0.1",
@@ -11,7 +16,7 @@ const server = Bun.serve({
 const origin = "http://localhost:" + server.port;
 const app = createCmsApp({
 	databasePath: ":memory:",
-	hugoSiteDir: "fixtures/basic-site",
+	hugoSiteDir: site,
 	access: { origin, secret },
 });
 
@@ -43,7 +48,7 @@ try {
 
 	await click("New page");
 	await page.getByLabel("Title", { exact: true }).fill("My article");
-	await page.getByLabel("Path inside").fill("articles/test.md");
+	await page.getByLabel("Path inside").fill("posts/test/index.md");
 	await click("Create draft");
 
 	await page.getByLabel("Page title").fill("My article revised");
@@ -57,14 +62,42 @@ try {
 	await click("Save draft");
 	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
 
+	await click("Write");
+	await click("Blocks");
+	await page.getByLabel("Add block").selectOption({ label: "Heading" });
+	await page.getByLabel("Block 2").fill("## A heading");
+	await click("Write");
+	await click("Media");
+	await page
+		.locator("article section input[type=file]")
+		.first()
+		.setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+	await click("Insert");
+
+	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor({ timeout: 12000 });
+	await click("Preview");
+	await page.frameLocator('iframe[title="Hugo preview"]').getByText("A heading").waitFor();
+	await click("Edit");
+	await page.reload();
+	await page.getByLabel("Article body").waitFor();
+
+	await page.getByLabel("Revision history").selectOption({ index: 2 });
+	await page.getByText("Compare with selected revision").waitFor();
+	await click("Cancel");
 	await click("← Pages");
+	await click("View all pages");
+	await page.getByLabel("Select My article revised").check();
+	page.once("dialog", (dialog) => dialog.accept());
+	await click("Publish selected");
+	await page.getByText("Updated 1 pages").first().waitFor();
+	assert(existsSync(join(site, "content/posts/test/note.txt")));
 	await page.getByRole("button", { name: /My article revised/ }).waitFor();
 	await page.setViewportSize({ width: 375, height: 740 });
 	assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 	await page.setViewportSize({ width: 1280, height: 800 });
 
 	await client.send("WebAuthn.removeVirtualAuthenticator", device);
-	await client.send("WebAuthn.addVirtualAuthenticator", { options });
+	const backup = await client.send("WebAuthn.addVirtualAuthenticator", { options });
 	await click("Add passkey");
 	await page.getByRole("status").filter({ hasText: "Passkey added" }).waitFor();
 
@@ -74,8 +107,32 @@ try {
 	await click("Sign in with a passkey");
 	await page.getByRole("button", { name: /My article revised/ }).waitFor();
 	assert.equal((await pages()).status(), 200);
-	console.log("Passkeys, session access, draft editing and mobile layout passed");
+	await click("Team");
+	await page.getByLabel("Editor name").fill("Sam");
+	await click("Invite editor");
+	const invitation = await page.locator("code").innerText();
+	await click("Sign out");
+
+	async function enroll(code: string) {
+		await click("Use invitation or recovery code");
+		await page.getByLabel("Invitation or recovery code").fill(code);
+		await click("Create passkey");
+		await click("Team");
+		await page.getByText("Account recovery").waitFor();
+	}
+
+	await enroll(invitation);
+	assert.equal(await page.getByLabel("Editor name").count(), 0);
+	await click("Generate recovery code");
+	const recovery = await page.locator("code").innerText();
+	await click("Sign out");
+	await client.send("WebAuthn.removeVirtualAuthenticator", backup);
+	await client.send("WebAuthn.addVirtualAuthenticator", { options });
+	await enroll(recovery);
+	assert.equal((await pages()).status(), 200);
+	console.log("Editorial workflows, passkeys, invitation, recovery and mobile layout passed");
 } finally {
 	await browser.close();
 	server.stop(true);
+	rmSync(site, { recursive: true, force: true });
 }

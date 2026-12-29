@@ -49,14 +49,28 @@ button.item:hover {
 	color: var(--muted);
 }
 
-.item:first-child {
+.list > .item {
 	background: #f6f7f8;
 	font-weight: 600;
 	padding-block: 10px;
 }
 
-button.item {
+.entry {
+	display: flex;
+	align-items: center;
 	border-top: 1px solid var(--line);
+}
+
+.entry input {
+	margin-left: 12px;
+}
+
+.entry button {
+	min-width: 0;
+}
+
+.list + button {
+	margin-top: 16px;
 }
 
 button.item > span:first-child {

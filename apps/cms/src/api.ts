@@ -1,3 +1,4 @@
+import { publicationQueue } from "./schedule.js";
 import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
 import { ExternalEditConflict, validName, validPagePath } from "./export-plan.js";
@@ -12,6 +13,12 @@ export interface GitHubTargetRequest {
 }
 
 export interface CmsRuntime {
+	setAlarm?(due: number): Promise<void>;
+	preview?(
+		path: string,
+		source: string,
+		files: Array<{ filename: string; data: ArrayBuffer | Uint8Array }>,
+	): Promise<string>;
 	assertPublishReady?(): void | Promise<void>;
 	exportPublished(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;
@@ -53,11 +60,21 @@ function validResources(store: CmsStore, path: string, ids: unknown): ids is str
 	return true;
 }
 
-export function createCmsApi(store: CmsStore, runtime: CmsRuntime): Hono {
+export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	const app = new Hono();
 	const api = new Hono();
 
+	const queue = publicationQueue(store, runtime);
 	let pending = Promise.resolve();
+
+	async function wake() {
+		const operation = pending.then(queue.publishDue);
+		pending = operation.catch(() => {});
+		await operation;
+		await queue.arm(wake);
+	}
+	if (!runtime.setAlarm) void queue.arm(wake);
+
 	api.use("*", async (c, next) => {
 		const origin = c.req.header("Origin");
 		if (origin && origin !== new URL(c.req.url).origin) return apiError("FORBIDDEN", "Invalid origin", 403);
@@ -66,6 +83,41 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime): Hono {
 		const operation = pending.then(next);
 		pending = operation.catch(() => {});
 		await operation;
+	});
+
+	api.get("/pages/:id/schedule", (c) => data(queue.lookup(c.req.param("id")) ?? null));
+	api.post("/pages/:id/schedule", async (c) => {
+		const page = store.page(c.req.param("id"));
+		const { draft, due } = await c.req.json();
+		if (!page || page.draft !== draft) return apiError("STALE", "Reload the latest draft", 409);
+		if (due === null) queue.cancel(page.id);
+		else {
+			if (!Number.isSafeInteger(due) || due <= Date.now()) return apiError("VALIDATION", "Select a future date", 400);
+			await runtime.assertPublishReady?.();
+			await queue.schedule(page.id, draft, due);
+			try {
+				await queue.arm(wake);
+			} catch (error) {
+				queue.cancel(page.id);
+				throw error;
+			}
+		}
+		return data(queue.lookup(page.id) ?? null);
+	});
+
+	api.post("/pages/:id/preview", async (c) => {
+		const page = store.page(c.req.param("id"));
+		const { source, attachments } = await c.req.json();
+		if (!page || typeof source !== "string" || !validResources(store, page.path, attachments))
+			return apiError("VALIDATION", "Invalid draft", 400);
+		if (!runtime.preview) return data(null);
+		return data(
+			await runtime.preview(
+				page.path,
+				source,
+				attachments.map((id) => store.resource(id)!),
+			),
+		);
 	});
 
 	api.get("/pages", () => data({ pages: store.summaries(), canImport: Boolean(runtime.importHugo) }));
@@ -96,7 +148,37 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime): Hono {
 			return apiError("VALIDATION", "Check the Markdown and bundle resources.", 400);
 		}
 		const saved = store.save(page, source, attachments);
+		queue.cancel(page.id);
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
+	});
+
+	api.post("/bulk", async (c) => {
+		const { pages, action } = await c.req.json();
+		if (!Array.isArray(pages) || !pages.length || pages.length > 20 || !["publish", "unpublish"].includes(action)) {
+			return apiError("VALIDATION", "Choose up to 20 pages", 400);
+		}
+		const current: Page[] = [];
+		for (const input of pages) {
+			const page = store.page(input.id);
+			if (!page || input.draft !== page.draft || input.live !== page.live)
+				return apiError("STALE", "Selection changed. Refresh the library.", 409);
+			current.push(page);
+		}
+
+		await runtime.assertPublishReady?.();
+		store.db.transaction(() => {
+			for (const page of current) store.setLive(page.id, action === "publish" ? page.draft : null);
+		});
+		try {
+			await runtime.exportPublished(store);
+		} catch (error) {
+			store.db.transaction(() => {
+				for (const page of current) store.setLive(page.id, page.live);
+			});
+			throw error;
+		}
+		for (const page of current) queue.cancel(page.id);
+		return data(true);
 	});
 
 	for (const action of ["publish", "unpublish"]) {
@@ -114,9 +196,37 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime): Hono {
 				store.setLive(page.id, page.live);
 				throw error;
 			}
+			queue.cancel(page.id);
 			return data(document(store, store.page(page.id)!, store.version(page.id, page.draft)!));
 		});
 	}
+
+	api.get("/resources", () =>
+		data(store.db.prepare("SELECT id, filename, length(data) AS bytes FROM uploads ORDER BY rowid DESC").all()),
+	);
+
+	api.get("/resources/:id", (c) => {
+		const file = store.resource(c.req.param("id"));
+		if (!file) return apiError("NOT_FOUND", "File not found", 404);
+		const types: Record<string, string> = {
+			png: "image/png",
+			jpg: "image/jpeg",
+			jpeg: "image/jpeg",
+			webp: "image/webp",
+			gif: "image/gif",
+			avif: "image/avif",
+		};
+		const type = types[file.filename.split(".").pop()!.toLowerCase()];
+		return new Response(new Uint8Array(file.data), {
+			headers: {
+				"Content-Type": type ?? "application/octet-stream",
+				"Content-Disposition": type ? "inline" : "attachment",
+				"Content-Security-Policy": "default-src 'none'; sandbox",
+				"X-Content-Type-Options": "nosniff",
+				"Cache-Control": "private, no-store",
+			},
+		});
+	});
 
 	api.post("/resources", async (c) => {
 		const file = (await c.req.formData()).get("file");
@@ -126,11 +236,12 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime): Hono {
 		return data(store.upload(file.name, new Uint8Array(await file.arrayBuffer())), 201);
 	});
 
-	if (runtime.importHugo) api.post("/import", async () => {
-		const pages = await runtime.importHugo!(store);
-		await runtime.exportPublished(store);
-		return data({ count: pages.length });
-	});
+	if (runtime.importHugo)
+		api.post("/import", async () => {
+			const pages = await runtime.importHugo!(store);
+			await runtime.exportPublished(store);
+			return data({ count: pages.length });
+		});
 	api.post("/export", async () => data({ files: await runtime.exportPublished(store) }));
 
 	api.post("/github", async (c) => {
@@ -149,5 +260,5 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime): Hono {
 		if (error instanceof SyntaxError) return apiError("VALIDATION", "Invalid request body.", 400);
 		return apiError("INTERNAL", error.message, 500);
 	});
-	return app;
+	return Object.assign(app, { wake });
 }
