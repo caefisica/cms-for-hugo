@@ -38,13 +38,16 @@ shortcodes back in shortcode form.
 ## Cloudflare runtime
 
 [apps/cms/src/cloudflare.ts](../apps/cms/src/cloudflare.ts) is the Worker
-entry point. It forwards `/_emdash/api` requests to one Durable Object named
-`primary` and serves the built admin bundle from Worker Assets.
+entry point. It serves the public marketing page from Worker Assets at `/`,
+protects every `/_emdash` route with HTTP Basic authentication, forwards
+`/_emdash/api` requests to one Durable Object named `primary`, and serves the
+built admin bundle from Worker Assets.
 
 `CmsStoreDurableObject` adapts the Durable Object SQLite storage API to the
 same `SqlDatabase` interface used by `CmsStore`. The editorial state therefore
 uses the same schema and queries in both runtimes.
-[apps/cloudflare](../apps/cloudflare) holds the Cloudflare project
+[apps/site](../apps/site) holds the static marketing page and its rendered
+images. [apps/cloudflare](../apps/cloudflare) holds the Cloudflare project
 configuration. [scripts/build-cloudflare.ts](../scripts/build-cloudflare.ts)
 copies the site and admin build output into the assets directory.
 

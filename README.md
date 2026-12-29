@@ -34,6 +34,8 @@ and `CMS_FOR_HUGO_DB` to choose the SQLite database path.
 - Detects outside edits to managed files and refuses to overwrite them silently.
 - Runs as a filesystem target or publishes the same file set to a GitHub branch.
 - Deploys to Cloudflare Workers with SQLite-backed Durable Object storage.
+- Serves a public marketing page at `/` on the Worker and protects `/_emdash`
+  with HTTP Basic authentication.
 
 ## Documentation
 

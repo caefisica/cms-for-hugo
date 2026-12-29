@@ -6,9 +6,10 @@ Deploy the CMS as one Cloudflare Worker:
 bun run deploy:cloudflare
 ```
 
-The Worker serves the admin application and API. A SQLite-backed Durable
-Object holds the editorial state. Publishing writes the Hugo files directly to
-a GitHub branch through the GitHub REST API.
+The Worker serves the public marketing page at `/` and the admin application
+and API under `/_emdash`. A SQLite-backed Durable Object holds the editorial
+state. Publishing writes the Hugo files directly to a GitHub branch through
+the GitHub REST API.
 
 ## Settings
 
@@ -25,6 +26,9 @@ chmod 600 apps/cloudflare/.dev.vars
   the target Hugo repository only.
 - `CMS_FOR_HUGO_GITHUB_REPO`: the target repository, as `owner/repository`.
 - `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
+- `CMS_ADMIN_PASSWORD`: the password for the `admin` user. The Worker protects
+  every `/_emdash` route with HTTP Basic authentication because the current
+  CMS API uses the EmDash development auth mode.
 
 The deployment command uploads these values as Worker secrets. The Cloudflare
 credentials are separate: set `CLOUDFLARE_API_TOKEN` to a token with Workers
@@ -40,8 +44,11 @@ Run the Worker and its local Durable Object simulation:
 bun run dev:cloudflare
 ```
 
-Open <http://localhost:8787/_emdash/admin/>. The local runtime reads the same
-`.dev.vars` file. Publishing from it writes to the real GitHub target.
+Open <http://localhost:8787/> for the public page or
+<http://localhost:8787/_emdash/admin/> for the admin. The browser asks for
+the user `admin` and the `CMS_ADMIN_PASSWORD` value. The local runtime reads
+the same `.dev.vars` file. Publishing from it writes to the real GitHub
+target.
 
 ## GitHub Actions deployment
 
@@ -52,6 +59,7 @@ Open <http://localhost:8787/_emdash/admin/>. The local runtime reads the same
   account.
 - Secret `CMS_FOR_HUGO_GITHUB_TOKEN`: the fine-grained GitHub token described
   above.
+- Secret `CMS_FOR_HUGO_ADMIN_PASSWORD`: the password for the `admin` user.
 - Variable `CMS_FOR_HUGO_GITHUB_REPO`: the target repository.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
 
