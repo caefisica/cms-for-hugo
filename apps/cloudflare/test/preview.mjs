@@ -1,5 +1,19 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { unstable_dev } from "wrangler";
+
+const site = "../../../fixtures/basic-site";
+const article = "content/posts/imported/index.md";
+
+function nativePreview(path, source) {
+	const result = execFileSync("go", ["run", ".", "../../fixtures/basic-site", "preview"], {
+		cwd: "../../engine",
+		input: JSON.stringify({ path, source }),
+		encoding: "utf8",
+	});
+	return JSON.parse(result);
+}
 
 const worker = await unstable_dev("preview-worker.ts", {
 	local: true,
@@ -24,15 +38,35 @@ try {
 			"",
 			"<script>alert(1)</script>",
 		].join("\n");
-		const response = await worker.fetch("/", { method: "POST", body });
+		const response = await worker.fetch("/" + article, { method: "POST", body });
 		if (!response.ok) throw new Error((await response.text()).slice(0, 500));
-		const { markdown } = await response.json();
+		const { html: markdown, themed } = await response.json();
+		assert.equal(themed, true);
 		assert.ok(markdown.includes("<h1>" + title + "</h1>"));
 		assert.match(markdown, /<table>/);
 		assert.match(markdown, /data:image\/png;base64,AQID/);
 		assert.doesNotMatch(markdown, /<script>|title:/);
 	}
-	console.log("Goldmark rendered two isolated previews in workerd");
+	const body = readFileSync(site + "/" + article, "utf8");
+	const cases = [
+		[article, body],
+		["content/_index.md", "---\ntitle: Home\n---\n"],
+		[article, "---\ntitle: Edited\nlayout: terms\ntags: [physics, waves]\n---\n"],
+		[article, "---\ntitle: Revised\nlayout: terms\ntags: [optics]\n---\n"],
+	];
+	const normalize = (html) => html.replace(/>\s+</g, "><").trim();
+	for (const [path, source] of cases) {
+		const response = await worker.fetch("/" + path, { method: "POST", body: source });
+		const preview = await response.json();
+		assert.equal(preview.themed, true, preview.reason);
+		assert.equal(normalize(preview.html), normalize(nativePreview(path, source)));
+	}
+
+	const invalid = await worker.fetch("/" + article, { method: "POST", body: "{{< unknown >}}" });
+	const fallback = await invalid.json();
+	assert.equal(fallback.themed, false);
+	assert.match(fallback.reason, /unknown shortcode/);
+	console.log("Worker theme, shortcode, home and taxonomy previews matched Hugo");
 } finally {
 	await worker.stop();
 }

@@ -29,7 +29,7 @@ jobs:
 
       - run: bun run check
 
-      - run: bun scripts/build-cloudflare.ts
+      - run: HUGO_SITE_DIR=fixtures/basic-site bun scripts/build-cloudflare.ts
 
       - name: Render drafts in workerd
         working-directory: apps/cloudflare/test

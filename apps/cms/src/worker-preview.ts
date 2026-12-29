@@ -1,11 +1,26 @@
+import { gunzipSync } from "node:zlib";
+import { catalog } from "../../cloudflare/dist/catalog.js";
 import { File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
 import module from "../../cloudflare/dist/markdown.wasm";
 import type { CmsRuntime } from "./api.js";
-import { markdownBody, metadata } from "./metadata.js";
+import { markdownBody, parameters } from "./metadata.js";
 
-function render(body: string) {
-	const input = new TextEncoder().encode(body);
-	if (input.byteLength > 1024 * 1024) throw new Error("Preview exceeds 1 MiB");
+let theme: object | undefined;
+
+function themeIndex() {
+	if (!catalog) return {};
+	if (!theme) {
+		const bytes = gunzipSync(Buffer.from(catalog.theme, "base64"), { maxOutputLength: 12 * 1024 * 1024 });
+		theme = JSON.parse(bytes.toString("utf8"));
+	}
+	return theme;
+}
+
+function render(path: string, source: string) {
+	if (Buffer.byteLength(source) > 1024 * 1024) throw new Error("Preview exceeds 1 MiB");
+	const draft = { path, params: parameters(source) };
+	const message = JSON.stringify({ ...themeIndex(), draft, body: markdownBody(source) });
+	const input = new TextEncoder().encode(message);
 
 	const output = new File([]);
 	const streams = [new File(input), output, new File([])].map((file) => new OpenFile(file));
@@ -13,7 +28,7 @@ function render(body: string) {
 	const instance = new WebAssembly.Instance(module, { wasi_snapshot_preview1: wasi.wasiImport });
 	const result = wasi.start(instance as Parameters<WASI["start"]>[0]);
 	if (result !== 0) throw new Error("Markdown rendering failed");
-	return new TextDecoder().decode(output.data);
+	return JSON.parse(new TextDecoder().decode(output.data)) as { html: string; themed: boolean; reason?: string };
 }
 
 const images = new Map([
@@ -25,15 +40,8 @@ const images = new Map([
 ]);
 
 export const workerPreview: NonNullable<CmsRuntime["preview"]> = async (path, source, files) => {
-	const title = metadata(source).title ?? path;
-	const html = '<h1 id="preview-title"></h1>' + render(markdownBody(source));
+	const { html, themed, reason } = render(path, source);
 	const page = new HTMLRewriter()
-		.on("#preview-title", {
-			element(element) {
-				element.removeAttribute("id");
-				element.setInnerContent(title);
-			},
-		})
 		.on("img", {
 			element(element) {
 				const src = element.getAttribute("src");
@@ -45,5 +53,5 @@ export const workerPreview: NonNullable<CmsRuntime["preview"]> = async (path, so
 			},
 		})
 		.transform(new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
-	return { markdown: await page.text() };
+	return { html: await page.text(), themed, reason };
 };

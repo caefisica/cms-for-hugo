@@ -1,3 +1,4 @@
+import { parameters } from "../apps/cms/src/metadata";
 import { execFileSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { resolve } from "node:path";
@@ -18,11 +19,14 @@ cpSync(adminDist, `${output}/admin`, { recursive: true });
 
 function buildCatalog(site: string) {
 	const commit = execFileSync("git", ["-C", site, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-	const pages = execFileSync("go", ["run", ".", resolve(site), "discover"], {
+	const bytes = execFileSync("go", ["run", ".", resolve(site), "index"], {
 		cwd: resolve(root, "apps/engine"),
 		maxBuffer: 24 * 1024 * 1024,
 	});
-	return { commit, data: gzipSync(pages).toString("base64") };
+	const { pages, config, layouts } = JSON.parse(bytes.toString("utf8"));
+	const index = pages.map(({ source, ...page }: { source: string }) => ({ ...page, params: parameters(source) }));
+	const theme = gzipSync(JSON.stringify({ config, layouts, pages: index })).toString("base64");
+	return { commit, theme, data: gzipSync(JSON.stringify(pages)).toString("base64") };
 }
 
 execFileSync("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", resolve(output, "../markdown.wasm"), "./markdown"], {
