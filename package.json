@@ -9,9 +9,11 @@
   ],
   "scripts": {
     "build": "cd packages/hugo && bun run build && cd ../../apps/admin && bun run build",
+    "dev": "bun apps/cms/src/server.ts",
     "typecheck": "cd packages/hugo && bun run typecheck && cd ../../apps/cms && bun run typecheck && cd ../../apps/admin && bun run typecheck",
     "test": "cd packages/hugo && bun run test",
     "verify": "bun scripts/verify-slice.ts",
+    "verify:github": "bun scripts/verify-github.ts",
     "check": "bun run typecheck && bun run test && bun run build && bun run verify"
   },
   "devDependencies": {
