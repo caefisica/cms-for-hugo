@@ -21,6 +21,7 @@ export interface MaterializedContentItem {
 	status: string;
 	data: Record<string, unknown>;
 	resources?: MaterializedResource[];
+	source?: { path: string; markdown?: string };
 }
 
 export interface CollectionMaterialization {
@@ -87,6 +88,13 @@ function itemFrontMatter(item: MaterializedContentItem, bodyField: string, resou
 }
 
 function contentPath(collection: CollectionMaterialization, item: MaterializedContentItem, hasResources: boolean): { directory: string; markdownPath: string } {
+	if (item.source) {
+		const parts = item.source.path.split("/");
+		for (const part of parts) assertSafeName(part, "path component");
+		if (parts[0] !== "content" || !item.source.path.endsWith(".md")) throw new Error("Invalid Hugo source path");
+		return { directory: parts.slice(0, -1).join("/"), markdownPath: item.source.path };
+	}
+
 	const section = assertSafeName(collection.section ?? collection.collection, "section");
 	const slug = assertSafeName(item.slug ?? item.id, "slug");
 	const layout = collection.layout ?? "file";
@@ -100,6 +108,10 @@ function contentPath(collection: CollectionMaterialization, item: MaterializedCo
 export function materializeHugo(items: MaterializedContentItem[], options: MaterializeOptions): OutputFile[] {
 	const collections = new Map(options.collections.map((collection) => [collection.collection, collection]));
 	const files = new Map<string, OutputFile>();
+	function addFile(path: string, file: OutputFile): void {
+		if (files.has(path)) throw new Error("Duplicate Hugo output: " + path);
+		files.set(path, file);
+	}
 
 	for (const item of items) {
 		if (item.status !== "published") continue;
@@ -111,12 +123,13 @@ export function materializeHugo(items: MaterializedContentItem[], options: Mater
 		const { directory, markdownPath } = contentPath(collection, item, resources.length > 0);
 		const body = portableTextToMarkdown(item.data[bodyField]);
 		const frontMatter = itemFrontMatter(item, bodyField, resourceFields);
-		files.set(markdownPath, { path: markdownPath, content: hugoMarkdown(frontMatter, body) });
+		const content = item.source?.markdown ?? hugoMarkdown(frontMatter, body);
+		addFile(markdownPath, { path: markdownPath, content });
 
 		for (const resource of resources) {
 			const filename = assertSafeName(resource.filename, "resource filename");
 			const path = `${directory}/${filename}`;
-			files.set(path, {
+			addFile(path, {
 				path,
 				content: resource.encoding === "base64" ? Uint8Array.from(Buffer.from(resource.content, "base64")) : resource.content,
 			});

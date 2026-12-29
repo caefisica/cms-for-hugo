@@ -21,6 +21,9 @@ function readManifestFiles(targetDir: string, manifest: ExportManifest): Map<str
 function writeFiles(targetDir: string, files: OutputFile[]): void {
 	for (const file of files) {
 		const destination = join(targetDir, file.path);
+		const current = readIfExists(destination);
+		if (current && Buffer.from(current).equals(Buffer.from(file.content))) continue;
+
 		mkdirSync(dirname(destination), { recursive: true });
 		writeFileSync(destination, file.content);
 	}
@@ -34,7 +37,7 @@ function removeStaleFiles(targetDir: string, previousManifest: ExportManifest | 
 	}
 }
 
-function targetManifest(targetDir: string): ExportManifest | null {
+export function targetManifest(targetDir: string): ExportManifest | null {
 	const manifestFile = join(targetDir, MANIFEST_PATH);
 	return existsSync(manifestFile) ? parseExportManifest(readFileSync(manifestFile, "utf8")) : null;
 }

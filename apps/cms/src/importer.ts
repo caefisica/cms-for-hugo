@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, lstatSync } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { parseHugoMarkdown } from "@cms-for-hugo/hugo";
+import { targetManifest } from "./exporter.js";
 import type { CmsStore } from "./store.js";
 
 export interface ImportedHugoEntry {
@@ -10,23 +11,24 @@ export interface ImportedHugoEntry {
 }
 
 function walkMarkdown(directory: string): string[] {
-	if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) return [];
+	if (!lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) return [];
 	const paths: string[] = [];
 
 	for (const name of readdirSync(directory)) {
 		const path = join(directory, name);
-		const stat = statSync(path);
+		const stat = lstatSync(path);
 		if (stat.isDirectory()) paths.push(...walkMarkdown(path));
-		else if (stat.isFile() && extname(name) === ".md" && name !== "_index.md") paths.push(path);
+		else if (stat.isFile() && extname(name) === ".md") paths.push(path);
 	}
 	return paths;
 }
 
-function slugForMarkdown(contentRoot: string, path: string): { slug: string; leaf: boolean } {
-	const filename = basename(path);
-	const parent = dirname(path);
-	if (filename === "index.md" && parent !== contentRoot) return { slug: basename(parent), leaf: true };
-	return { slug: filename.slice(0, -extname(filename).length), leaf: false };
+function identifyPage(path: string) {
+	const parts = path.split("/");
+	const collection = parts.length > 1 ? parts.shift()! : "root";
+	const leaf = parts.length > 1 && parts.at(-1) === "index.md";
+	const slug = leaf ? parts.slice(0, -1).join("/") : parts.join("/").slice(0, -3);
+	return { collection, slug, leaf };
 }
 
 function mediaIdForResource(store: CmsStore, path: string): string {
@@ -47,37 +49,45 @@ function mediaIdForResource(store: CmsStore, path: string): string {
 		.id;
 }
 
-function importResourceFiles(store: CmsStore, directory: string): { resources: string[]; pdfMediaId: string | null } {
-	const resources: string[] = [];
-	let pdfMediaId: string | null = null;
-
-	for (const name of readdirSync(directory).sort()) {
-		const path = join(directory, name);
-		if (!statSync(path).isFile() || name === "index.md" || name.startsWith(".")) continue;
-		resources.push(name);
-		if (extname(name).toLowerCase() === ".pdf" && !pdfMediaId) pdfMediaId = mediaIdForResource(store, path);
-	}
-	return { resources, pdfMediaId };
+function resourceNames(directory: string): string[] {
+	return readdirSync(directory, { withFileTypes: true })
+		.filter((entry) => entry.isFile() && entry.name !== "index.md" && !entry.name.startsWith("."))
+		.map((entry) => entry.name)
+		.sort();
 }
 
-export function importHugoPosts(store: CmsStore, hugoSiteDir: string): ImportedHugoEntry[] {
-	const contentRoot = join(hugoSiteDir, "content", "posts");
+export function importHugoContent(store: CmsStore, hugoSiteDir: string): ImportedHugoEntry[] {
+	const contentRoot = join(hugoSiteDir, "content");
+	const knownPaths = store.hugoSourcePaths();
+	const managed = targetManifest(hugoSiteDir)?.files ?? {};
 	const imported: ImportedHugoEntry[] = [];
 
 	for (const path of walkMarkdown(contentRoot)) {
-		const { slug, leaf } = slugForMarkdown(contentRoot, path);
-		const parsed = parseHugoMarkdown(readFileSync(path, "utf8"));
-		const resourceImport = leaf ? importResourceFiles(store, dirname(path)) : { resources: [], pdfMediaId: null };
+		const relativePath = relative(contentRoot, path).replaceAll("\\", "/");
+		const sourcePath = "content/" + relativePath;
+		const { collection, slug, leaf } = identifyPage(relativePath);
+		const resources = leaf ? resourceNames(dirname(path)) : [];
+		imported.push({ slug, path: sourcePath, resources });
+		if (knownPaths.has(sourcePath)) continue;
+
+		const markdown = readFileSync(path, "utf8");
+		const parsed = parseHugoMarkdown(markdown);
 		const data: Record<string, unknown> = { ...parsed.frontMatter, body: parsed.bodyPortableText };
-		if (resourceImport.pdfMediaId) data.pdf = resourceImport.pdfMediaId;
+		const pdf = resources.find((name) => extname(name).toLowerCase() === ".pdf");
+		if (pdf && collection === "posts") data.pdf = mediaIdForResource(store, join(dirname(path), pdf));
 
-		const existing = store.findContentBySlug("posts", slug);
-		const item = existing
-			? store.updateContent("posts", existing.id, { slug, data })
-			: store.createContent("posts", { slug, data, status: "published" });
-		if (!item.liveRevisionId) store.publishContent("posts", item.id);
+		if (!store.getCollection(collection)) {
+			store.createCollection({ slug: collection, label: collection });
+			store.createField(collection, { slug: "title", label: "Title", type: "string" });
+			store.createField(collection, { slug: "body", label: "Body", type: "portableText" });
+		}
 
-		imported.push({ slug, path: relative(hugoSiteDir, path), resources: resourceImport.resources });
+		const existing = store.findContentBySlug(collection, slug);
+		if (existing && managed[sourcePath] && !store.hugoSource(existing)) continue;
+		if (existing) throw new Error("Conflicting Hugo page: " + sourcePath);
+
+		const item = store.createContent(collection, { slug, data, status: "published" });
+		store.recordHugoSource(item, sourcePath, markdown);
 	}
 	return imported;
 }
