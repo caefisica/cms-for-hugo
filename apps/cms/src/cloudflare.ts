@@ -1,7 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime, type GitHubTargetRequest } from "./api.js";
-import { materializeStore } from "./export-plan.js";
 import { publishFilesToGitHub } from "./github-api.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
 
@@ -59,7 +58,7 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 	}
 
 	async function publish(store: CmsStore, input: GitHubTargetRequest = {}) {
-		return publishFilesToGitHub(materializeStore(store), { ...target(input), baseBranch: input.baseBranch });
+		return publishFilesToGitHub(store, { ...target(input), baseBranch: input.baseBranch });
 	}
 
 	return {
@@ -67,9 +66,6 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 			target();
 		},
 		exportPublished: async (store) => (await publish(store)).files.map((path) => ({ path })),
-		importHugo: () => {
-			throw new RuntimeUnavailableError("Hugo import is available in the local filesystem runtime");
-		},
 		publishGitHub: (store, input) => publish(store, input),
 		githubTarget: () => ({ repo: env.CMS_FOR_HUGO_GITHUB_REPO, branch: env.CMS_FOR_HUGO_GITHUB_BRANCH }),
 	};
@@ -90,7 +86,7 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 }
 
 function assetPathForAdmin(pathname: string): string {
-	return pathname.split("/").at(-1)?.includes(".") ? pathname : "/_emdash/admin/";
+	return pathname.split("/").at(-1)?.includes(".") ? pathname : "/admin/";
 }
 
 function sameSecret(left: string, right: string): boolean {
@@ -133,13 +129,13 @@ function authenticationRequired(): Response {
 export default {
 	async fetch(request, env): Promise<Response> {
 		const url = new URL(request.url);
-		if (url.pathname.startsWith("/_emdash") && !adminAuthorized(request, env.CMS_ADMIN_PASSWORD)) return authenticationRequired();
-		if (url.pathname.startsWith("/_emdash/api")) {
+		if (url.pathname.startsWith("/admin") && !adminAuthorized(request, env.CMS_ADMIN_PASSWORD)) return authenticationRequired();
+		if (url.pathname.startsWith("/admin/api")) {
 			const id = env.CMS_STORE.idFromName("primary");
 			return env.CMS_STORE.get(id).fetch(request);
 		}
-		if (url.pathname === "/_emdash/admin") return Response.redirect(new URL("/_emdash/admin/", url), 302);
-		if (url.pathname.startsWith("/_emdash/admin/")) {
+		if (url.pathname === "/admin") return Response.redirect(new URL("/admin/", url), 302);
+		if (url.pathname.startsWith("/admin/")) {
 			const assetUrl = new URL(assetPathForAdmin(url.pathname), url);
 			return env.ASSETS.fetch(new Request(assetUrl, request));
 		}

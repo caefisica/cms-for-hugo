@@ -7,7 +7,7 @@ bun run deploy:cloudflare
 ```
 
 The Worker serves the public marketing page at `/` and the admin application
-and API under `/_emdash`. A SQLite-backed Durable Object holds the editorial
+and API under `/admin`. A SQLite-backed Durable Object holds the editorial
 state. Publishing writes the Hugo files directly to a GitHub branch through
 the GitHub REST API.
 
@@ -27,8 +27,7 @@ chmod 600 apps/cloudflare/.dev.vars
 - `CMS_FOR_HUGO_GITHUB_REPO`: the target repository, as `owner/repository`.
 - `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
 - `CMS_ADMIN_PASSWORD`: the password for the `admin` user. The Worker protects
-  every `/_emdash` route with HTTP Basic authentication because the current
-  CMS API uses the EmDash development auth mode.
+  every `/admin` route with HTTP Basic authentication.
 
 The deployment command uploads these values as Worker secrets. The Cloudflare
 credentials are separate: set `CLOUDFLARE_API_TOKEN` to a token with Workers
@@ -45,7 +44,7 @@ bun run dev:cloudflare
 ```
 
 Open <http://localhost:8787/> for the public page or
-<http://localhost:8787/_emdash/admin/> for the admin. The browser asks for
+<http://localhost:8787/admin/> for the admin. The browser asks for
 the user `admin` and the `CMS_ADMIN_PASSWORD` value. The local runtime reads
 the same `.dev.vars` file. Publishing from it writes to the real GitHub
 target.
@@ -78,8 +77,7 @@ behave differently from the local filesystem runtime:
 - A repeated publication with the same live revisions creates no commit.
 - Outside edits to managed files on the branch stop publication with
   `EXTERNAL_EDIT_CONFLICT`.
-- `POST /_emdash/api/hugo/import` returns 501 because the Worker cannot scan a
-  Hugo filesystem.
+- The import action is available only on the local server.
 
 The GitHub branch is the handoff point. A separate site deployment can build
 that branch with Hugo normally.

@@ -6,41 +6,24 @@ owns rendering.
 
 ## Path from edit to Hugo output
 
-1. The browser opens the admin bundle from [apps/admin](../apps/admin). The
-   bundle uses the published `@emdash-cms/admin` package and calls
-   `/_emdash/api`.
-2. [apps/cms/src/api.ts](../apps/cms/src/api.ts) implements the EmDash
-   manifest, schema, content, publication and media routes used by the admin
-   application. [apps/cms/src/app.ts](../apps/cms/src/app.ts) serves those
-   routes in the Node runtime.
-3. [apps/cms/src/store.ts](../apps/cms/src/store.ts) stores collections,
-   fields, content, revisions and media through the small SQL interface in
-   `SqlDatabase`. A content row points at separate draft and live revisions.
-4. Publishing promotes the draft revision to the live revision. Unpublishing
-   clears the live revision. Draft rows never enter the file output.
-5. [apps/cms/src/export-plan.ts](../apps/cms/src/export-plan.ts) reads every
-   live revision and calls
-   [packages/hugo/src/materialize.ts](../packages/hugo/src/materialize.ts).
-   This step is runtime-neutral.
-6. The materializer writes YAML front matter, Markdown, typed shortcode
-   blocks, page resources and `.cms-for-hugo/export-manifest.json`. The
-   manifest records the hash of every managed file.
-7. In the Node runtime, [apps/cms/src/exporter.ts](../apps/cms/src/exporter.ts)
-   writes the file set into a Hugo site. Hugo reads the resulting `content`
-   tree normally. The fixture in [fixtures/basic-site](../fixtures/basic-site)
-   proves the output with the real `hugo` executable.
-
-The rich-text value stored in content data is Portable Text.
-[packages/hugo/src/markdown.ts](../packages/hugo/src/markdown.ts) turns
-ordinary blocks into Markdown. It writes unknown blocks that represent Hugo
-shortcodes back in shortcode form.
+1. [The editor](../apps/admin/src/main.tsx) loads paths from
+   `/admin/api/pages` and requests the selected revision separately.
+2. [The API](../apps/cms/src/api.ts) checks the draft ID before saving.
+   [The store](../apps/cms/src/store.ts) keeps separate draft and live
+   pointers to immutable Markdown revisions at each path.
+   [The migration](../apps/cms/src/migration.ts) converts structured revisions
+   once, using original imported Markdown where available.
+3. [The export plan](../apps/cms/src/export-plan.ts) selects live revisions,
+   adds uploaded resources and hashes the files for the manifest.
+4. [The local exporter](../apps/cms/src/exporter.ts) checks the manifest
+   before writing changes. Hugo renders the resulting tree independently.
 
 ## Cloudflare runtime
 
 [apps/cms/src/cloudflare.ts](../apps/cms/src/cloudflare.ts) is the Worker
 entry point. It serves the public marketing page from Worker Assets at `/`,
-protects every `/_emdash` route with HTTP Basic authentication, forwards
-`/_emdash/api` requests to one Durable Object named `primary`, and serves the
+protects every `/admin` route with HTTP Basic authentication, forwards
+`/admin/api` requests to one Durable Object named `primary`, and serves the
 built admin bundle from Worker Assets.
 
 `CmsStoreDurableObject` adapts the Durable Object SQLite storage API to the
@@ -54,21 +37,14 @@ copies the site and admin build output into the assets directory.
 The Worker has no Hugo checkout and no git binary. Its publish and unpublish
 operations call [apps/cms/src/github-api.ts](../apps/cms/src/github-api.ts),
 which writes the materialized file set to a GitHub branch through the GitHub
-REST API. The import route returns 501 in this runtime.
+REST API. Only the local runtime registers the import route.
 
 ## Import and reconciliation
 
-[apps/cms/src/importer.ts](../apps/cms/src/importer.ts) scans `content/posts`
-in a Hugo site. It parses front matter and body Markdown with
-[packages/hugo/src/import.ts](../packages/hugo/src/import.ts), stores the
-result as published content, copies leaf-bundle resources into media, and
-links the first PDF resource to the `pdf` field.
-
-Before an export writes managed files,
-[packages/hugo/src/reconcile.ts](../packages/hugo/src/reconcile.ts) compares
-the files in the target with the export manifest. A modified or missing
-managed file stops the export with `EXTERNAL_EDIT_CONFLICT`. The operator can
-inspect and restore the file before exporting again.
+[apps/cms/src/importer.ts](../apps/cms/src/importer.ts) scans `content/`
+recursively. It records new Markdown files under their original paths.
+Repeated scans leave known drafts alone. The exporter reports conflicts when
+a managed file changes or disappears outside the CMS.
 
 ## GitHub targets
 

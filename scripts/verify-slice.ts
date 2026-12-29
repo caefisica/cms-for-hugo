@@ -1,3 +1,4 @@
+import { createNodeSqlDatabase } from "../apps/cms/src/node-store.js";
 import assert from "node:assert/strict";
 import { mkdirSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +17,7 @@ function assertApi(result: ApiResult, status: number, action: string): void {
 }
 
 async function callApi(app: ReturnType<typeof createCmsApp>, path: string, init?: RequestInit): Promise<ApiResult> {
-	const response = await app.fetch(new Request(`http://verify.test/_emdash/api${path}`, init));
+	const response = await app.fetch(new Request(`http://verify.test/admin/api${path}`, init));
 	return { status: response.status, body: await response.json().catch(() => null) };
 }
 
@@ -31,132 +32,125 @@ function runHugo(siteDir: string): void {
 	assert.equal(result.status, 0, `hugo build failed\n${result.stdout}\n${result.stderr}`);
 }
 
-async function verifyNativePaths(workDir: string): Promise<void> {
+type App = ReturnType<typeof createCmsApp>;
+
+async function api(app: App, path: string, init?: RequestInit, status = 200) {
+	const result = await callApi(app, path, init);
+	assertApi(result, status, path);
+	return result.body.data;
+}
+
+async function verifyUpgrade(workDir: string) {
+	const databasePath = join(workDir, "upgrade.db");
+	const db = createNodeSqlDatabase(databasePath);
+	db.exec(`
+		CREATE TABLE content (id, collection, draft_revision_id, live_revision_id, deleted_at);
+		CREATE TABLE revisions (id, content_id, slug, data_json, created_at);
+		CREATE TABLE fields (collection_id, slug, type);
+		CREATE TABLE collections (id, slug);
+		CREATE TABLE media (id, filename, data);
+		INSERT INTO content VALUES ('page', 'posts', 'draft', 'live', NULL);
+		INSERT INTO revisions VALUES ('live', 'page', 'test', '{"title":"Original"}', '2026-01-01');
+		INSERT INTO revisions VALUES ('draft', 'page', 'test', '{"title":"Edited"}', '2026-01-02');
+	`);
+
+	const options = { databasePath, hugoSiteDir: join(workDir, "upgrade") };
+	const app = createCmsApp(options);
+	const draft = await api(app, "/pages/page");
+	assert.equal(draft.path, "content/posts/test.md");
+	assert.match(draft.source, /title: Edited/);
+	await api(app, "/export", jsonInit({}));
+	assert.match(readFileSync(join(options.hugoSiteDir, draft.path), "utf8"), /title: Original/);
+
+	const reopened = createCmsApp(options);
+	assert.equal((await api(reopened, "/pages/page")).history.length, 2);
+}
+
+async function verifyNativePaths(workDir: string) {
 	const site = join(workDir, "native");
-	const pages = [
-		"content/_index.md",
-		"content/blog/_index.md",
-		"content/blog/nested/one/index.md",
-		"content/blog/other/one/index.md",
-		"content/blog/flat.md",
-	];
-	const originals = pages.map((path) => `---\r\ntitle: "${path}" # keep\r\n---\r\n{{< example >}}\r\n`);
-	for (const [index, path] of pages.entries()) {
+	const paths = ["_index.md", "blog/_index.md", "blog/a/one/index.md", "blog/b/one/index.md", "blog/flat.md"]
+		.map((path) => "content/" + path);
+	const source = '+++\r\ntitle = "Untouched" # keep\r\n+++\r\n{{< example >}}\r\n';
+	for (const path of paths) {
 		mkdirSync(dirname(join(site, path)), { recursive: true });
-		writeFileSync(join(site, path), originals[index]);
+		writeFileSync(join(site, path), source);
 	}
 
 	const app = createCmsApp({ databasePath: join(workDir, "native.db"), hugoSiteDir: site });
-	for (const [step, action] of ["import", "export", "import"].entries()) {
-		const result = await callApi(app, "/hugo/" + action, { method: "POST" });
-		assertApi(result, 200, action);
-		if (action === "import") assert.equal(result.body.data.count, pages.length);
+	assert.equal((await api(app, "/import", jsonInit({}))).count, paths.length);
+	const { pages } = await api(app, "/pages");
+	assert.deepEqual(pages.map((page: { path: string }) => page.path).sort(), paths.sort());
+	const path = "/pages/" + pages[0].id;
+	const original = await api(app, path);
+	const edited = source.replace("Untouched", "Edited");
+	const input = { draft: original.draft, source: edited, attachments: [] };
+	const saved = await api(app, path, jsonInit(input, "PUT"));
+	await api(app, path, jsonInit(input, "PUT"), 409);
+	await api(app, "/import", jsonInit({}));
+	assert.equal((await api(app, path)).source, edited);
+	assert.equal((await api(app, path + "?revision=" + original.draft)).source, source);
 
-		const listing = await callApi(app, "/content/blog");
-		assertApi(listing, 200, "list imported pages");
-		assert.equal(listing.body.data.total, 4);
-		const page = listing.body.data.items.find((item: { slug: string }) => item.slug === "flat");
-		if (step > 0) assert.equal(page.data.title, "Draft title");
-		else {
-			const draft = await callApi(app, "/content/blog/" + page.id, jsonInit({ data: { title: "Draft title" } }, "PUT"));
-			assertApi(draft, 200, "save a draft without modifying the source");
-		}
-
-		const manifest = JSON.parse(readFileSync(join(site, ".cms-for-hugo/export-manifest.json"), "utf8"));
-		assert.deepEqual(Object.keys(manifest.files).sort(), [...pages].sort());
-		for (const [index, path] of pages.entries()) {
-			assert.equal(readFileSync(join(site, path), "utf8"), originals[index]);
-		}
-	}
+	const manifest = JSON.parse(readFileSync(join(site, ".cms-for-hugo/export-manifest.json"), "utf8"));
+	assert.deepEqual(Object.keys(manifest.files).sort(), paths);
+	for (const file of paths) assert.equal(readFileSync(join(site, file), "utf8"), source);
+	await api(app, path + "/publish", jsonInit(saved));
+	assert.equal(readFileSync(join(site, original.path), "utf8"), edited);
+	await api(app, "/pages", jsonInit({ path: "content/../outside.md", source }), 400);
 }
 
-async function main(): Promise<void> {
+async function verifyPublication(workDir: string) {
 	const root = fileURLToPath(new URL("..", import.meta.url));
-	const workDir = mkdtempSync(join(tmpdir(), "cms-for-hugo-slice-"));
-	await verifyNativePaths(workDir);
 	const siteDir = join(workDir, "site");
 	cpSync(join(root, "fixtures/basic-site"), siteDir, { recursive: true });
-
 	const app = createCmsApp({ databasePath: join(workDir, "cms.db"), hugoSiteDir: siteDir });
-	const importResult = await callApi(app, "/hugo/import", { method: "POST" });
-	assertApi(importResult, 200, "import the handwritten fixture");
-	assert.equal(importResult.body.data.count, 1);
+	assert.equal((await api(app, "/import", jsonInit({}))).count, 1);
+	const empty = createCmsApp({ databasePath: ":memory:", hugoSiteDir: siteDir });
+	await api(empty, "/export", jsonInit({}), 409);
 
 	const importedPath = join(siteDir, "content/posts/imported/index.md");
-	const canonicalImported = readFileSync(importedPath);
-	const originalImported = readFileSync(join(root, "fixtures/basic-site/content/posts/imported/index.md"));
-	assert.deepEqual(canonicalImported, originalImported, "import/export must round-trip the handwritten Markdown byte for byte");
+	const original = readFileSync(join(root, "fixtures/basic-site/content/posts/imported/index.md"));
+	assert.deepEqual(readFileSync(importedPath), original);
 
 	const form = new FormData();
-	form.set("file", new File([new Uint8Array([37, 80, 68, 70, 10])], "note.pdf", { type: "application/pdf" }));
-	const mediaResult = await callApi(app, "/media", { method: "POST", body: form });
-	assertApi(mediaResult, 201, "upload a PDF through the media API");
-	const mediaId = mediaResult.body.data.item.id;
-
-	const body = [
-		{
-			_type: "block",
-			style: "normal",
-			markDefs: [],
-			children: [
-				{ _type: "span", text: "Published body with " },
-				{ _type: "span", text: "strong text", marks: ["strong"] },
-			],
-		},
-		{ _type: "shortcode", name: "pdf", attributes: { file: "note.pdf", title: "Published PDF", open: true } },
-	];
-	const createResult = await callApi(
-		app,
-		"/content/posts",
-		jsonInit({
-			slug: "published-post",
-			data: { title: "Published post", date: "2026-01-02T00:00:00Z", description: "API created", body, pdf: mediaId },
-		}),
-	);
-	assertApi(createResult, 201, "create the published post as a draft");
-	const publishedId = createResult.body.data.item.id;
-
-	const draftResult = await callApi(
-		app,
-		"/content/posts",
-		jsonInit({ slug: "draft-post", data: { title: "Unpublished draft", date: "2026-01-03T00:00:00Z", body } }),
-	);
-	assertApi(draftResult, 201, "create a draft post");
-	assert.equal(existsSync(join(siteDir, "content/posts/draft-post.md")), false, "drafts must not materialize");
-
-	const publishResult = await callApi(app, `/content/posts/${publishedId}/publish`, { method: "POST", body: "{}" });
-	assertApi(publishResult, 200, "publish through the content API");
-	assert.equal(existsSync(join(siteDir, "content/posts/published-post/index.md")), true, "a resource-bearing post must be a leaf bundle");
-	assert.equal(existsSync(join(siteDir, "content/posts/published-post/note.pdf")), true, "the page resource must materialize");
-	assert.equal(existsSync(join(siteDir, "content/posts/draft-post.md")), false, "the second draft must stay absent");
+	form.set("file", new File(["%PDF-"], "note.pdf", { type: "application/pdf" }));
+	const media = await api(app, "/resources", { method: "POST", body: form }, 201);
+	const path = "content/posts/published-post/index.md";
+	const source = '---\ntitle: Published post\n---\nPublished body with **strong text**\n\n{{< pdf file="note.pdf" title="Published PDF" open=true >}}\n';
+	const page = await api(app, "/pages", jsonInit({ path, source }), 201);
+	const endpoint = "/pages/" + page.id;
+	const draft = await api(app, endpoint, jsonInit({ draft: page.draft, source, attachments: [media.id] }, "PUT"));
+	await api(app, "/pages", jsonInit({ path: "content/posts/draft-post.md", source }), 201);
+	assert.equal(existsSync(join(siteDir, path)), false);
+	const published = await api(app, endpoint + "/publish", jsonInit(draft));
+	assert.equal(readFileSync(join(siteDir, path), "utf8"), source);
+	assert.equal(readFileSync(join(siteDir, "content/posts/published-post/note.pdf"), "utf8"), "%PDF-");
+	assert.equal(existsSync(join(siteDir, "content/posts/draft-post.md")), false);
 
 	runHugo(siteDir);
-	const publishedHtml = readFileSync(join(siteDir, "public/posts/published-post/index.html"), "utf8");
-	assert.match(publishedHtml, /Published body with <strong>strong text<\/strong>/);
-	assert.match(publishedHtml, /Published PDF/);
-	assert.equal(existsSync(join(siteDir, "public/posts/draft-post/index.html")), false, "Hugo must not render the draft post");
-	assert.equal(existsSync(join(siteDir, "public/posts/imported/index.html")), true, "Hugo must render the imported fixture");
+	const html = join(siteDir, "public/posts/published-post/index.html");
+	assert.match(readFileSync(html, "utf8"), /Published body with <strong>strong text<\/strong>/);
+	assert.match(readFileSync(html, "utf8"), /Published PDF/);
+	assert.equal(existsSync(join(siteDir, "public/posts/draft-post/index.html")), false);
+	assert.ok(existsSync(join(siteDir, "public/posts/imported/index.html")));
 
-	writeFileSync(importedPath, `${canonicalImported.toString("utf8")}\n<!-- outside edit -->\n`);
-	const conflictResult = await callApi(app, "/hugo/export", { method: "POST" });
-	assertApi(conflictResult, 409, "an outside edit must block silent overwriting");
-	assert.equal(conflictResult.body.error.code, "EXTERNAL_EDIT_CONFLICT");
-	writeFileSync(importedPath, canonicalImported);
-
-	const cleanExport = await callApi(app, "/hugo/export", { method: "POST" });
-	assertApi(cleanExport, 200, "export after restoring the managed file");
-	const secondImport = await callApi(app, "/hugo/import", { method: "POST" });
-	assertApi(secondImport, 200, "import the managed site again");
-	assert.deepEqual(readFileSync(importedPath), canonicalImported, "a repeated import/export round-trip must stay byte stable");
-
-	const unpublishResult = await callApi(app, `/content/posts/${publishedId}/unpublish`, { method: "POST", body: "{}" });
-	assertApi(unpublishResult, 200, "unpublish through the content API");
-	assert.equal(existsSync(join(siteDir, "content/posts/published-post/index.md")), false, "unpublished content must be removed");
+	writeFileSync(importedPath, "external edit");
+	const conflict = await callApi(app, "/export", jsonInit({}));
+	assertApi(conflict, 409, "outside edit");
+	assert.equal(conflict.body.error.code, "EXTERNAL_EDIT_CONFLICT");
+	writeFileSync(importedPath, original);
+	await api(app, "/export", jsonInit({}));
+	await api(app, endpoint + "/unpublish", jsonInit(published));
+	assert.equal(existsSync(join(siteDir, path)), false);
 	runHugo(siteDir);
-	assert.equal(existsSync(join(siteDir, "public/posts/published-post/index.html")), false, "unpublished HTML must be absent");
-
-	rmSync(workDir, { recursive: true, force: true });
-	console.log("verified: API import, publication, Hugo build, resource output, draft exclusion, outside-edit conflict and round-trip stability");
+	assert.equal(existsSync(html), false);
 }
 
-await main();
+const workDir = mkdtempSync(join(tmpdir(), "cms-for-hugo-slice-"));
+try {
+	await verifyUpgrade(workDir);
+	await verifyNativePaths(workDir);
+	await verifyPublication(workDir);
+	console.log("verified Markdown revisions, source preservation, publishing, resources, conflicts and Hugo builds");
+} finally {
+	rmSync(workDir, { recursive: true, force: true });
+}

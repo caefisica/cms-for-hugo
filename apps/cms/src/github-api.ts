@@ -1,5 +1,6 @@
 import { hashContent, parseExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
-import { assertManifestUnchanged, MANIFEST_PATH, staleOutputPaths } from "./export-plan.js";
+import type { CmsStore } from "./store.js";
+import { ExternalEditConflict, assertKnownRemovals, materializeStore, assertManifestUnchanged, MANIFEST_PATH, staleOutputPaths } from "./export-plan.js";
 
 export interface GitHubApiPublishOptions {
 	repo: string;
@@ -123,7 +124,8 @@ async function createBlob(options: GitHubApiPublishOptions, file: OutputFile): P
 	return blob.sha;
 }
 
-export async function publishFilesToGitHub(files: OutputFile[], options: GitHubApiPublishOptions): Promise<GitHubApiPublishResult> {
+export async function publishFilesToGitHub(store: CmsStore, options: GitHubApiPublishOptions): Promise<GitHubApiPublishResult> {
+	const files = materializeStore(store);
 	validateTarget(options.repo, options.branch);
 	const branchSha = await ensureBranch(options);
 	const manifestBytes = await readGitHubFile(options, MANIFEST_PATH);
@@ -133,6 +135,12 @@ export async function publishFilesToGitHub(files: OutputFile[], options: GitHubA
 	}
 
 	const deletedPaths = staleOutputPaths(previousManifest, files);
+	assertKnownRemovals(store, deletedPaths);
+	for (const file of files) {
+		if (file.path === MANIFEST_PATH || previousManifest?.files[file.path]) continue;
+		const existing = await readGitHubFile(options, file.path);
+		if (existing && hashContent(existing) !== hashContent(file.content)) throw new ExternalEditConflict([file.path], []);
+	}
 	const changedContentFiles = files.filter(
 		(file) => file.path !== MANIFEST_PATH && previousManifest?.files[file.path] !== hashContent(file.content),
 	);
