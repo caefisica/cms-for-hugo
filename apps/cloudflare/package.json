@@ -1,0 +1,13 @@
+{
+  "name": "@cms-for-hugo/cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev",
+    "deploy": "cf deploy --secrets-file .dev.vars"
+  },
+  "devDependencies": {
+    "cf": "1.3.0",
+    "wrangler": "4.176.2"
+  }
+}

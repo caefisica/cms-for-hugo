@@ -9,7 +9,7 @@ bun run verify
 The command prints one line when the import, publication, Hugo build,
 outside-edit check and round trip pass.
 
-Verify the GitHub branch target:
+Verify the Node GitHub branch target:
 
 ```sh
 bun run verify:github
@@ -18,6 +18,16 @@ bun run verify:github
 The command publishes to `verify/hugo-target` in `caefisica/cms-for-hugo` and
 prints the URL of the proof file. Set `CMS_FOR_HUGO_VERIFY_REPO` and
 `CMS_FOR_HUGO_VERIFY_BRANCH` to use another owned repository or branch.
+
+Verify the REST target used on Cloudflare:
+
+```sh
+GITHUB_TOKEN="$(gh auth token)" bun run verify:github-api
+```
+
+The command publishes to `verify/hugo-api-target` in
+`caefisica/cms-for-hugo`, reads back text and binary files, and checks that a
+repeated publication creates no commit.
 
 ## Local target
 
@@ -49,7 +59,8 @@ reconcile it intentionally before exporting again.
 
 ## GitHub target
 
-`POST /_emdash/api/hugo/publish/github` accepts this JSON body:
+In the Node runtime, `POST /_emdash/api/hugo/publish/github` accepts this JSON
+body:
 
 ```json
 {

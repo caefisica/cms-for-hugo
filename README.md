@@ -1,9 +1,10 @@
 # cms-for-hugo
 
-CMS for Hugo is a local content management system for Hugo sites. It keeps
-editorial state in SQLite, mounts the EmDash admin application, and turns
-published entries into ordinary Hugo Markdown files and page resources. Drafts
-stay in the CMS database; Hugo receives only published content.
+CMS for Hugo is a content management system for Hugo sites. It keeps editorial
+state in SQLite, mounts the EmDash admin application, and turns published
+entries into ordinary Hugo Markdown files and page resources. Drafts stay in
+the CMS database; Hugo receives only published content. It runs locally or as
+a Cloudflare Worker.
 
 ## Install
 
@@ -32,9 +33,11 @@ and `CMS_FOR_HUGO_DB` to choose the SQLite database path.
 - Imports existing posts from `content/posts` without losing handwritten Markdown.
 - Detects outside edits to managed files and refuses to overwrite them silently.
 - Runs as a filesystem target or publishes the same file set to a GitHub branch.
+- Deploys to Cloudflare Workers with SQLite-backed Durable Object storage.
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Importing and publishing](docs/publishing.md)
+- [Cloudflare deployment](docs/cloudflare.md)
 - [Contributing](.github/CONTRIBUTING.md)

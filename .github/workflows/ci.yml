@@ -1,0 +1,75 @@
+name: checks
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - run: bun run check
+
+  deploy:
+    needs: check
+    if: >-
+      github.ref == 'refs/heads/master' && (github.event_name == 'push' ||
+      github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      CF_SEND_TELEMETRY: "false"
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CMS_GITHUB_TOKEN: ${{ secrets.CMS_FOR_HUGO_GITHUB_TOKEN }}
+      CMS_GITHUB_REPO: ${{ vars.CMS_FOR_HUGO_GITHUB_REPO }}
+      CMS_GITHUB_BRANCH: ${{ vars.CMS_FOR_HUGO_GITHUB_BRANCH }}
+
+    steps:
+      - name: Require the deployment settings
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CMS_GITHUB_TOKEN CMS_GITHUB_REPO CMS_GITHUB_BRANCH; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is not set. Read docs/cloudflare.md."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+
+      - name: Write the worker secrets file
+        working-directory: apps/cloudflare
+        run: |
+          umask 077
+          {
+            printf 'GITHUB_TOKEN=%s\n' "$CMS_GITHUB_TOKEN"
+            printf 'CMS_FOR_HUGO_GITHUB_REPO=%s\n' "$CMS_GITHUB_REPO"
+            printf 'CMS_FOR_HUGO_GITHUB_BRANCH=%s\n' "$CMS_GITHUB_BRANCH"
+          } > .dev.vars
+
+      - run: bun run deploy:cloudflare

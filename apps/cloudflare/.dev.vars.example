@@ -1,0 +1,6 @@
+# A fine-grained GitHub token with Contents read and write on the Hugo repository.
+GITHUB_TOKEN=
+# Example: owner/hugo-site
+CMS_FOR_HUGO_GITHUB_REPO=
+# Example: published-content
+CMS_FOR_HUGO_GITHUB_BRANCH=

@@ -1,29 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-	hashContent,
-	materializeHugo,
-	parseExportManifest,
-	reconcileExport,
-	type ExportManifest,
-	type MaterializedContentItem,
-	type OutputFile,
-} from "@cms-for-hugo/hugo";
+import { hashContent, parseExportManifest, type ExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
+import { assertManifestUnchanged, MANIFEST_PATH, materializeStore, staleOutputPaths } from "./export-plan.js";
 import type { CmsStore } from "./store.js";
-
-export class ExternalEditConflict extends Error {
-	readonly modified: string[];
-	readonly missing: string[];
-
-	constructor(modified: string[], missing: string[]) {
-		super(`Hugo target has outside edits: ${[...modified, ...missing].join(", ")}`);
-		this.name = "ExternalEditConflict";
-		this.modified = modified;
-		this.missing = missing;
-	}
-}
-
-const MANIFEST_PATH = ".cms-for-hugo/export-manifest.json";
 
 function readIfExists(path: string): Uint8Array | undefined {
 	if (!existsSync(path)) return undefined;
@@ -39,15 +18,6 @@ function readManifestFiles(targetDir: string, manifest: ExportManifest): Map<str
 	return files;
 }
 
-function assertNoExternalEdits(targetDir: string, previousManifest: ExportManifest | null): void {
-	if (!previousManifest) return;
-	const actual = readManifestFiles(targetDir, previousManifest);
-	const result = reconcileExport(previousManifest, actual);
-	if (result.modified.length > 0 || result.missing.length > 0) {
-		throw new ExternalEditConflict(result.modified, result.missing);
-	}
-}
-
 function writeFiles(targetDir: string, files: OutputFile[]): void {
 	for (const file of files) {
 		const destination = join(targetDir, file.path);
@@ -57,46 +27,27 @@ function writeFiles(targetDir: string, files: OutputFile[]): void {
 }
 
 function removeStaleFiles(targetDir: string, previousManifest: ExportManifest | null, nextFiles: OutputFile[]): void {
-	if (!previousManifest) return;
-	const nextPaths = new Set(nextFiles.map((file) => file.path));
-	for (const [path, expectedHash] of Object.entries(previousManifest.files)) {
-		if (nextPaths.has(path)) continue;
+	for (const path of staleOutputPaths(previousManifest, nextFiles)) {
 		const destination = join(targetDir, path);
 		const current = readIfExists(destination);
-		if (current && hashContent(current) === expectedHash) rmSync(destination);
+		if (current && previousManifest && hashContent(current) === previousManifest.files[path]) rmSync(destination);
 	}
 }
 
-export function materializeStore(store: CmsStore): OutputFile[] {
-	const collections = store.listCollections().map((collection) => {
-		const fields = store.listFields(collection.slug);
-		return {
-			collection: collection.slug,
-			bodyField: fields.find((field) => field.type === "portableText")?.slug ?? "body",
-			resourceFields: fields.filter((field) => field.type === "file" || field.type === "image").map((field) => field.slug),
-		};
-	});
-	const items: MaterializedContentItem[] = store.publishedContent().map((item) => ({
-		id: item.id,
-		collection: item.type,
-		slug: item.slug,
-		status: "published",
-		data: item.data,
-		resources: store.mediaForContent(item),
-	}));
-	return materializeHugo(items, { collections, manifestPath: MANIFEST_PATH });
+function targetManifest(targetDir: string): ExportManifest | null {
+	const manifestFile = join(targetDir, MANIFEST_PATH);
+	return existsSync(manifestFile) ? parseExportManifest(readFileSync(manifestFile, "utf8")) : null;
 }
 
 export function assertHugoTargetClean(targetDir: string): void {
-	const manifestFile = join(targetDir, MANIFEST_PATH);
-	const previousManifest = existsSync(manifestFile) ? parseExportManifest(readFileSync(manifestFile, "utf8")) : null;
-	assertNoExternalEdits(targetDir, previousManifest);
+	const previousManifest = targetManifest(targetDir);
+	if (!previousManifest) return;
+	assertManifestUnchanged(previousManifest, readManifestFiles(targetDir, previousManifest));
 }
 
 export function exportStoreToHugo(store: CmsStore, targetDir: string): OutputFile[] {
-	const manifestFile = join(targetDir, MANIFEST_PATH);
-	const previousManifest = existsSync(manifestFile) ? parseExportManifest(readFileSync(manifestFile, "utf8")) : null;
-	assertNoExternalEdits(targetDir, previousManifest);
+	const previousManifest = targetManifest(targetDir);
+	if (previousManifest) assertManifestUnchanged(previousManifest, readManifestFiles(targetDir, previousManifest));
 	const files = materializeStore(store);
 	writeFiles(targetDir, files);
 	removeStaleFiles(targetDir, previousManifest, files);

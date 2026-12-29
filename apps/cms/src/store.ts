@@ -1,7 +1,14 @@
-import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+export interface SqlStatement {
+	run(...params: unknown[]): void;
+	get(...params: unknown[]): unknown;
+	all(...params: unknown[]): unknown[];
+}
+
+export interface SqlDatabase {
+	exec(sql: string): void;
+	prepare(sql: string): SqlStatement;
+	transaction<T>(work: () => T): T;
+}
 
 export interface CollectionRow {
 	id: string;
@@ -80,11 +87,10 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 export class CmsStore {
-	readonly db: DatabaseSync;
+	readonly db: SqlDatabase;
 
-	constructor(path: string) {
-		if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-		this.db = new DatabaseSync(path);
+	constructor(db: SqlDatabase) {
+		this.db = db;
 		this.migrate();
 		this.seed();
 	}
@@ -211,7 +217,7 @@ export class CmsStore {
 
 	createCollection(input: { slug: string; label: string; labelSingular?: string; description?: string }): CollectionRow {
 		const timestamp = now();
-		const id = randomUUID();
+		const id = crypto.randomUUID();
 		this.db
 			.prepare(
 				`INSERT INTO collections (id, slug, label, label_singular, description, supports_json, has_seo, routable, title_field, date_field, created_at, updated_at)
@@ -261,7 +267,7 @@ export class CmsStore {
 		const sortOrder = this.listFields(collectionSlug).length;
 		this.db
 			.prepare("INSERT INTO fields (id, collection_id, slug, label, type, required, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-			.run(randomUUID(), collection.id, input.slug, input.label, input.type, input.required ? 1 : 0, sortOrder, now());
+			.run(crypto.randomUUID(), collection.id, input.slug, input.label, input.type, input.required ? 1 : 0, sortOrder, now());
 		return this.listFields(collectionSlug).find((field) => field.slug === input.slug)!;
 	}
 
@@ -329,11 +335,10 @@ export class CmsStore {
 
 	createContent(collection: string, input: { slug?: string | null; data: Record<string, unknown>; status?: string; locale?: string }): ContentRow {
 		const timestamp = now();
-		const contentId = randomUUID();
-		const revisionId = randomUUID();
+		const contentId = crypto.randomUUID();
+		const revisionId = crypto.randomUUID();
 		const status = input.status === "published" ? "published" : "draft";
-		this.db.exec("BEGIN");
-		try {
+		this.db.transaction(() => {
 			this.db
 				.prepare(
 					`INSERT INTO content (id, collection, slug, status, locale, translation_group, data_json, author_id, created_at, updated_at, published_at, live_revision_id, draft_revision_id)
@@ -357,11 +362,7 @@ export class CmsStore {
 			this.db
 				.prepare("INSERT INTO revisions (id, content_id, collection, slug, data_json, author_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
 				.run(revisionId, contentId, collection, input.slug ?? null, JSON.stringify(input.data), "dev-user", timestamp);
-			this.db.exec("COMMIT");
-		} catch (error) {
-			this.db.exec("ROLLBACK");
-			throw error;
-		}
+		});
 		const item = this.getContent(collection, contentId);
 		if (!item) throw new Error("Content insert failed");
 		return item;
@@ -375,10 +376,9 @@ export class CmsStore {
 		const slug = input.slug === undefined ? current.slug : input.slug;
 		let draftRevisionId = current.draftRevisionId;
 
-		this.db.exec("BEGIN");
-		try {
+		this.db.transaction(() => {
 			if (!input.skipRevision) {
-				draftRevisionId = randomUUID();
+				draftRevisionId = crypto.randomUUID();
 				this.db
 					.prepare("INSERT INTO revisions (id, content_id, collection, slug, data_json, author_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
 					.run(draftRevisionId, id, collection, slug, JSON.stringify(data), "dev-user", timestamp);
@@ -386,11 +386,7 @@ export class CmsStore {
 			this.db
 				.prepare("UPDATE content SET slug = ?, status = ?, data_json = ?, updated_at = ?, draft_revision_id = ? WHERE id = ?")
 				.run(slug, input.status ?? current.status, JSON.stringify(data), timestamp, draftRevisionId, id);
-			this.db.exec("COMMIT");
-		} catch (error) {
-			this.db.exec("ROLLBACK");
-			throw error;
-		}
+		});
 
 		const item = this.getContent(collection, id);
 		if (!item) throw new Error("Content update failed");
@@ -440,7 +436,7 @@ export class CmsStore {
 	}
 
 	createMedia(input: { filename: string; mimeType: string; data: Uint8Array; authorId?: string | null }): MediaRow {
-		const id = randomUUID();
+		const id = crypto.randomUUID();
 		const timestamp = now();
 		const safeFilename = input.filename.replaceAll("\\", "_").replaceAll("/", "_") || "file";
 		const storageKey = `${id}-${safeFilename}`;

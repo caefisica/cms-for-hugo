@@ -6,3 +6,6 @@ resources/
 .hugo_build.lock
 *.tsbuildinfo
 .env
+.dev.vars
+.wrangler/
+.cloudflare/
