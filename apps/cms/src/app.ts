@@ -5,6 +5,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { assertHugoTargetClean, exportStoreToHugo, ExternalEditConflict } from "./exporter.js";
+import { importHugoPosts } from "./importer.js";
 import { CmsStore, type CollectionRow, type ContentRow, type FieldRow, type MediaRow } from "./store.js";
 
 export interface CmsAppOptions {
@@ -337,6 +338,19 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 	api.get("/sections", (c) => data({ items: [] }));
 	api.get("/search", (c) => data({ items: [] }));
 	api.get("/calendar", (c) => data({ items: [] }));
+
+	api.post("/hugo/import", (c) => {
+		try {
+			const imported = importHugoPosts(store, options.hugoSiteDir);
+			const files = exportStoreToHugo(store, options.hugoSiteDir);
+			return data({ imported, files: files.map((file) => file.path), count: imported.length });
+		} catch (error) {
+			if (error instanceof ExternalEditConflict) {
+				return apiError("EXTERNAL_EDIT_CONFLICT", error.message, 409, { modified: error.modified, missing: error.missing });
+			}
+			throw error;
+		}
+	});
 
 	api.post("/hugo/export", (c) => {
 		try {

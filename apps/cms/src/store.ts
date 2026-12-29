@@ -320,6 +320,13 @@ export class CmsStore {
 		return row ? this.contentFromRow(row) : null;
 	}
 
+	findContentBySlug(collection: string, slug: string): ContentRow | null {
+		const row = this.db.prepare("SELECT * FROM content WHERE collection = ? AND slug = ? AND deleted_at IS NULL").get(collection, slug) as
+			| Record<string, unknown>
+			| undefined;
+		return row ? this.contentFromRow(row) : null;
+	}
+
 	createContent(collection: string, input: { slug?: string | null; data: Record<string, unknown>; status?: string; locale?: string }): ContentRow {
 		const timestamp = now();
 		const contentId = randomUUID();
