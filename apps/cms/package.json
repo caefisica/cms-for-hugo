@@ -10,7 +10,10 @@
   "dependencies": {
     "@cms-for-hugo/hugo": "workspace:*",
     "@hono/node-server": "1.19.8",
-    "hono": "4.11.4"
+    "@simplewebauthn/server": "^14.2.1",
+    "hono": "4.11.4",
+    "smol-toml": "^1.9.1",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/node": "24.10.13",

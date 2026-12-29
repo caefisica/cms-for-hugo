@@ -1,0 +1,53 @@
+.screen {
+	min-height: 100dvh;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+}
+
+.panel {
+	width: min(100%, 396px);
+	text-align: center;
+}
+
+.panel h1 {
+	margin: 24px 0;
+	font-size: 24px;
+	font-weight: 600;
+	letter-spacing: -0.035em;
+}
+
+.form {
+	display: grid;
+	justify-items: stretch;
+	gap: 20px;
+	padding: 28px;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	box-shadow: 0 3px 10px #1d232709;
+}
+
+.form > svg {
+	justify-self: center;
+}
+
+.form p {
+	max-width: 280px;
+	margin: auto;
+	color: var(--muted);
+}
+
+.form label {
+	text-align: left;
+	font-weight: 550;
+}
+
+.form input {
+	margin-top: 6px;
+	width: 100%;
+}
+
+.panel [role="alert"] {
+	color: var(--danger);
+}

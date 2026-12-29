@@ -1,5 +1,9 @@
 # Importing and publishing
 
+Sign in at `http://localhost:4317/admin/` before calling the local content API.
+Requests need the session cookie. Writes also require the matching Origin header.
+The verification scripts use isolated app instances.
+
 Verify the filesystem and Hugo publication path:
 
 ```sh

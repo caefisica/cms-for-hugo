@@ -68,7 +68,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime): Hono {
 		await operation;
 	});
 
-	api.get("/pages", () => data({ pages: store.list(), canImport: Boolean(runtime.importHugo) }));
+	api.get("/pages", () => data({ pages: store.summaries(), canImport: Boolean(runtime.importHugo) }));
 	api.post("/pages", async (c) => {
 		const { path, source } = await c.req.json();
 		if (typeof path !== "string" || !validPagePath(path) || typeof source !== "string") {

@@ -22,9 +22,11 @@ owns rendering.
 
 [apps/cms/src/cloudflare.ts](../apps/cms/src/cloudflare.ts) is the Worker
 entry point. It serves the public marketing page from Worker Assets at `/`,
-protects every `/admin` route with HTTP Basic authentication, forwards
+forwards
 `/admin/api` requests to one Durable Object named `primary`, and serves the
-built admin bundle from Worker Assets.
+built admin bundle from Worker Assets. The Durable Object verifies WebAuthn
+responses and stores credentials, single-use challenges and 12-hour sessions
+in SQLite. The sign-in form is public. Content requests require a session.
 
 `CmsStoreDurableObject` adapts the Durable Object SQLite storage API to the
 same `SqlDatabase` interface used by `CmsStore`. The editorial state therefore

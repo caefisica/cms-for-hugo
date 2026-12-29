@@ -20,7 +20,9 @@ bun run build
 bun run dev
 ```
 
-Open <http://127.0.0.1:4317/admin/>. The server starts with the fixture
+Open <http://localhost:4317/admin/>. Enter the setup code printed by the server and register a passkey. Use **Add passkey** to register a backup device.
+
+The server starts with the fixture
 site in `fixtures/basic-site`. Set `HUGO_SITE_DIR` to manage another Hugo site
 and `CMS_FOR_HUGO_DB` to choose the SQLite database path.
 
@@ -37,8 +39,7 @@ Clients must switch to the [page API](docs/publishing.md).
 - Detects outside edits to managed files and refuses to overwrite them silently.
 - Runs as a filesystem target or publishes the same file set to a GitHub branch.
 - Deploys to Cloudflare Workers with SQLite-backed Durable Object storage.
-- Serves a public marketing page at `/` on the Worker and protects `/admin`
-  with HTTP Basic authentication.
+- Serves a public marketing page at `/` on the Worker and requires a passkey for editorial access.
 
 ## Documentation
 

@@ -5,17 +5,25 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "check:styles": "prettier --use-tabs --check \"src/**/*.css\"",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/noto-sans": "^6.0.1",
+    "@phosphor-icons/react": "^2.1.10",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@uiw/react-codemirror": "^4.25.19",
     "@vitejs/plugin-react": "6.0.4",
-    "vite": "8.0.2",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "vite": "8.0.2"
   },
   "devDependencies": {
     "@types/react": "19.2.8",
     "@types/react-dom": "19.2.3",
+    "prettier": "^3.10.3",
     "typescript": "5.9.3"
   }
 }
