@@ -62,6 +62,7 @@ target.
 - Secret `CMS_FOR_HUGO_ADMIN_PASSWORD`: the password for the `admin` user.
 - Variable `CMS_FOR_HUGO_GITHUB_REPO`: the target repository.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
+- Variable `CMS_FOR_HUGO_DEPLOY`: `true` once the other values are ready.
 
 The workflow writes a temporary `.dev.vars` on the runner, deploys the Worker,
 and never prints the token values.
