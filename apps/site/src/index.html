@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="CMS for Hugo keeps editorial state in SQLite, deploys on Cloudflare Workers, and publishes ordinary Hugo files to a GitHub branch."
+    />
+    <title>CMS for Hugo: database-backed editing for Hugo sites</title>
+    <link rel="preload" href="assets/bitter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="hero.css" />
+    <link rel="stylesheet" href="sections.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <picture class="hero__picture">
+        <source srcset="assets/main-phone.webp" media="(max-width: 700px)" />
+        <img
+          src="assets/main.webp"
+          alt="A halftone print-shop machine feeding a database roll into three Hugo output sheets: index.md, guide.pdf and an export manifest."
+        />
+      </picture>
+
+      <div class="hero__content">
+        <h1>1 Worker publishes ordinary Hugo files.</h1>
+        <p class="hero__lede">
+          CMS for Hugo is database-backed editing for Hugo sites. Drafts stay in SQLite; publication writes Markdown,
+          front matter and page resources Hugo already understands.
+        </p>
+        <nav class="actions" aria-label="Primary actions">
+          <a class="button" href="https://github.com/caefisica/cms-for-hugo/blob/master/docs/cloudflare.md">
+            Start with the Cloudflare guide
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="section section--proof" aria-labelledby="proof-title">
+        <div class="section__intro">
+          <h2 id="proof-title">The CMS owns the edit. Hugo owns the render.</h2>
+        </div>
+
+        <div class="staggered">
+          <article class="proof-card">
+            <div class="proof-card__image">
+              <img src="assets/main.webp" alt="Detail of the database roll in the publication machine." />
+            </div>
+            <div class="proof-card__content">
+              <h3>Editorial memory</h3>
+              <p>
+                Collections, fields, media, draft revisions and live revisions sit in one SQLite store.
+                A draft never reaches the Hugo tree.
+              </p>
+            </div>
+          </article>
+
+          <article class="proof-card">
+            <div class="proof-card__image">
+              <img src="assets/main.webp" alt="Detail of printed Markdown and resource sheets." />
+            </div>
+            <div class="proof-card__content">
+              <h3>Real Hugo output</h3>
+              <p>
+                Publication materializes YAML front matter, Markdown, shortcode blocks, leaf bundles and
+                page resources. The verification builds them with the real Hugo executable.
+              </p>
+            </div>
+          </article>
+
+          <article class="proof-card">
+            <div class="proof-card__image">
+              <img src="assets/main.webp" alt="Detail of the export manifest sheet in the publication machine." />
+            </div>
+            <div class="proof-card__content">
+              <h3>A protected handoff</h3>
+              <p>
+                A manifest records every managed file. An outside edit stops publication instead of being
+                overwritten silently.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="picture-band" aria-labelledby="flow-title">
+        <picture class="picture-band__picture">
+          <source srcset="assets/detail-phone.webp" media="(max-width: 700px)" />
+          <img src="assets/detail.webp" alt="" aria-hidden="true" />
+        </picture>
+        <div class="picture-band__content">
+          <h2 id="flow-title">Edit, promote, materialize, commit.</h2>
+          <ol class="flow-list">
+            <li><span>01</span> Write in the EmDash admin.</li>
+            <li><span>02</span> Promote the draft revision.</li>
+            <li><span>03</span> Materialize every live revision.</li>
+            <li><span>04</span> Commit the changed files to GitHub.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section section--runtime" aria-labelledby="runtime-title">
+        <div class="section__intro">
+          <h2 id="runtime-title">Two runtimes, one publication model.</h2>
+        </div>
+
+        <article class="runtime-step">
+          <div class="runtime-step__image">
+            <img src="assets/main.webp" alt="Close crop of the database roll and conveyor." />
+          </div>
+          <div class="runtime-step__content">
+            <p class="step-number">01</p>
+            <h3>Import locally</h3>
+            <p>
+              The Node runtime scans an existing <code>content/posts</code> tree, keeps handwritten
+              Markdown lossless, copies page resources into media and reconciles later outside edits.
+            </p>
+          </div>
+        </article>
+
+        <article class="runtime-step runtime-step--reverse">
+          <div class="runtime-step__image">
+            <img src="assets/main.webp" alt="Close crop of the publication conveyor and sheets." />
+          </div>
+          <div class="runtime-step__content">
+            <p class="step-number">02</p>
+            <h3>Edit on Cloudflare</h3>
+            <p>
+              One Worker serves the admin and API. A SQLite-backed Durable Object holds the editorial
+              state, so no local checkout is the source of truth.
+            </p>
+          </div>
+        </article>
+
+        <article class="runtime-step">
+          <div class="runtime-step__image">
+            <img src="assets/main.webp" alt="Close crop of the output sheets and manifest." />
+          </div>
+          <div class="runtime-step__content">
+            <p class="step-number">03</p>
+            <h3>Publish through GitHub</h3>
+            <p>
+              Cloudflare writes blobs, one tree and one commit through the GitHub REST API. A repeated
+              publication with unchanged content creates no commit.
+            </p>
+          </div>
+        </article>
+      </section>
+
+      <section class="section section--final" aria-labelledby="boundary-title">
+        <div class="final-panel">
+          <h2 id="boundary-title">Built for the hard part first.</h2>
+          <p>
+            The repository proves the database, materializer, import path, conflict check, Cloudflare
+            runtime and GitHub handoff. Hugo menus, taxonomies, data files and the broader resource model
+            are still open work.
+          </p>
+          <pre><code>bun run deploy:cloudflare</code></pre>
+          <a class="button" href="https://github.com/caefisica/cms-for-hugo/blob/master/docs/cloudflare.md">
+            Deploy the CMS
+          </a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

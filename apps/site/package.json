@@ -1,0 +1,11 @@
+{
+  "name": "@cms-for-hugo/site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bitter": "5.3.1"
+  }
+}

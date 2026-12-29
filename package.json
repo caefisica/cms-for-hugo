@@ -8,7 +8,7 @@
     "fixtures/*"
   ],
   "scripts": {
-    "build": "cd packages/hugo && bun run build && cd ../../apps/admin && bun run build",
+    "build": "cd packages/hugo && bun run build && cd ../../apps/admin && bun run build && cd ../site && bun run build",
     "dev": "bun apps/cms/src/server.ts",
     "build:cloudflare": "bun run build && bun scripts/build-cloudflare.ts",
     "dev:cloudflare": "bun run build:cloudflare && cd apps/cloudflare && bun run dev",

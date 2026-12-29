@@ -138,7 +138,6 @@ export default {
 			const id = env.CMS_STORE.idFromName("primary");
 			return env.CMS_STORE.get(id).fetch(request);
 		}
-		if (url.pathname === "/") return Response.redirect(new URL("/_emdash/admin/", url), 302);
 		if (url.pathname === "/_emdash/admin") return Response.redirect(new URL("/_emdash/admin/", url), 302);
 		if (url.pathname.startsWith("/_emdash/admin/")) {
 			const assetUrl = new URL(assetPathForAdmin(url.pathname), url);
