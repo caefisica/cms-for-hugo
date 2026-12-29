@@ -334,6 +334,28 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 		return data({ item: mediaResponse(media) });
 	});
 
+	api.get("/admin/comments/counts", (c) => data({ pending: 0, approved: 0, spam: 0, trash: 0 }));
+	api.get("/admin/core-update", (c) => data({ current: "dev", latest: null, updateAvailable: false, checkedAt: null }));
+	api.get("/admin/transfer/capabilities", (c) =>
+		data({
+			formatVersions: ["1"],
+			features: [],
+			optionalFeatures: [],
+			limits: {
+				manifestBytes: 8 * 1024 * 1024,
+				recordLineBytes: 1_900_000,
+				chunkBytes: 4 * 1024 * 1024,
+				chunkRecords: 1000,
+				totalRecords: 5_000_000,
+				totalFiles: 1_000_000,
+				indexChunks: 1000,
+				jsonDepth: 64,
+				maxBlobBytes: 50 * 1024 * 1024,
+			},
+			portableDomain: { empty: false, blockers: [], seededScaffold: [] },
+		}),
+	);
+
 	api.get("/menus", (c) => data([]));
 	api.get("/taxonomies", (c) => data({ items: [] }));
 	api.get("/sections", (c) => data({ items: [] }));
