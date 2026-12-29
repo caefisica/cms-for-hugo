@@ -42,8 +42,12 @@ export function publishStoreToGitHub(store: CmsStore, options: GitHubPublishOpti
 	const cloneDir = join(workDir, "repo");
 	try {
 		git(["clone", "--quiet", `https://github.com/${options.repo}.git`, cloneDir], workDir);
-		const baseBranch = options.baseBranch ?? "master";
-		const checkoutBase = remoteBranchExists(cloneDir, options.branch) ? `origin/${options.branch}` : `origin/${baseBranch}`;
+		const defaultBase = git(["rev-parse", "--abbrev-ref", "origin/HEAD"], cloneDir);
+		const checkoutBase = remoteBranchExists(cloneDir, options.branch)
+			? `origin/${options.branch}`
+			: options.baseBranch
+				? `origin/${options.baseBranch}`
+				: defaultBase;
 		git(["checkout", "--quiet", "-B", options.branch, checkoutBase], cloneDir);
 
 		const files = exportStoreToHugo(store, cloneDir);

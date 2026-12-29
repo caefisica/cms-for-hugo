@@ -59,9 +59,10 @@ reconcile it intentionally before exporting again.
 ```
 
 The server clones the repository with git, starts the branch from the existing
-publishing branch or `master`, writes the export inside the clone, commits only
-changed files and pushes the branch. The target repository must already exist,
-and the local git credentials must be able to push to it.
+publishing branch or the repository's default branch, writes the export inside
+the clone, commits only changed files and pushes the branch. The target
+repository must already exist, and the local git credentials must be able to
+push to it.
 
 The same values can come from `EMDASH_HUGO_GITHUB_REPO` and
 `EMDASH_HUGO_GITHUB_BRANCH` when the request body omits them.
