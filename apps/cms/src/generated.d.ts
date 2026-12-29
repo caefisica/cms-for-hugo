@@ -1,5 +1,5 @@
 declare module "*/cloudflare/dist/catalog.js" {
-	export const catalog: { commit: string; data: string } | null;
+	export const catalog: { commit: string; theme: string; data: string } | null;
 }
 
 declare module "*.wasm" {

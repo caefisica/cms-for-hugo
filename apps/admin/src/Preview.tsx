@@ -9,10 +9,14 @@ export function Preview({ draft }: { draft: Document }) {
 	const { data: html } = useSuspenseQuery({
 		queryKey: ["preview", draft.id, draft.source, attachments],
 		queryFn: () =>
-			request<string | { markdown: string } | null>("pages/" + draft.id + "/preview", "POST", {
-				source: draft.source,
-				attachments,
-			}).catch(() => false as const),
+			request<string | { html: string; themed: boolean; reason?: string } | null>(
+				"pages/" + draft.id + "/preview",
+				"POST",
+				{
+					source: draft.source,
+					attachments,
+				},
+			).catch(() => false as const),
 		gcTime: 0,
 	});
 
@@ -39,17 +43,25 @@ export function Preview({ draft }: { draft: Document }) {
 				</Markdown>
 			</section>
 		);
-	const markdown = typeof html === "object";
+	const worker = typeof html === "object";
 	return (
 		<>
-			{markdown && <p>Markdown preview · The Hugo theme and shortcodes render during the site build.</p>}
+			{worker &&
+				(html.themed ? (
+					<p>Theme preview · Scripts and external assets are disabled.</p>
+				) : (
+					<details>
+						<summary>Markdown preview · Theme unavailable</summary>
+						<p>{html.reason}</p>
+					</details>
+				))}
 			<iframe
 				className={styles.frame}
-				title={markdown ? "Markdown preview" : "Hugo preview"}
+				title={worker && !html.themed ? "Markdown preview" : "Hugo preview"}
 				sandbox=""
 				srcDoc={
 					`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">` +
-					(markdown ? html.markdown : html)
+					(worker ? html.html : html)
 				}
 			/>
 		</>

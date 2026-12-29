@@ -44,15 +44,20 @@ which writes the materialized file set to a GitHub branch through the GitHub
 REST API.
 
 [The build](../scripts/build-cloudflare.ts) uses Hugo to index the configured
-Git checkout. The compressed inventory ships in the private Worker module.
+Git checkout. The private Worker module contains two compressed datasets. Import
+reads source Markdown. Preview reads layouts, site settings and page
+metadata without loading other pages' bodies.
 The Durable Object checks the branch head before importing. An outdated
 inventory requires a fresh deployment.
 
-[Worker preview](../apps/cms/src/worker-preview.ts) sends the Markdown body
-to [Goldmark](../apps/engine/markdown/main.go), compiled for WASI with Go.
-Each request gets fresh memory and three in-memory streams. The Worker
-adds the title and inline image resources. A sandboxed frame displays the
-result. Preview bypasses the write queue.
+[Worker preview](../apps/cms/src/worker-preview.ts) caches the deployment index and overlays the selected draft. The
+[Go renderer](../apps/engine/markdown/main.go) builds page relationships and
+term membership, expands supported shortcodes, renders Markdown with
+Goldmark and executes the selected layout with Go HTML templates. Each
+request has fresh WASI memory and in-memory streams. Only the requested
+page is rendered. Sibling pages reflect the deployment snapshot.
+The Worker inlines uploaded image resources. A sandboxed frame displays
+the result. Preview bypasses the write queue.
 
 Local preview runs the full Hugo binary on a temporary copy. It overlays
 the draft and resources and reads the HTML at Hugo's resolved permalink.

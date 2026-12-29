@@ -23,10 +23,12 @@ repository root. Vendor any theme modules it needs.
 The build allows up to 24 MiB of inventory JSON. If the publishing branch
 has moved, run the deployment workflow again before importing.
 
-The Worker renders Markdown with Goldmark compiled to WebAssembly. The
-input limit is 1 MiB per preview. Theme templates and shortcodes render
-in local Hugo preview and in the published site. The sandboxed frame
-blocks scripts and external assets.
+The Worker uses Go WebAssembly for Goldmark, standalone shortcodes with
+named arguments, page and list templates, base layouts and partials.
+The source limit is 1 MiB per preview. The sandbox blocks scripts and
+external assets. Unsupported templates fall back to Markdown with a reason.
+Use local Hugo to check the full theme. The [roadmap](roadmap.md) tracks
+compatibility on a real site.
 
 ## Settings
 
