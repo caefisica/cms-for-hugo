@@ -46,6 +46,17 @@
 	background: var(--active);
 }
 
+.sidebar header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.sidebar .menu {
+	display: none;
+	width: auto;
+}
+
 @media (max-width: 800px) {
 	.sidebar {
 		position: static;
@@ -55,16 +66,11 @@
 		border-bottom: 1px solid var(--line);
 	}
 
-	.sidebar nav,
-	.sidebar footer {
+	.sidebar .menu {
 		display: flex;
-		overflow: auto;
-		white-space: nowrap;
-		padding-block: 4px;
 	}
 
-	.sidebar button {
-		width: auto;
-		flex-shrink: 0;
+	.sidebar [data-open="false"] {
+		display: none;
 	}
 }

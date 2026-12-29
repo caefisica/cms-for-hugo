@@ -1,3 +1,4 @@
+import { previewSite } from "./preview.js";
 import { protectAdmin } from "./auth.js";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -19,13 +20,15 @@ export interface CmsAppOptions {
 
 export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
 	return {
+		preview: previewSite(hugoSiteDir),
 		assertPublishReady: () => assertHugoTargetClean(hugoSiteDir),
 		exportPublished: (store) => exportStoreToHugo(store, hugoSiteDir),
 		importHugo: (store) => {
 			assertHugoTargetClean(hugoSiteDir);
 			return importHugoContent(store, hugoSiteDir);
 		},
-		publishGitHub: (store, input) => publishStoreToGitHub(store, { repo: input.repo!, branch: input.branch!, baseBranch: input.baseBranch }),
+		publishGitHub: (store, input) =>
+			publishStoreToGitHub(store, { repo: input.repo!, branch: input.branch!, baseBranch: input.baseBranch }),
 		githubTarget: () => ({
 			repo: process.env.CMS_FOR_HUGO_GITHUB_REPO,
 			branch: process.env.CMS_FOR_HUGO_GITHUB_BRANCH,

@@ -55,7 +55,8 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 		const repo = input.repo ?? env.CMS_FOR_HUGO_GITHUB_REPO;
 		const branch = input.branch ?? env.CMS_FOR_HUGO_GITHUB_BRANCH;
 		if (!env.GITHUB_TOKEN) throw new RuntimeUnavailableError("The GITHUB_TOKEN secret is required");
-		if (!repo || !branch) throw new RuntimeUnavailableError("CMS_FOR_HUGO_GITHUB_REPO and CMS_FOR_HUGO_GITHUB_BRANCH are required");
+		if (!repo || !branch)
+			throw new RuntimeUnavailableError("CMS_FOR_HUGO_GITHUB_REPO and CMS_FOR_HUGO_GITHUB_BRANCH are required");
 		return { repo, branch, token: env.GITHUB_TOKEN };
 	}
 
@@ -75,11 +76,17 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 
 export class CmsStoreDurableObject extends DurableObject<Env> {
 	private readonly app: Hono;
+	private readonly wake: () => Promise<void>;
+
+	alarm() {
+		return this.wake();
+	}
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		const store = new CmsStore(new DurableSqlDatabase(ctx.storage));
-		const api = createCmsApi(store, createCloudflareRuntime(env));
+		const api = createCmsApi(store, { ...createCloudflareRuntime(env), setAlarm: (due) => ctx.storage.setAlarm(due) });
+		this.wake = api.wake;
 		const origin = env.CMS_ADMIN_ORIGIN ?? "https://cms-for-hugo.caefisica.workers.dev";
 		this.app = protectAdmin(api, store.db, origin, env.CMS_ADMIN_PASSWORD);
 	}

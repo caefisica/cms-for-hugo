@@ -1,3 +1,6 @@
+import { Preview } from "./Preview";
+import { Media } from "./Media";
+import { Blocks } from "./Blocks";
 import { useState } from "react";
 import { Code, SlidersHorizontal } from "@phosphor-icons/react";
 import { frontMatter } from "./frontMatter";
@@ -28,6 +31,9 @@ interface Props extends PublishProps {
 }
 
 export function Editor({ page, draft, onBack, message, busy, dirty, onAction, onRestore, onChange, onUpload }: Props) {
+	const [preview, setPreview] = useState(false);
+	const [media, setMedia] = useState(false);
+	const [blocks, setBlocks] = useState(false);
 	const [sourceMode, setSourceMode] = useState(false);
 	const [settings, setSettings] = useState(() => window.matchMedia("(min-width: 821px)").matches);
 	const meta = frontMatter(draft.source);
@@ -50,46 +56,93 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 			<div className={styles.layout}>
 				<section className={styles.sheet}>
 					<div className={styles.controls}>
-						<Button disabled={!meta} onClick={() => setSourceMode(!sourceMode)}>
-							<Code size={17} />
-							{source ? "Write" : "Source"}
-						</Button>
-						<Button aria-expanded={settings} onClick={() => setSettings(!settings)}>
-							<SlidersHorizontal size={17} />
-							Settings
-						</Button>
+						<Button onClick={() => setPreview(!preview)}>{preview ? "Edit" : "Preview"}</Button>
+						{!preview && (
+							<>
+								<Button disabled={!meta} onClick={() => setSourceMode(!sourceMode)}>
+									<Code size={17} />
+									{source ? "Write" : "Source"}
+								</Button>
+								{!source && (
+									<Button aria-pressed={blocks} onClick={() => setBlocks(!blocks)}>
+										{blocks ? "Write" : "Blocks"}
+									</Button>
+								)}
+								{!source && /\/_?index\.md$/.test(draft.path) && (
+									<Button disabled={busy} aria-expanded={media} onClick={() => setMedia(!media)}>
+										Media
+									</Button>
+								)}
+								<Button aria-expanded={settings} onClick={() => setSettings(!settings)}>
+									<SlidersHorizontal size={17} />
+									Settings
+								</Button>
+							</>
+						)}
 					</div>
-					{source ? (
-						<>
-							{!meta && <p>Editing source directly. Writing mode requires valid YAML or TOML front matter.</p>}
-							<CodeMirror
-								extensions={extensions}
-								height="60dvh"
-								readOnly={busy}
-								value={draft.source.replaceAll("\r\n", "\n")}
-								onChange={(text) => update(draft.source.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text)}
-							/>
-						</>
+					{preview ? (
+						<Preview draft={draft} />
 					) : (
 						<>
-							{heading && typeof heading.value === "string" ? (
-								<input
-									aria-label="Page title"
-									className={styles.title}
-									placeholder="Add title"
-									disabled={busy}
-									value={heading.value}
-									onChange={(event) => update(meta.change(heading, event.target.value))}
+							{media && meta && !busy && (
+								<Media
+									insert={(file) => {
+										const existing = draft.resources.find((item) => item.filename === file.filename);
+										if (existing && existing.id !== file.id && !confirm("Replace the attached file?")) return;
+										const link = /\.(png|jpe?g|gif|webp|avif)$/i.test(file.filename) ? "![Image]" : "[Download]";
+										const path = encodeURIComponent(file.filename).replaceAll(")", "%29").replaceAll("(", "%28");
+										const body = meta.body.replaceAll("\r\n", "\n") + "\n\n" + link + "(" + path + ")\n";
+										onChange({
+											...draft,
+											source: meta.writeBody(body),
+											resources: [...draft.resources.filter((item) => item.filename !== file.filename), file],
+										});
+										setMedia(false);
+									}}
 								/>
-							) : (
-								<h1>{title(page)}</h1>
 							)}
-							<WritingCanvas body={meta.body} busy={busy} onChange={(text) => update(meta.writeBody(text))} />
+							{source ? (
+								<>
+									{!meta && <p>Editing source directly. Writing mode requires valid YAML or TOML front matter.</p>}
+									<CodeMirror
+										extensions={extensions}
+										height="60dvh"
+										readOnly={busy}
+										value={draft.source.replaceAll("\r\n", "\n")}
+										onChange={(text) => update(draft.source.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text)}
+									/>
+								</>
+							) : (
+								<>
+									{heading && typeof heading.value === "string" ? (
+										<input
+											aria-label="Page title"
+											className={styles.title}
+											placeholder="Add title"
+											readOnly={busy}
+											value={heading.value}
+											onChange={(event) => update(meta.change(heading, event.target.value))}
+										/>
+									) : (
+										<h1>{title(page)}</h1>
+									)}
+									{blocks ? (
+										<Blocks
+											body={meta.body.replaceAll("\r\n", "\n")}
+											busy={busy}
+											onChange={(text) => update(meta.writeBody(text))}
+										/>
+									) : (
+										<WritingCanvas body={meta.body} busy={busy} onChange={(text) => update(meta.writeBody(text))} />
+									)}
+								</>
+							)}
 						</>
 					)}
 				</section>
 				{settings && (
 					<PageSettings
+						dirty={dirty}
 						draft={draft}
 						meta={meta}
 						busy={busy}

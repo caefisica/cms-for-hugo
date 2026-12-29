@@ -1,3 +1,4 @@
+import { accounts } from "./accounts.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
@@ -33,12 +34,14 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 		CREATE TABLE IF NOT EXISTS setup_attempts (attempted INTEGER);
 	`);
 
+	const team = accounts(db);
+
 	function token(c: Context) {
 		return hash(getCookie(c, session) ?? "").toString("hex");
 	}
 
 	function signedIn(c: Context) {
-		return Boolean(db.prepare("SELECT 1 FROM sessions WHERE token = ? AND expires > ?").get(token(c), Date.now()));
+		return Boolean(team.current(token(c)));
 	}
 
 	function hasKey() {
@@ -61,6 +64,39 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 	});
 
 	app.get("/admin/api/session", (c) => c.json({ data: { signedIn: signedIn(c), enrolled: hasKey() } }));
+	app.get("/admin/api/team", (c) => {
+		const member = team.current(token(c));
+		if (!member) return denied();
+		const members =
+			member === "admin"
+				? db
+						.prepare(
+							"SELECT id,name,(SELECT COUNT(*) FROM member_keys WHERE member=members.id) AS devices FROM members",
+						)
+						.all()
+				: [];
+		return c.json({ data: { member, members } });
+	});
+
+	app.post("/admin/api/team", async (c) => {
+		const { action, name, id } = await c.req.json();
+		const member = team.current(token(c));
+		if (!member) return denied();
+		if (action === "recovery") return c.json({ data: team.issue(member, 365 * 86400000) });
+		if (member !== "admin") return denied();
+		if (action === "invite" && typeof name === "string" && name.trim() && name.length <= 80) {
+			if (db.prepare("SELECT 1 FROM members WHERE name=?").get(name.trim()))
+				return c.json({ error: { message: "Name already in use" } }, 409);
+			const code = db.transaction(() => team.issue(team.invite(name.trim()), 86400000));
+			return c.json({ data: code });
+		}
+		if (action === "remove" && typeof id === "string" && id !== "admin") {
+			team.remove(id);
+			return c.json({ data: true });
+		}
+		return denied();
+	});
+
 	app.post("/admin/api/logout", (c) => {
 		db.prepare("DELETE FROM sessions WHERE token = ?").run(token(c));
 		setCookie(c, session, "", { ...cookie, maxAge: 0 });
@@ -70,8 +106,10 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 	app.post("/admin/api/options", async (c) => {
 		const { action, secret } = await c.req.json();
 		const first = !hasKey();
+		const code = !first && typeof secret === "string" && secret ? secret : undefined;
+		const member = first ? "admin" : code ? team.resolve(code) : team.current(token(c));
 		if (action === "register") {
-			if (first ? !allowSetup(secret) : !signedIn(c)) return denied();
+			if (!member || (first && !allowSetup(secret))) return denied();
 		} else if (action !== "login" || first) return denied();
 
 		const options =
@@ -79,10 +117,12 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 				? await generateRegistrationOptions({
 						rpName: "CMS for Hugo",
 						rpID,
-						userName: "admin",
-						userID: new TextEncoder().encode("admin"),
+						userName: (db.prepare("SELECT name FROM members WHERE id=?").get(member!) as { name: string }).name,
+						userID: new TextEncoder().encode(member!),
 						authenticatorSelection: { residentKey: "required", userVerification: "required" },
-						excludeCredentials: db.prepare("SELECT id FROM passkeys").all() as { id: string }[],
+						excludeCredentials: db.prepare("SELECT credential AS id FROM member_keys WHERE member=?").all(member!) as {
+							id: string;
+						}[],
 					})
 				: await generateAuthenticationOptions({ rpID, userVerification: "required" });
 
@@ -95,6 +135,7 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 			Number(first),
 			Date.now() + 180000,
 		);
+		if (action === "register") team.begin(ticket, member!, code);
 		setCookie(c, ceremony, ticket, { ...cookie, maxAge: 180 });
 		return c.json({ data: options });
 	});
@@ -113,15 +154,22 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 			requireUserVerification: true,
 		};
 
+		let member: string | undefined;
 		if (ticket.action === "register") {
 			const result = await verifyRegistrationResponse({ response, ...expected }).catch(() => null);
-			if (!result?.verified || (ticket.first_key ? hasKey() : !signedIn(c))) return denied();
+			if (!result?.verified || (ticket.first_key && hasKey())) return denied();
 			const key = result.registrationInfo.credential;
-			db.prepare("INSERT INTO passkeys VALUES (?, ?, ?)").run(
-				key.id,
-				Buffer.from(key.publicKey).toString("base64"),
-				key.counter,
-			);
+			member = db.transaction(() => {
+				const account = team.finish(id, ticket.first_key ? "admin" : team.current(token(c)));
+				if (!account) return;
+				db.prepare("INSERT INTO passkeys VALUES (?,?,?)").run(
+					key.id,
+					Buffer.from(key.publicKey).toString("base64"),
+					key.counter,
+				);
+				db.prepare("INSERT INTO member_keys VALUES (?,?)").run(key.id, account);
+				return account;
+			});
 		} else {
 			const key = db.prepare("SELECT * FROM passkeys WHERE id = ?").get(response.id) as Key | undefined;
 			if (!key) return denied();
@@ -132,16 +180,20 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 			};
 			const result = await verifyAuthenticationResponse({ response, credential, ...expected }).catch(() => null);
 			if (!result?.verified) return denied();
+			member = team.owner(key.id);
 			db.prepare("UPDATE passkeys SET counter = MAX(counter, ?) WHERE id = ?").run(
 				result.authenticationInfo.newCounter,
 				key.id,
 			);
 		}
 
+		if (!member) return denied();
 		const value = randomBytes(32).toString("hex");
 		const lifetime = 12 * 60 * 60;
 		db.prepare("DELETE FROM sessions WHERE expires <= ? OR token = ?").run(Date.now(), token(c));
 		db.prepare("INSERT INTO sessions VALUES (?, ?)").run(hash(value).toString("hex"), Date.now() + lifetime * 1000);
+		db.prepare("DELETE FROM logins WHERE token NOT IN (SELECT token FROM sessions)").run();
+		db.prepare("INSERT INTO logins VALUES (?,?)").run(hash(value).toString("hex"), member);
 		setCookie(c, session, value, { ...cookie, maxAge: lifetime });
 		return c.json({ data: true });
 	});

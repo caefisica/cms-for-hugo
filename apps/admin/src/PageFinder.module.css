@@ -1,0 +1,50 @@
+.trigger {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	color: var(--muted);
+}
+
+.trigger kbd {
+	font-size: 11px;
+	border-radius: 5px;
+	border: 1px solid var(--line);
+	padding: 3px;
+}
+
+.finder {
+	width: min(540px, 95vw);
+	max-height: 72dvh;
+	border-radius: 12px;
+	border: 1px solid var(--line);
+	color: var(--ink);
+}
+
+.finder::backdrop {
+	background: #1d232755;
+}
+
+.finder form {
+	display: flex;
+	margin-bottom: 10px;
+}
+
+.finder input {
+	flex: 1;
+}
+
+.finder > button {
+	display: grid;
+	text-align: left;
+	width: 100%;
+	padding: 10px;
+	overflow-wrap: anywhere;
+}
+
+.finder > button:hover {
+	background: var(--active);
+}
+
+.finder small {
+	color: var(--muted);
+}
