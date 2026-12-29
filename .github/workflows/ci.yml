@@ -42,12 +42,13 @@ jobs:
       CMS_GITHUB_TOKEN: ${{ secrets.CMS_FOR_HUGO_GITHUB_TOKEN }}
       CMS_GITHUB_REPO: ${{ vars.CMS_FOR_HUGO_GITHUB_REPO }}
       CMS_GITHUB_BRANCH: ${{ vars.CMS_FOR_HUGO_GITHUB_BRANCH }}
+      CMS_ADMIN_PASSWORD: ${{ secrets.CMS_FOR_HUGO_ADMIN_PASSWORD }}
 
     steps:
       - name: Require the deployment settings
         run: |
           missing=0
-          for name in CLOUDFLARE_API_TOKEN CMS_GITHUB_TOKEN CMS_GITHUB_REPO CMS_GITHUB_BRANCH; do
+          for name in CLOUDFLARE_API_TOKEN CMS_GITHUB_TOKEN CMS_GITHUB_REPO CMS_GITHUB_BRANCH CMS_ADMIN_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::$name is not set. Read docs/cloudflare.md."
               missing=1
@@ -70,6 +71,7 @@ jobs:
             printf 'GITHUB_TOKEN=%s\n' "$CMS_GITHUB_TOKEN"
             printf 'CMS_FOR_HUGO_GITHUB_REPO=%s\n' "$CMS_GITHUB_REPO"
             printf 'CMS_FOR_HUGO_GITHUB_BRANCH=%s\n' "$CMS_GITHUB_BRANCH"
+            printf 'CMS_ADMIN_PASSWORD=%s\n' "$CMS_ADMIN_PASSWORD"
           } > .dev.vars
 
       - run: bun run deploy:cloudflare
