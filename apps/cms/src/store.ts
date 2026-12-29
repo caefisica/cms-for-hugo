@@ -38,6 +38,9 @@ export class CmsStore {
 				source TEXT NOT NULL, attachments TEXT NOT NULL, created TEXT NOT NULL
 			);
 			CREATE INDEX IF NOT EXISTS page_history ON versions(page, created DESC);
+			CREATE TABLE IF NOT EXISTS autosaves (
+				page TEXT PRIMARY KEY REFERENCES pages(id), revision TEXT NOT NULL REFERENCES versions(id)
+			);
 			CREATE TABLE IF NOT EXISTS uploads (
 				id TEXT PRIMARY KEY, filename TEXT NOT NULL, data BLOB NOT NULL
 			);
@@ -73,14 +76,22 @@ export class CmsStore {
 		return row && { ...row, attachments: JSON.parse(row.attachments) };
 	}
 
+	importPages(entries: [string, string][]) {
+		this.db.transaction(() => {
+			for (const [path, source] of entries) this.insertPage(path, source, true);
+		});
+	}
+
 	create(path: string, source: string, published = false): Page {
+		return this.db.transaction(() => this.insertPage(path, source, published));
+	}
+
+	private insertPage(path: string, source: string, published: boolean): Page {
 		const id = crypto.randomUUID();
 		const draft = crypto.randomUUID();
 		const live = published ? draft : null;
-		this.db.transaction(() => {
-			this.db.prepare("INSERT INTO pages VALUES (?, ?, ?, ?)").run(id, path, draft, live);
-			this.insertVersion(id, draft, source, []);
-		});
+		this.db.prepare("INSERT INTO pages VALUES (?, ?, ?, ?)").run(id, path, draft, live);
+		this.insertVersion(id, draft, source, []);
 		return { id, path, draft, live };
 	}
 
@@ -89,16 +100,27 @@ export class CmsStore {
 			.run(id, page, source, JSON.stringify(attachments), new Date().toISOString());
 	}
 
-	save(page: Page, source: string, attachments: string[]) {
+	isAutosave(page: Page) {
+		return Boolean(this.db.prepare("SELECT 1 FROM autosaves WHERE page = ? AND revision = ?").get(page.id, page.draft));
+	}
+
+	save(page: Page, source: string, attachments: string[], autosave = false) {
 		const id = crypto.randomUUID();
 		this.db.transaction(() => {
+			const replace = page.live !== page.draft && this.isAutosave(page);
 			this.insertVersion(page.id, id, source, attachments);
 			this.db.prepare("UPDATE pages SET draft = ? WHERE id = ?").run(id, page.id);
+			if (replace) {
+				this.db.prepare("DELETE FROM autosaves WHERE page = ?").run(page.id);
+				this.db.prepare("DELETE FROM versions WHERE id = ?").run(page.draft);
+			}
+			if (autosave) this.db.prepare("INSERT INTO autosaves VALUES (?, ?)").run(page.id, id);
 		});
 		return this.page(page.id)!;
 	}
 
 	setLive(page: string, revision: string | null) {
+		if (revision) this.db.prepare("DELETE FROM autosaves WHERE page = ? AND revision = ?").run(page, revision);
 		this.db.prepare("UPDATE pages SET live = ? WHERE id = ?").run(revision, page);
 	}
 

@@ -10,7 +10,9 @@ owns rendering.
    `/admin/api/pages` and requests the selected revision separately.
 2. [The API](../apps/cms/src/api.ts) checks the draft ID before saving.
    [The store](../apps/cms/src/store.ts) keeps separate draft and live
-   pointers to immutable Markdown revisions at each path.
+   pointers to Markdown revisions at each path. A new autosave replaces the
+   previous temporary revision in one transaction. Manual saves and published
+   versions stay in history.
    [The migration](../apps/cms/src/migration.ts) converts structured revisions
    once, using original imported Markdown where available.
 3. [The export plan](../apps/cms/src/export-plan.ts) selects live revisions,
@@ -36,15 +38,27 @@ images. [apps/cloudflare](../apps/cloudflare) holds the Cloudflare project
 configuration. [scripts/build-cloudflare.ts](../scripts/build-cloudflare.ts)
 copies the site and admin build output into the assets directory.
 
-The Worker has no Hugo checkout and no git binary. Its publish and unpublish
+The Worker keeps GitHub credentials and passkeys outside the Hugo process. Its publish and unpublish
 operations call [apps/cms/src/github-api.ts](../apps/cms/src/github-api.ts),
 which writes the materialized file set to a GitHub branch through the GitHub
-REST API. Only the local runtime registers the import route.
+REST API. With the private Hugo binding enabled, the Durable Object sends a commit ID
+to the [engine](../apps/engine/main.go). On a cache miss the Worker streams
+the GitHub archive to the container. It follows the signed download URL
+without forwarding the token. The container has no outbound network access.
+
+The engine serializes operations on its cached snapshot. Each operation
+uses a temporary copy. Only a complete archive replaces the previous
+snapshot. A mismatched commit returns HTTP 412 before rendering. Preview
+overlays the unsaved Markdown and resources, reads the permalink from Hugo
+and returns the built HTML. The Worker does not queue preview behind writes.
 
 ## Import and reconciliation
 
-[apps/cms/src/importer.ts](../apps/cms/src/importer.ts) scans `content/`
-recursively. It records new Markdown files under their original paths.
+[The Go engine](../apps/engine/hugo.go) runs `hugo list all`. It imports
+Markdown pages under `content/` using the original source bytes. Generated
+pages and bundle resources do not become separate editable articles.
+The [importer](../apps/cms/src/engine.ts) inserts new paths in one
+transaction. Cloudflare imports never publish to GitHub.
 Repeated scans leave known drafts alone. The exporter reports conflicts when
 a managed file changes or disappears outside the CMS.
 

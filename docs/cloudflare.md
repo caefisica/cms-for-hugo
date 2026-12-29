@@ -11,6 +11,25 @@ and API under `/admin`. A SQLite-backed Durable Object holds the editorial
 state. Publishing writes the Hugo files directly to a GitHub branch through
 the GitHub REST API.
 
+## Native Hugo previews and imports
+
+Set the repository variable `CMS_HUGO_ENGINE` to `true` for an approved
+[Cloudflare Containers deployment](https://developers.cloudflare.com/containers/pricing/).
+It requires Workers Paid, permission to deploy containers and a runner
+with Docker. For a local deployment, set the same environment variable.
+The configuration limits the service to one basic instance. It sleeps
+after two minutes of inactivity. Editing, autosaves and publishing use
+the Worker and Durable Object without starting a container.
+
+The configured GitHub branch must contain the Hugo project at its root.
+Commit the theme and vendor modules. The container cannot download
+dependencies. Snapshots omit Git history, symlinks and `node_modules`.
+Preview disables Git metadata and uses the site's templates. The sandboxed
+frame blocks scripts and external assets. The engine accepts archives up
+to 512 MiB after decompression and allows 45 seconds for Hugo commands.
+
+Without the binding, the editor offers Markdown preview and hides import.
+
 ## Settings
 
 Copy the local settings file and fill in every value:

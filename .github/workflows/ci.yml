@@ -29,6 +29,12 @@ jobs:
 
       - run: bun run check
 
+      - run: bun scripts/build-cloudflare.ts
+
+      - name: Build the private Hugo container and Worker
+        working-directory: apps/cloudflare
+        run: CMS_HUGO_ENGINE=true bunx cf deploy --dry-run
+
   deploy:
     needs: check
     if: >-
@@ -41,6 +47,7 @@ jobs:
     env:
       CF_SEND_TELEMETRY: "false"
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CMS_HUGO_ENGINE: ${{ vars.CMS_HUGO_ENGINE }}
       CMS_GITHUB_TOKEN: ${{ secrets.CMS_FOR_HUGO_GITHUB_TOKEN }}
       CMS_GITHUB_REPO: ${{ vars.CMS_FOR_HUGO_GITHUB_REPO }}
       CMS_GITHUB_BRANCH: ${{ vars.CMS_FOR_HUGO_GITHUB_BRANCH }}

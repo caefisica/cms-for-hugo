@@ -14,6 +14,7 @@ export interface Resource {
 	filename: string;
 }
 export interface Document extends Page {
+	autosave?: boolean;
 	source: string;
 	resources: Resource[];
 	history: { id: string; created: string }[];

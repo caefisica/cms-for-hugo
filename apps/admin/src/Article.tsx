@@ -67,13 +67,13 @@ export function Article({ initial }: { initial: Document }) {
 		setRevision(await request<Document>("pages/" + page.id + "?revision=" + id));
 	}
 
-	async function update(action: Action) {
+	async function update(action: Action, autosave = false) {
 		if (action === "unpublish" && !confirm("Remove the published page and keep the draft?")) return;
 		const path = "pages/" + page.id;
 		const token = { live: page.live, draft: page.draft };
 		if (action === "save") {
 			const attachments = draft.resources.map((file) => file.id);
-			load(await request<Document>(path, "PUT", { ...token, source: draft.source, attachments }));
+			load(await request<Document>(path, "PUT", { ...token, source: draft.source, attachments, autosave }));
 			sessionStorage.removeItem("draft:" + page.id);
 			setMessage("Draft saved");
 		} else {
@@ -94,7 +94,7 @@ export function Article({ initial }: { initial: Document }) {
 			setMessage("Browser recovery unavailable. Save the draft manually.");
 			return;
 		}
-		const timer = window.setTimeout(() => void run(() => update("save")), 5000);
+		const timer = window.setTimeout(() => void run(() => update("save", true)), 5000);
 		return () => window.clearTimeout(timer);
 	}, [draft, dirty, busy, revision, message]);
 

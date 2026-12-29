@@ -37,7 +37,7 @@ export function PublishBar({ page, busy, dirty, onRestore, onAction }: PublishPr
 					Unpublish
 				</Button>
 			)}
-			<Button primary={dirty} disabled={!dirty || busy} onClick={() => onAction("save")}>
+			<Button primary={dirty} disabled={(!dirty && !page.autosave) || busy} onClick={() => onAction("save")}>
 				Save draft
 			</Button>
 			<Button primary={!dirty} disabled={busy || dirty || page.live === page.draft} onClick={() => onAction("publish")}>

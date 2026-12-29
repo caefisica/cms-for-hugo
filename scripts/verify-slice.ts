@@ -68,6 +68,8 @@ async function verifyUpgrade(workDir: string) {
 
 async function verifyNativePaths(workDir: string) {
 	const site = join(workDir, "native");
+	mkdirSync(join(site, "layouts/shortcodes"), { recursive: true });
+	writeFileSync(join(site, "layouts/shortcodes/example.html"), "<p>Example</p>");
 	const paths = ["_index.md", "blog/_index.md", "blog/a/one/index.md", "blog/b/one/index.md", "blog/flat.md"]
 		.map((path) => "content/" + path);
 	const source = '+++\r\ntitle = "Untouched" # keep\r\n+++\r\n{{< example >}}\r\n';
