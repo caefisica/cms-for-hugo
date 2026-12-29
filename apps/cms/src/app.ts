@@ -5,6 +5,7 @@ import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { assertHugoTargetClean, exportStoreToHugo, ExternalEditConflict } from "./exporter.js";
+import { publishStoreToGitHub } from "./github.js";
 import { importHugoPosts } from "./importer.js";
 import { CmsStore, type CollectionRow, type ContentRow, type FieldRow, type MediaRow } from "./store.js";
 
@@ -356,6 +357,22 @@ export function createCmsApp(options: CmsAppOptions): Hono {
 		try {
 			const files = exportStoreToHugo(store, options.hugoSiteDir);
 			return data({ files: files.map((file) => file.path), count: files.length });
+		} catch (error) {
+			if (error instanceof ExternalEditConflict) {
+				return apiError("EXTERNAL_EDIT_CONFLICT", error.message, 409, { modified: error.modified, missing: error.missing });
+			}
+			throw error;
+		}
+	});
+
+	api.post("/hugo/publish/github", async (c) => {
+		const input = await c.req.json().catch(() => ({}));
+		const repo = typeof input.repo === "string" ? input.repo : process.env.EMDASH_HUGO_GITHUB_REPO;
+		const branch = typeof input.branch === "string" ? input.branch : process.env.EMDASH_HUGO_GITHUB_BRANCH;
+		if (!repo || !branch) return apiError("VALIDATION", "repo and branch are required", 400);
+
+		try {
+			return data(publishStoreToGitHub(store, { repo, branch }));
 		} catch (error) {
 			if (error instanceof ExternalEditConflict) {
 				return apiError("EXTERNAL_EDIT_CONFLICT", error.message, 409, { modified: error.modified, missing: error.missing });
