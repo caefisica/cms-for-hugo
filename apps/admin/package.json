@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
     "@fontsource-variable/noto-sans": "^6.0.1",
     "@phosphor-icons/react": "^2.1.10",
@@ -18,7 +20,9 @@
     "@vitejs/plugin-react": "6.0.4",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "vite": "8.0.2"
+    "toml-eslint-parser": "^1.0.3",
+    "vite": "8.0.2",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/react": "19.2.8",

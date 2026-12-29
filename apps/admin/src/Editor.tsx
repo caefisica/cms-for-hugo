@@ -1,10 +1,14 @@
+import { useState } from "react";
+import { Code, SlidersHorizontal } from "@phosphor-icons/react";
+import { frontMatter } from "./frontMatter";
+import { WritingCanvas } from "./WritingCanvas";
 import CodeMirror from "@uiw/react-codemirror";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import { Button } from "./Button";
 import { status, title, type Document } from "./client";
-import { Bar } from "./Bar";
-import { BundleResources } from "./BundleResources";
+
+import { PageSettings } from "./PageSettings";
 import { PublishBar, type PublishProps } from "./PublishBar";
 import styles from "./Editor.module.css";
 
@@ -24,42 +28,78 @@ interface Props extends PublishProps {
 }
 
 export function Editor({ page, draft, onBack, message, busy, dirty, onAction, onRestore, onChange, onUpload }: Props) {
+	const [sourceMode, setSourceMode] = useState(false);
+	const [settings, setSettings] = useState(() => window.matchMedia("(min-width: 821px)").matches);
+	const meta = frontMatter(draft.source);
+	const heading = meta?.fields.get("title");
+	const source = sourceMode || !meta;
+	const update = (text: string) => onChange({ ...draft, source: text });
+
 	return (
 		<article className={styles.editor}>
-			<p className={styles.notice} role="status">
-				{busy ? "Working…" : message}
-			</p>
-
-			<Bar as="header">
+			<header className={styles.header}>
 				<Button disabled={busy} onClick={onBack}>
 					← Pages
 				</Button>
-				<div>
-					<h1>{title(page)}</h1>
-					<small>{page.path}</small>
-				</div>
-				<small>{dirty ? "Unsaved" : status(page)}</small>
-			</Bar>
-			<PublishBar page={page} busy={busy} dirty={dirty} onAction={onAction} onRestore={onRestore} />
-			<CodeMirror
-				extensions={extensions}
-				height="60dvh"
-				className={styles.source}
-				key={page.id}
-				readOnly={busy}
-				value={draft.source.replaceAll("\r\n", "\n")}
-				onChange={(text) => {
-					onChange({ ...draft, source: page.source.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text });
-				}}
-			/>
-			{/\/_?index\.md$/.test(page.path) && (
-				<BundleResources
-					busy={busy}
-					resources={draft.resources}
-					onUpload={onUpload}
-					onDetach={(id) => onChange({ ...draft, resources: draft.resources.filter((file) => file.id !== id) })}
-				/>
-			)}
+				<small>{dirty ? "Unsaved changes" : status(page)}</small>
+				<PublishBar page={page} busy={busy} dirty={dirty} onAction={onAction} onRestore={onRestore} />
+			</header>
+			<p className={styles.notice} role="status">
+				{busy ? "Working…" : message}
+			</p>
+			<div className={styles.layout}>
+				<section className={styles.sheet}>
+					<div className={styles.controls}>
+						<Button disabled={!meta} onClick={() => setSourceMode(!sourceMode)}>
+							<Code size={17} />
+							{source ? "Write" : "Source"}
+						</Button>
+						<Button aria-expanded={settings} onClick={() => setSettings(!settings)}>
+							<SlidersHorizontal size={17} />
+							Settings
+						</Button>
+					</div>
+					{source ? (
+						<>
+							{!meta && <p>Editing source directly. Writing mode requires valid YAML or TOML front matter.</p>}
+							<CodeMirror
+								extensions={extensions}
+								height="60dvh"
+								readOnly={busy}
+								value={draft.source.replaceAll("\r\n", "\n")}
+								onChange={(text) => update(draft.source.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text)}
+							/>
+						</>
+					) : (
+						<>
+							{heading && typeof heading.value === "string" ? (
+								<input
+									aria-label="Page title"
+									className={styles.title}
+									placeholder="Add title"
+									disabled={busy}
+									value={heading.value}
+									onChange={(event) => update(meta.change(heading, event.target.value))}
+								/>
+							) : (
+								<h1>{title(page)}</h1>
+							)}
+							<WritingCanvas body={meta.body} busy={busy} onChange={(text) => update(meta.writeBody(text))} />
+						</>
+					)}
+				</section>
+				{settings && (
+					<PageSettings
+						draft={draft}
+						meta={meta}
+						busy={busy}
+						source={source}
+						onClose={() => setSettings(false)}
+						onUpload={onUpload}
+						onChange={onChange}
+					/>
+				)}
+			</div>
 		</article>
 	);
 }

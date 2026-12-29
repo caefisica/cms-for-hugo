@@ -1,0 +1,52 @@
+.canvas {
+	background: var(--surface);
+}
+
+.tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px;
+	padding-block: 8px;
+	border-block: 1px solid var(--line);
+}
+
+.tools button {
+	display: grid;
+	place-items: center;
+	border-radius: 6px;
+	width: 34px;
+	height: 34px;
+}
+
+.tools button:hover {
+	background: var(--tint);
+}
+
+.canvas :global(.cm-scroller) {
+	font:
+		16px/1.8 "Noto Sans Variable",
+		system-ui,
+		sans-serif;
+}
+
+.canvas :global(.cm-content) {
+	padding-block: 16px;
+}
+
+.canvas :global(.cm-focused) {
+	outline: none;
+}
+
+.heading {
+	font-size: 1.4em;
+	font-weight: 600;
+	letter-spacing: -0.025em;
+}
+
+.bold {
+	font-weight: 700;
+}
+
+.italic {
+	font-style: italic;
+}
