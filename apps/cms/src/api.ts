@@ -17,6 +17,8 @@ import type { ImportedHugoEntry } from "./engine.js";
 import { CmsStore, type Page, type Revision } from "./store.js";
 
 export interface CmsRuntime {
+	/** Where visitors read the site. Hugo's baseURL is not used, because a test copy keeps the real site's. */
+	siteUrl?: string;
 	setAlarm?(due: number): Promise<void>;
 	/** Renders a draft with Hugo. Absent where Hugo cannot run, such as a Worker. */
 	preview?(
@@ -155,7 +157,12 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.get("/pages", () =>
-		data({ pages: store.summaries(), languages: store.languages(), canImport: Boolean(runtime.importHugo) }),
+		data({
+			pages: store.summaries(),
+			languages: store.languages(),
+			canImport: Boolean(runtime.importHugo),
+			siteUrl: runtime.siteUrl ?? null,
+		}),
 	);
 	api.get("/models", () => data(pageModels(store.publishedHeaders(), store.languages())));
 	api.get("/shortcodes", () => data(shortcodeModels(store.publishedSources())));

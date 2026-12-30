@@ -1,0 +1,62 @@
+.app {
+	display: grid;
+	grid-template-columns: 236px minmax(0, 1fr);
+	height: 100dvh;
+}
+
+.sheet {
+	position: relative;
+	min-width: 0;
+	margin: 8px 8px 8px 0;
+	overflow: auto;
+	overscroll-behavior: contain;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	box-shadow: var(--lift);
+}
+
+.message,
+.failure {
+	padding: 8px 24px;
+	overflow-wrap: anywhere;
+}
+
+.message {
+	background: var(--active);
+	color: var(--accent);
+}
+
+.failure {
+	background: var(--removed);
+}
+
+.problem {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	padding: 96px 24px;
+	text-align: center;
+}
+
+/* On a phone the page itself scrolls, so the browser can hide its address bar. */
+@media (max-width: 800px) {
+	.app {
+		display: block;
+		height: auto;
+	}
+
+	.sheet {
+		min-height: 100dvh;
+		margin: 0;
+		overflow: visible;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+	}
+
+	.message,
+	.failure {
+		padding-inline: 16px;
+	}
+}

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Button } from "./Button";
 import { request } from "./client";
 import { Credit } from "./Credit";
+import { ViewHeader } from "./ViewHeader";
 import styles from "./Team.module.css";
 
 interface Membership {
@@ -10,6 +11,15 @@ interface Membership {
 }
 
 export function Team() {
+	return (
+		<>
+			<ViewHeader title="Team" />
+			<Members />
+		</>
+	);
+}
+
+function Members() {
 	const [team, setTeam] = useState<Membership>();
 	const [error, setError] = useState("");
 	const [code, setCode] = useState("");
@@ -88,7 +98,7 @@ export function Team() {
 			{team?.members.map((item) => (
 				<div key={item.id}>
 					<strong>{item.name}</strong>
-					<span>{item.devices ? item.devices + " passkeys" : "Pending"}</span>
+					<span>{!item.devices ? "Pending" : item.devices === 1 ? "1 passkey" : item.devices + " passkeys"}</span>
 					{item.id !== "admin" && (
 						<Button
 							disabled={busy}

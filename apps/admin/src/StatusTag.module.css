@@ -1,0 +1,30 @@
+.tag {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.tag svg {
+	flex: none;
+	color: var(--muted);
+}
+
+.tag[data-tone="good"] svg {
+	color: var(--good);
+}
+
+.tag[data-tone="active"] svg {
+	color: var(--accent);
+}
+
+.tag[data-tone="warn"] svg {
+	color: var(--warn);
+}
+
+.tag[data-tone="danger"],
+.tag[data-tone="danger"] svg {
+	color: var(--danger);
+}

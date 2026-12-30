@@ -11,7 +11,7 @@
 }
 
 .review::backdrop {
-	background: #1d232766;
+	background: var(--shade);
 }
 
 .review button {

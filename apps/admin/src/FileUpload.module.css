@@ -15,6 +15,7 @@
 .input {
 	width: 100%;
 	min-height: 44px;
+	padding-block: 8px;
 }
 
 .error {

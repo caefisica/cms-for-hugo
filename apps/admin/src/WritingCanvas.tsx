@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -13,6 +13,7 @@ import {
 	ListBullets,
 	Quotes,
 	Code,
+	Image,
 	PencilSimple,
 	Plus,
 } from "@phosphor-icons/react";
@@ -28,6 +29,7 @@ import { fieldLabel } from "./fieldNames";
 import { shortcodesQuery } from "./queries";
 import { ShortcodeDialog } from "./ShortcodeDialog";
 import { placeBlock } from "./shortcodeForm";
+import { useDark } from "./theme";
 import { joinWrappedLines, startParagraph } from "./wrappedLines";
 import styles from "./WritingCanvas.module.css";
 
@@ -84,6 +86,9 @@ const extensions = [
 	liveFormatting,
 	EditorView.contentAttributes.of({ "aria-label": "Article body" }),
 ];
+/** Tells the editor to draw a light cursor and selection. The colours of the text are the page's own. */
+const darkExtensions = [...extensions, EditorView.theme({}, { dark: true })];
+
 const tools = [
 	{ label: "Heading", Icon: TextHTwo, start: "## " },
 	{ label: "Bold", Icon: TextB, start: "**", end: "**" },
@@ -105,12 +110,28 @@ interface Props {
 	/** The names of the files that the page can use. */
 	files: string[];
 	busy: boolean;
+	mediaOpen: boolean;
+	/** Open or close the media panel. Without it, the page cannot hold files. */
+	onMedia?(): void;
 	/** Attach a file and return its name, or nothing if the person cancels. */
 	onUpload(file: File): Promise<string | undefined>;
 	onChange(text: string): void;
+	/** The media panel, between the tools and the text. */
+	children?: ReactNode;
 }
 
-export function WritingCanvas({ ref, body, files, busy, onUpload, onChange }: Props) {
+export function WritingCanvas({
+	ref,
+	body,
+	files,
+	busy,
+	mediaOpen,
+	onMedia,
+	onUpload,
+	onChange,
+	children,
+}: Props) {
+	const dark = useDark();
 	const editor = useRef<ReactCodeMirrorRef>(null);
 	const placed = useRef(false);
 	const [tagAtCursor, setTagAtCursor] = useState<PlacedShortcodeTag>();
@@ -189,22 +210,34 @@ export function WritingCanvas({ ref, body, files, busy, onUpload, onChange }: Pr
 						<Icon size={19} />
 					</button>
 				))}
+				{onMedia && (
+					<Button className={styles.insert} disabled={busy} aria-expanded={mediaOpen} onClick={onMedia}>
+						<Image size={17} />
+						Insert media
+					</Button>
+				)}
 				{shortcodes.length > 0 && (
-					<Button disabled={busy} onClick={openInsert}>
+					<Button className={styles.insert} disabled={busy} onClick={openInsert}>
 						<Plus size={17} />
 						Insert block
 					</Button>
 				)}
 				{tagAtCursor && (
-					<Button disabled={busy} onClick={() => setDialog({ tag: tagAtCursor, selected: "" })}>
+					<Button
+						className={styles.insert}
+						disabled={busy}
+						onClick={() => setDialog({ tag: tagAtCursor, selected: "" })}
+					>
 						<PencilSimple size={17} />
 						Edit {fieldLabel(tagAtCursor.name).toLowerCase()}
 					</Button>
 				)}
 			</div>
+			{children}
 			<CodeMirror
 				ref={editor}
-				extensions={extensions}
+				theme="none"
+				extensions={dark ? darkExtensions : extensions}
 				basicSetup={{
 					lineNumbers: false,
 					foldGutter: false,

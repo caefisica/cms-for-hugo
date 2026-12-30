@@ -9,7 +9,7 @@
 
 .logo {
 	position: relative;
-	color: white;
+	color: var(--on-fill);
 	width: 32px;
 	height: 32px;
 	display: grid;
@@ -20,6 +20,6 @@
 .logo svg {
 	position: absolute;
 	inset: 0;
-	color: var(--accent);
+	color: var(--fill);
 	z-index: -1;
 }

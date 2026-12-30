@@ -97,6 +97,8 @@ export interface Library {
 	/** The default language comes first. Empty until the first import. */
 	languages: ContentLanguage[];
 	canImport: boolean;
+	/** Where visitors read the site, when the CMS knows it. */
+	siteUrl: string | null;
 }
 
 /** A private copy of the site with the chosen drafts. */
@@ -114,7 +116,7 @@ export interface Stage {
 export interface Publication {
 	id: string;
 	created: number;
-	subject: string;
+	action: "publish" | "unpublish" | "undo";
 	authors: string[];
 	/** Unknown: the site's CI never reported a result. */
 	status: "building" | "live" | "failed" | "unknown";
@@ -141,10 +143,17 @@ export function title(page: Page) {
 	return page.bundle ? page.folder.split("/").at(-1) || "Home" : page.name;
 }
 
-export function status(page: Page) {
+export type PageStatus = "Published" | "Draft" | "Changes" | "Hidden" | "Check source" | "Review Git changes";
+
+/** Whether the draft holds work that the site does not have. */
+export function isUnpublished(page: Page) {
+	return page.draft !== page.live && !page.conflict;
+}
+
+export function status(page: Page): PageStatus {
 	if (page.conflict) return "Review Git changes";
 	if (page.invalid) return "Check source";
-	if (page.live === page.draft && page.hidden) return "Hugo draft";
+	if (page.live === page.draft && page.hidden) return "Hidden";
 	if (!page.live) return "Draft";
 	return page.live === page.draft ? "Published" : "Changes";
 }

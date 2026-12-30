@@ -1,0 +1,55 @@
+.history {
+	padding-top: 12px;
+	border-top: 1px solid var(--line);
+}
+
+.summary {
+	min-height: var(--control);
+	align-content: center;
+	font-weight: 550;
+	cursor: pointer;
+}
+
+.versions {
+	max-height: 320px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.version {
+	padding-block: 4px;
+	border-bottom: 1px solid var(--line);
+	font-size: 13px;
+}
+
+.version:last-child {
+	border-bottom: 0;
+}
+
+.time,
+.open {
+	display: block;
+	padding: 2px 0;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.open {
+	min-height: calc(var(--control) - 8px);
+	color: var(--accent);
+}
+
+.open:hover:enabled {
+	text-decoration: underline;
+}
+
+.open:focus-visible {
+	outline-offset: -2px;
+}
+
+.detail {
+	color: var(--muted);
+	overflow-wrap: anywhere;
+}

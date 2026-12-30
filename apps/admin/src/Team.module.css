@@ -1,13 +1,14 @@
 .panel {
 	display: grid;
 	gap: 16px;
-	margin-top: 24px;
-	max-width: 720px;
+	max-width: 768px;
+	padding: 24px;
 	justify-items: start;
 }
 
 .panel h2 {
-	font-size: 18px;
+	font-size: 15px;
+	font-weight: 600;
 	margin-top: 12px;
 }
 
@@ -28,7 +29,7 @@
 	background: var(--surface);
 	border: 1px solid var(--line);
 	border-radius: 10px;
-	padding: 16px;
+	padding: 12px 16px;
 	overflow-wrap: anywhere;
 }
 
@@ -38,4 +39,10 @@
 
 .panel code {
 	user-select: all;
+}
+
+@media (max-width: 800px) {
+	.panel {
+		padding: 16px;
+	}
 }

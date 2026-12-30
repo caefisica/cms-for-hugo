@@ -1,0 +1,41 @@
+.menu {
+	position-area: block-end span-inline-start;
+	position-try-fallbacks:
+		flip-block,
+		flip-inline,
+		flip-block flip-inline;
+	inset: auto;
+	min-width: 208px;
+	max-width: calc(100vw - 16px);
+	margin: 4px 0;
+	padding: 4px;
+	border: 0;
+	border-radius: 10px;
+	background: var(--float);
+	color: var(--ink);
+	box-shadow: var(--shadow);
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: var(--control);
+	padding: 4px 10px;
+	border-radius: 7px;
+	text-align: start;
+}
+
+.item svg {
+	flex: none;
+	color: var(--muted);
+}
+
+.item:hover:enabled {
+	background: var(--tint);
+}
+
+.item:focus-visible {
+	outline-offset: -2px;
+}

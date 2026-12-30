@@ -1,11 +1,15 @@
+import { X } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
-import { Schedule } from "./Schedule";
 import { Button } from "./Button";
-import { PageFiles } from "./PageFiles";
 import type { Document } from "./client";
+import { PageFiles } from "./PageFiles";
+import { RevisionHistory } from "./RevisionHistory";
+import { Schedule } from "./Schedule";
 import styles from "./PageSettings.module.css";
 
 interface Props {
+	/** The page as it was last saved. */
+	page: Document;
 	draft: Document;
 	busy: boolean;
 	dirty: boolean;
@@ -14,21 +18,25 @@ interface Props {
 	onClose(): void;
 	onUpload(file: File): Promise<unknown>;
 	onChange(doc: Document): void;
+	onCompare(revision: string): void;
 }
 
-export function PageSettings({ draft, busy, dirty, children, onClose, onUpload, onChange }: Props) {
+export function PageSettings({ page, draft, busy, dirty, children, onClose, onUpload, onChange, onCompare }: Props) {
 	return (
-		<aside className={styles.settings}>
-			<header>
-				<h2>Page settings</h2>
-				<Button onClick={onClose} aria-label="Close settings">
-					×
-				</Button>
-			</header>
-			<small>{draft.path}</small>
-			<Schedule page={draft} disabled={busy || dirty} />
-			{children}
-			<PageFiles draft={draft} busy={busy} onUpload={onUpload} onChange={onChange} />
+		<aside className={styles.settings} aria-label="Page settings">
+			<div className={styles.panel}>
+				<header className={styles.header}>
+					<h2 className={styles.heading}>Page settings</h2>
+					<Button icon onClick={onClose} aria-label="Close settings">
+						<X size={16} />
+					</Button>
+				</header>
+				<small className={styles.path}>{draft.path}</small>
+				{children}
+				<PageFiles draft={draft} busy={busy} onUpload={onUpload} onChange={onChange} />
+				<Schedule page={draft} disabled={busy || dirty} />
+				<RevisionHistory page={page} busy={busy} onCompare={onCompare} />
+			</div>
 		</aside>
 	);
 }

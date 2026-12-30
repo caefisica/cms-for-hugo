@@ -2,15 +2,31 @@
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
-	margin-top: 20px;
+}
+
+.view {
+	padding: 24px;
+}
+
+@media (max-width: 800px) {
+	.view {
+		padding: 16px;
+	}
 }
 
 .drop {
 	display: grid;
 	gap: 12px;
 	padding: 20px;
-	border: 1px dashed var(--muted);
+	border: 1px dashed var(--rim);
 	border-radius: 10px;
+	color: var(--muted);
+}
+
+.drop input {
+	padding: 0;
+	border: 0;
+	background: none;
 }
 
 .grid {

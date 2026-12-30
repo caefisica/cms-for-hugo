@@ -1,20 +1,31 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import {
 	createRootRouteWithContext,
 	createRoute,
 	createRouter,
+	Link,
 	RouterProvider,
 	Outlet,
 	useMatch,
 	useNavigate,
 } from "@tanstack/react-router";
+import { Article } from "./Article";
 import { request, type Document } from "./client";
-import { articleQuery, libraryQuery, modelsQuery, refreshSite } from "./queries";
-import { PageBrowser } from "./PageBrowser";
+import { Dashboard } from "./Dashboard";
+import { Finder } from "./Finder";
+import { MediaView } from "./Media";
 import { NewPage } from "./NewPage";
 import type { NewPageDraft } from "./pageKinds";
-import { Article } from "./Article";
+import { PageList } from "./PageList";
+import { readListSearch, type ListSearch } from "./listSearch";
+import { Publications } from "./Publications";
+import { articleQuery, libraryQuery, modelsQuery, refreshSite } from "./queries";
+import { Sidebar } from "./Sidebar";
+import { Staging } from "./Staging";
+import { Team } from "./Team";
+import { WorkspaceContext, type WorkspaceTools } from "./workspaceContext";
+import styles from "./Shell.module.css";
 
 interface Account {
 	onBackup(): Promise<void>;
@@ -26,13 +37,36 @@ const root = createRootRouteWithContext<Account & { queryClient: QueryClient }>(
 	loader: ({ context }) => {
 		void context.queryClient.prefetchQuery(libraryQuery);
 	},
+	notFoundComponent: () => (
+		<section className={styles.problem}>
+			<p>Nothing lives at this address.</p>
+			<Link to="/">Go to the dashboard</Link>
+		</section>
+	),
 });
 
-const index = createRoute({
+const index = createRoute({ getParentRoute: () => root, path: "/", component: Dashboard });
+
+const list = createRoute({
 	getParentRoute: () => root,
-	path: "/",
-	component: () => null,
+	path: "/pages",
+	validateSearch: readListSearch,
+	component: PageList,
 });
+
+const staging = createRoute({
+	getParentRoute: () => root,
+	path: "/staging",
+	/** The pages that arrive already chosen. */
+	validateSearch: ({ pages }: Record<string, unknown>): { pages?: string[] } => ({
+		pages: Array.isArray(pages) ? pages.map(String) : undefined,
+	}),
+	component: Staging,
+});
+
+const publications = createRoute({ getParentRoute: () => root, path: "/publications", component: Publications });
+const media = createRoute({ getParentRoute: () => root, path: "/media", component: MediaView });
+const team = createRoute({ getParentRoute: () => root, path: "/team", component: Team });
 
 const article = createRoute({
 	getParentRoute: () => root,
@@ -46,9 +80,9 @@ const article = createRoute({
 	},
 	component: ArticleRoute,
 	errorComponent: ({ error }) => (
-		<section role="alert">
+		<section className={styles.problem} role="alert">
 			<p>{error instanceof Error ? error.message : "Unable to open page"}</p>
-			<a href="/admin/">Return to dashboard</a>
+			<Link to="/pages">Back to pages</Link>
 		</section>
 	),
 });
@@ -58,7 +92,7 @@ function ArticleRoute() {
 	return <Article key={doc.id} initial={doc} />;
 }
 
-const routeTree = root.addChildren([index, article]);
+const routeTree = root.addChildren([index, list, article, staging, publications, media, team]);
 
 function createAdminRouter(account: Account, queryClient: QueryClient) {
 	return createRouter({
@@ -67,6 +101,8 @@ function createAdminRouter(account: Account, queryClient: QueryClient) {
 		basepath: "/admin",
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
+		scrollRestoration: true,
+		scrollToTopSelectors: ["main"],
 	});
 }
 
@@ -88,92 +124,104 @@ export function Workspace(account: Account) {
 
 function Shell() {
 	const { queryClient, onBackup, onSignOut } = root.useRouteContext();
-	const editing = useMatch({ from: article.id, shouldThrow: false });
+	const openPage = useMatch({ from: article.id, shouldThrow: false })?.loaderData;
+	const listSearch = useMatch({ from: list.id, shouldThrow: false })?.search;
 	const navigate = useNavigate();
+
 	const library = useQuery(libraryQuery);
 	const models = useQuery(modelsQuery);
-	const dialog = useRef<HTMLDialogElement>(null);
-	const [language, setLanguage] = useState("");
-	const [message, setMessage] = useState("");
+	const newPage = useRef<HTMLDialogElement>(null);
+	const finder = useRef<HTMLDialogElement>(null);
+	const [lastList, setLastList] = useState<ListSearch>({});
+	const [notice, setNotice] = useState("");
+	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 
-	async function run(task: () => Promise<void>) {
+	useEffect(() => {
+		if (listSearch) setLastList(listSearch);
+	}, [listSearch]);
+
+	async function run(task: () => Promise<string | void>) {
+		if (busy) return;
 		setBusy(true);
-		setMessage("");
+		setNotice("");
+		setError("");
 		try {
-			await task();
+			setNotice((await task()) ?? "");
 		} catch (cause) {
-			setMessage(cause instanceof Error ? cause.message : "Request failed");
+			setError(cause instanceof Error ? cause.message : "Request failed");
 		} finally {
 			setBusy(false);
 		}
 	}
 
-	function open(id: string) {
-		return navigate({ to: "/pages/$id", params: { id } });
-	}
-
 	async function create(draft: NewPageDraft) {
 		const doc = await request<Document>("pages", "POST", draft);
 		queryClient.setQueryData(articleQuery(doc.id).queryKey, doc);
-		await open(doc.id);
-		dialog.current?.close();
+		await navigate({ to: "/pages/$id", params: { id: doc.id } });
+		newPage.current?.close();
 		void queryClient.invalidateQueries(libraryQuery);
 	}
 
+	const tools: WorkspaceTools = {
+		library: library.data,
+		busy,
+		lastList,
+		run: (task) => void run(task),
+		startPage: () => {
+			setError("");
+			newPage.current?.showModal();
+		},
+		openFinder: () => finder.current?.showModal(),
+	};
+
 	return (
-		<main aria-busy={busy}>
-			<PageBrowser
-				editing={!!editing}
-				message={message || library.error?.message || ""}
-				busy={busy}
-				library={library.data}
-				language={language}
-				onLanguage={setLanguage}
-				onBackup={() =>
-					run(async () => {
-						await onBackup();
-						setMessage("Passkey added");
-					})
-				}
-				onSignOut={() =>
-					run(async () => {
-						await onSignOut();
-						queryClient.clear();
-					})
-				}
-				onOpen={open}
-				onCreate={() => {
-					setMessage("");
-					dialog.current?.showModal();
-				}}
-				onBulk={(pages, action) =>
-					run(async () => {
-						await request("bulk", "POST", { pages, action });
-						await refreshSite(queryClient);
-						setMessage("Updated " + pages.length + " pages");
-					})
-				}
-				onImport={() =>
-					run(async () => {
-						const result = await request<{ count: number }>("import", "POST");
-						await refreshSite(queryClient);
-						setMessage(result.count + " Markdown paths synced");
-					})
-				}
-			>
-				<Outlet />
-			</PageBrowser>
+		<WorkspaceContext value={tools}>
+			<div className={styles.app}>
+				<Sidebar
+					openPage={openPage}
+					language={listSearch?.language}
+					onBackup={() =>
+						void run(async () => {
+							await onBackup();
+							return "Passkey added";
+						})
+					}
+					onSignOut={() =>
+						void run(async () => {
+							await onSignOut();
+							queryClient.clear();
+						})
+					}
+					onImport={() =>
+						void run(async () => {
+							const result = await request<{ count: number }>("import", "POST");
+							await refreshSite(queryClient);
+							return result.count + " Markdown paths synced";
+						})
+					}
+				/>
+				<main className={styles.sheet} aria-busy={busy} data-scroll-restoration-id="sheet">
+					<p className={styles.message} role="status">
+						{notice}
+					</p>
+					<p className={styles.failure} role="alert">
+						{error || library.error?.message}
+					</p>
+					<Outlet />
+				</main>
+			</div>
+			<Finder dialog={finder} />
 			<NewPage
-				dialog={dialog}
-				message={message}
+				dialog={newPage}
+				message={error}
 				busy={busy}
 				models={models.data ?? []}
 				pages={library.data?.pages ?? []}
 				languages={library.data?.languages ?? []}
-				browsedLanguage={language}
-				onCreate={(draft) => run(() => create(draft))}
+				browsedLanguage={lastList.language ?? ""}
+				onCreate={(draft) => void run(() => create(draft))}
 			/>
-		</main>
+		</WorkspaceContext>
 	);
 }

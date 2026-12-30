@@ -5,27 +5,32 @@ import { request, uploadFile, type Document } from "./client";
 import { articleQuery, libraryQuery, publicationsQuery, stagesQuery } from "./queries";
 import { Compare } from "./Compare";
 import { GitReview } from "./GitReview";
-import { Editor } from "./Editor";
-import type { Action } from "./PublishBar";
+import { Editor, type Action, type Notice } from "./Editor";
+import { useWorkspace } from "./workspaceContext";
+
+const AUTOSAVE_AFTER = 5000;
 
 export function Article({ initial }: { initial: Document }) {
 	const client = useQueryClient();
 	const navigate = useNavigate();
+	const { lastList } = useWorkspace();
 	const [page, setPage] = useState(initial);
 	const [draft, setDraft] = useState(initial);
 	const [revision, setRevision] = useState<Document>();
-	const key = "draft:" + initial.id;
-	const [message, setMessage] = useState("");
+	const [notice, setNotice] = useState<Notice>();
 	const [busy, setBusy] = useState(false);
 
+	const key = "draft:" + initial.id;
+	const path = "pages/" + page.id;
 	const dirty = draft.source !== page.source || JSON.stringify(draft.resources) !== JSON.stringify(page.resources);
-	async function run(task: () => Promise<void>) {
+
+	async function run(task: () => Promise<Notice | void>) {
 		setBusy(true);
-		setMessage("");
+		setNotice(undefined);
 		try {
-			await task();
+			setNotice((await task()) ?? undefined);
 		} catch (cause) {
-			setMessage(cause instanceof Error ? cause.message : "Request failed");
+			setNotice({ kind: "error", text: cause instanceof Error ? cause.message : "Request failed" });
 		} finally {
 			setBusy(false);
 		}
@@ -55,7 +60,7 @@ export function Article({ initial }: { initial: Document }) {
 		) {
 			setDraft({ ...initial, source: recovered.source, resources: recovered.resources });
 			if (recovered.draft !== initial.draft)
-				setMessage("Review the recovered text before saving over the latest draft.");
+				setNotice({ kind: "info", text: "Review the recovered text before saving over the latest draft." });
 		} else sessionStorage.removeItem(key);
 	}, [key, initial]);
 
@@ -73,7 +78,21 @@ export function Article({ initial }: { initial: Document }) {
 	}
 
 	async function compare(id: string) {
-		setRevision(await request<Document>("pages/" + page.id + "?revision=" + id));
+		setRevision(await request<Document>(path + "?revision=" + id));
+	}
+
+	async function save(autosave: boolean) {
+		const attachments = draft.resources.map((file) => file.id);
+		const token = { live: page.live, draft: page.draft };
+		const saved = await request<Document>(path, "PUT", { ...token, source: draft.source, attachments, autosave });
+		load(saved);
+		sessionStorage.removeItem(key);
+		return saved;
+	}
+
+	async function saveDraft(autosave: boolean): Promise<Notice> {
+		await save(autosave);
+		return { kind: "saved", text: "Draft saved" };
 	}
 
 	/** A site connected to GitHub changes only when its build ends. */
@@ -86,45 +105,55 @@ export function Article({ initial }: { initial: Document }) {
 			: "Unpublished";
 	}
 
+	/** Publishes what is on the screen, so unsaved work is saved first. */
+	async function send(action: "publish" | "unpublish"): Promise<Notice> {
+		const { live, draft: saved } = action === "publish" && dirty ? await save(false) : page;
+		load(await request<Document>(path + "/" + action, "POST", { live, draft: saved }));
+		return { kind: "info", text: await sentMessage(action) };
+	}
+
 	async function deletePage() {
-		if (!confirm("Delete this draft and its history? This cannot be undone.")) return;
-		await request("pages/" + page.id, "DELETE", { draft: page.draft });
+		await request(path, "DELETE", { draft: page.draft });
 		sessionStorage.removeItem(key);
 		client.setQueryData(libraryQuery.queryKey, (library) => {
 			if (!library) return;
 			return { ...library, pages: library.pages.filter(({ id }) => id !== page.id) };
 		});
-		await navigate({ to: "/", ignoreBlocker: true });
+		await navigate({ to: "/pages", search: lastList, ignoreBlocker: true });
 		client.removeQueries(articleQuery(page.id));
 	}
 
-	async function update(action: Action, autosave = false) {
-		if (action === "delete") return deletePage();
-		if (action === "unpublish" && !confirm("Remove the published page and keep the draft?")) return;
-		const path = "pages/" + page.id;
-		const token = { live: page.live, draft: page.draft };
-		if (action === "save") {
-			const attachments = draft.resources.map((file) => file.id);
-			load(await request<Document>(path, "PUT", { ...token, source: draft.source, attachments, autosave }));
-			sessionStorage.removeItem("draft:" + page.id);
-			setMessage("Draft saved");
-		} else {
-			load(await request<Document>(path + "/" + action, "POST", token));
-			setMessage(await sentMessage(action));
-		}
+	function act(action: Action) {
+		if (action === "save") void run(() => saveDraft(false));
+		if (action === "publish") void run(() => send("publish"));
+		if (action === "unpublish" && confirm("Remove the published page and keep the draft?"))
+			void run(() => send("unpublish"));
+		if (action === "delete" && confirm("Delete this draft and its history? This cannot be undone."))
+			void run(deletePage);
 	}
 
+	// A notice asks for a look first, so nothing is saved behind it.
 	useEffect(() => {
-		if (!dirty || busy || revision || message) return;
+		if (!dirty || busy || revision || notice) return;
 		try {
-			sessionStorage.setItem("draft:" + draft.id, JSON.stringify(draft));
+			sessionStorage.setItem(key, JSON.stringify(draft));
 		} catch {
-			setMessage("Browser recovery unavailable. Save the draft manually.");
+			setNotice({ kind: "error", text: "Browser recovery unavailable. Save the draft manually." });
 			return;
 		}
-		const timer = window.setTimeout(() => void run(() => update("save", true)), 5000);
+		const timer = window.setTimeout(() => void run(() => saveDraft(true)), AUTOSAVE_AFTER);
 		return () => window.clearTimeout(timer);
-	}, [draft, dirty, busy, revision, message]);
+	}, [draft, dirty, busy, revision, notice]);
+
+	useEffect(() => {
+		function shortcut(event: KeyboardEvent) {
+			if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
+			event.preventDefault();
+			if (dirty && !busy && !document.querySelector("dialog[open]")) act("save");
+		}
+		window.addEventListener("keydown", shortcut);
+		return () => window.removeEventListener("keydown", shortcut);
+	});
 
 	/** Attach the file and return its name, or nothing if the person keeps the file with that name. */
 	async function upload(file: File) {
@@ -139,7 +168,7 @@ export function Article({ initial }: { initial: Document }) {
 				...draft,
 				resources: [...draft.resources.filter(({ filename }) => filename !== resource.filename), resource],
 			}));
-			setMessage("");
+			setNotice(undefined);
 			return resource.filename;
 		} finally {
 			setBusy(false);
@@ -147,7 +176,7 @@ export function Article({ initial }: { initial: Document }) {
 	}
 
 	return (
-		<div>
+		<>
 			{page.conflict && (
 				<GitReview
 					page={page}
@@ -155,8 +184,8 @@ export function Article({ initial }: { initial: Document }) {
 					onResolve={(choice) =>
 						run(async () => {
 							const token = { draft: page.draft, live: page.live, choice };
-							load(await request<Document>("pages/" + page.id + "/resolve", "POST", token));
-							setMessage("Git changes reviewed");
+							load(await request<Document>(path + "/resolve", "POST", token));
+							return { kind: "info", text: "Git changes reviewed" };
 						})
 					}
 				/>
@@ -164,30 +193,29 @@ export function Article({ initial }: { initial: Document }) {
 			<Editor
 				page={page}
 				draft={draft}
-				onBack={() => void navigate({ to: "/" })}
-				message={message}
+				notice={notice}
 				busy={busy}
 				dirty={dirty}
 				onChange={(doc) => {
 					setDraft(doc);
-					setMessage("");
+					setNotice(undefined);
 				}}
-				onAction={(action) => run(() => update(action))}
-				onRestore={(id) => run(() => compare(id))}
+				onAction={act}
+				onCompare={(id) => void run(() => compare(id))}
 				onUpload={upload}
 			/>
-			{revision && draft && (
+			{revision && (
 				<Compare
 					current={draft}
 					revision={revision}
 					close={() => setRevision(undefined)}
 					restore={() => {
 						setDraft({ ...draft, source: revision.source, resources: revision.resources });
-						setMessage("");
+						setNotice(undefined);
 						setRevision(undefined);
 					}}
 				/>
 			)}
-		</div>
+		</>
 	);
 }
