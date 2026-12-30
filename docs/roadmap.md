@@ -6,34 +6,33 @@ must still build with the pinned Hugo binary after removing the CMS. The hosted
 path uses Workers, Durable Object SQLite and Git. It needs no running server
 or container.
 
-## 1. Preview from Hugo's own output
+## 1. Run Hugo in the editor's browser
 
-Keep the HTML of the last site build and change only the edited block. Render
-that block with Goldmark. Reuse the HTML Hugo already produced for its formulas,
-links, images and shortcodes. This replaces running the site's layouts in the
-Worker, so do not extend the template engine further.
+Compile a patched Hugo to WebAssembly and run it in a web worker of the
+editor. Hold the site's files in memory, read every page once, then render only
+the page being edited. This replaces the template engine, so do not extend it.
 
-Find the blocks with a second build that marks where each one starts. Keep the
-markers out of the published build, because a layout can match text in
-`.Content` and change its output.
+The patch does two things. It renders a single page on a rebuild. It also
+stores the output of Tailwind, `css.Build` and `js.Build` under
+`resources/_gen`, which the browser reuses because it cannot run Node. The
+Worker serves Hugo and the packed site, and never runs Hugo itself.
 
-Trust a block only when its unedited source reproduces Hugo's HTML exactly.
-Otherwise offer the exact preview. Show a placeholder for a formula or
-shortcode that is new to the page.
+In a prototype on `caefisica/web`, 166 published pages rendered natively matched
+a full build except for the build timestamp. Three edited pages matched when
+rendered in Chrome. Opening took about 6 seconds without download time, further
+edits took 220 to 510 ms, and Hugo used up to 580 MB. The downloads were 21 MB
+for Hugo and 20 MB for the site.
 
-A prototype on `caefisica/web` reproduced 98% of 22,808 blocks. In 320 edits
-compared with a real Hugo build, no predicted block was wrong. It ran outside
-a Worker, on one theme. A heading edit left the table of contents stale.
+Exit when a second Hugo site opens without code changes, the edits pass in
+Chrome, Firefox and Safari, and the template engine is removed.
 
-Exit when the same edits pass in the browser or the Worker and the template
-engine is removed.
-
-## 2. Build the exact preview
+## 2. Cover what the browser cannot render
 
 Build the draft branch with the pinned Hugo binary in the site's own CI. Use it
-for new formulas and shortcodes, layout changes and pages without body text.
-Show whether the build is waiting, failed or ready, and link to the result.
-Never label an instant preview as an exact site render.
+for steps outside Hugo, such as new formulas and new Tailwind classes, and for
+devices without enough memory. Show whether the build is waiting, failed or
+ready, and link to the result. Say in the preview when it reuses output from
+the last build.
 
 ### Template engine baseline
 
