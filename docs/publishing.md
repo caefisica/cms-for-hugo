@@ -68,6 +68,10 @@ back the files that a publication changed, in a new commit. It is refused if one
 of them has changed since. Your drafts stay as they are. The live status needs
 the [publishing workflow](staging.md#show-when-a-change-is-live).
 
+**Delete draft** removes a page that is not on the site, with its history. This
+cannot be undone. Files uploaded to the page stay available. Unpublish a page
+before you delete it. After that, its earlier publications cannot be undone.
+
 **Schedule publication** queues the saved revision in your local time.
 A new save or manual publication cancels the schedule. Local servers pick
 up overdue work on restart. The Worker uses Durable Object alarms.
@@ -127,6 +131,8 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
 - `PUT /pages/:id` saves `source`, `attachments` and the current `draft` ID.
   Set `autosave` to `true` to replace the temporary draft on the next save.
   Manual saves and published versions stay in history. A stale draft returns HTTP 409.
+- `DELETE /pages/:id` takes the current `draft` ID and deletes a page that is not
+  published. A published page returns HTTP 409.
 - `POST /pages/:id/publish` and `POST /pages/:id/unpublish` take the current
   `draft` and `live` IDs. Use JSON null for an unpublished page.
 - `POST /stages/:id/publish` publishes the drafts of a staged version. It returns

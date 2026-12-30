@@ -86,7 +86,20 @@ export function Article({ initial }: { initial: Document }) {
 			: "Unpublished";
 	}
 
+	async function deletePage() {
+		if (!confirm("Delete this draft and its history? This cannot be undone.")) return;
+		await request("pages/" + page.id, "DELETE", { draft: page.draft });
+		sessionStorage.removeItem(key);
+		client.setQueryData(libraryQuery.queryKey, (library) => {
+			if (!library) return;
+			return { ...library, pages: library.pages.filter(({ id }) => id !== page.id) };
+		});
+		await navigate({ to: "/", ignoreBlocker: true });
+		client.removeQueries(articleQuery(page.id));
+	}
+
 	async function update(action: Action, autosave = false) {
+		if (action === "delete") return deletePage();
 		if (action === "unpublish" && !confirm("Remove the published page and keep the draft?")) return;
 		const path = "pages/" + page.id;
 		const token = { live: page.live, draft: page.draft };

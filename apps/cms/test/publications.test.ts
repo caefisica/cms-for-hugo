@@ -123,7 +123,7 @@ async function fixture() {
 		return id;
 	}
 
-	return { repo, store, api, post, publications, reportDeploy, page, edit, publish, stage };
+	return { repo, store, api, stages, post, publications, reportDeploy, page, edit, publish, stage };
 }
 
 test("an approved stage becomes one commit with its pages and uploads, and nothing else", async () => {
@@ -196,6 +196,35 @@ test("undo is refused when a later change touched the same page", async () => {
 	const refused = await post(`publications/${second.id}/undo`);
 	expect([refused.status, refused.error.message]).toEqual([409, expect.stringContaining(EXAM)]);
 	expect(repo.files()[EXAM]).toBe("Third\n");
+});
+
+test("only a page that is off the site can be deleted, and its stages and publications survive it", async () => {
+	const { repo, store, api, stages, page, edit, publish, publications, post, stage } = await fixture();
+	const remove = async ({ id, draft }: Page) => {
+		const body = JSON.stringify({ draft });
+		return (await api.request("/admin/api/pages/" + id, { method: "DELETE", body })).status;
+	};
+	expect(await remove(page(EXAM))).toBe(409);
+
+	const { id, draft, live } = page(EXAM);
+	await post(`pages/${id}/unpublish`, { draft, live });
+	const stale = page(EXAM);
+	store.save(stale, "Unfinished\n", [store.upload("exam.pdf", new Uint8Array([1])).id], true);
+	const other = edit(NEWS, "New news\n");
+	const staged = await stage(EXAM, NEWS);
+	expect(await remove(stale)).toBe(409);
+	expect(await remove(page(EXAM))).toBe(200);
+	expect(store.list().map(({ path }) => path)).toEqual([NEWS]);
+
+	expect(stages.plan(staged)!.files).toEqual([{ path: NEWS, kind: "page", id: other.draft }]);
+	expect((await post(`stages/${staged}/publish`)).status).toBe(409);
+
+	const [unpublication] = await publications();
+	expect(unpublication.canUndo).toBe(false);
+	expect((await post(`publications/${unpublication.id}/undo`)).status).toBe(409);
+	expect(repo.files()).not.toHaveProperty([EXAM]);
+
+	expect((await publish(page(NEWS))).status).toBe(200);
 });
 
 test("a publication is live only when the site's deploy says so", async () => {

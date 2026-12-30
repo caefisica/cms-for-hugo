@@ -212,6 +212,18 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
 	});
 
+	api.delete("/pages/:id", async (c) => {
+		const { draft } = await requestFields(c);
+		const page = store.page(c.req.param("id"));
+		if (!page) return apiError("NOT_FOUND", "Page not found", 404);
+		if (draft !== page.draft) return apiError("STALE", "Draft changed. Reload before deleting.", 409);
+		if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
+		if (page.live) return apiError("CONFLICT", "Unpublish the page before deleting it.", 409);
+		queue.cancel(page.id);
+		store.remove(page);
+		return data(true);
+	});
+
 	api.get("/stages", () => {
 		const published = publications.stages();
 		const list = stages.list().map((stage) => ({ ...stage, published: published.has(stage.id) }));

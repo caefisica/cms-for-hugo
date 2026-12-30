@@ -148,9 +148,13 @@ export class Stages {
 	private files(stage: StageRow) {
 		const files = new Map<string, StageFile>();
 		for (const page of this.pages(stage)) {
+			const version = this.store.version(page.id, page.revision);
+			// Someone deleted the page after staging it.
+			if (!version) continue;
+
 			files.set(page.path, { path: page.path, kind: "page", id: page.revision });
 			const folder = page.path.slice(0, page.path.lastIndexOf("/") + 1);
-			for (const id of this.store.version(page.id, page.revision)!.attachments) {
+			for (const id of version.attachments) {
 				const path = folder + this.store.filename(id)!;
 				files.set(path, { path, kind: "upload", id });
 			}

@@ -208,6 +208,13 @@ try {
 		/^---\ntitle: "Física IV"\ndate: \d{4}-\d\d-\d\d\nlayout: "course"\n---\n\n$/,
 	);
 
+	await page.getByLabel("Semester").fill("2026-1");
+	page.once("dialog", (dialog) => dialog.accept());
+	await click("Delete draft");
+	await page.getByRole("button", { name: "New page" }).waitFor();
+	assert.equal(await page.getByRole("link", { name: /Física IV/ }).count(), 0);
+	assert.equal(store.page(created.id), undefined);
+
 	const shortcodes = '{{< note "Tip" >}}\nUse a *pencil*.\n{{< /note >}}\n\n{{< pdf "handout.pdf" >}}\n';
 	store.create("content/notes.md", shortcodes, true);
 	const lesson = store.create("content/lesson.md", "---\ntitle: Lesson\n---\nFirst.\n\nLast.\n", true);
