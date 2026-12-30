@@ -6,7 +6,7 @@
 	border-radius: 12px;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 16px;
+	gap: 24px;
 	padding: 22px;
 }
 
@@ -17,32 +17,6 @@
 
 .settings small {
 	color: var(--muted);
-}
-
-.settings > label {
-	font-weight: 550;
-	font-size: 13px;
-	text-transform: capitalize;
-}
-
-.settings textarea {
-	display: block;
-	width: 100%;
-	resize: vertical;
-	margin-top: 6px;
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	padding: 9px;
-	font:
-		400 14px/1.5 "Noto Sans Variable",
-		system-ui,
-		sans-serif;
-	color: var(--ink);
-}
-
-.settings input[type="checkbox"] {
-	float: right;
-	accent-color: var(--accent);
 }
 
 .settings header {

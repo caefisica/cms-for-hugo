@@ -6,11 +6,26 @@ must still build with the pinned Hugo binary after removing the CMS. The hosted
 path uses Workers, Durable Object SQLite and Git. It needs no running server
 or container.
 
-## 1. Run Hugo in the editor's browser
+Work goes in this order: editing (4), staging (1), publishing (5), a second
+site, then release (6). The instant preview (2) is optional.
 
-Compile a patched Hugo to WebAssembly and run it in a web worker of the
-editor. Hold the site's files in memory, read every page once, then render only
-the page being edited. This replaces the template engine, so do not extend it.
+## 1. Stage drafts with a real Hugo build
+
+Let an editor choose the drafts that belong together. The site's CI adds them
+to the published branch, builds with the pinned Hugo binary and deploys the
+result to a private preview URL. CI downloads the drafts from the CMS. Never
+put them in a Git branch, a log or an artifact, since the site's repository
+can be public. Show whether the build is waiting, failed or ready.
+
+Exit when one link shows several related changes, including lists, menus and
+search, and the template engine is removed. Do not extend that engine. Until
+then its preview must say that it is not the final page.
+
+## 2. Render in the browser, if staging is too slow
+
+Do this only if editors find the wait for staging a problem. Compile a patched
+Hugo to WebAssembly and run it in a web worker of the editor. Hold the site's
+files in memory, read every page once, then render only the page being edited.
 
 The patch does two things. It renders a single page on a rebuild. It also
 stores the output of Tailwind, `css.Build` and `js.Build` under
@@ -23,16 +38,9 @@ rendered in Chrome. Opening took about 6 seconds without download time, further
 edits took 220 to 510 ms, and Hugo used up to 580 MB. The downloads were 21 MB
 for Hugo and 20 MB for the site.
 
-Exit when a second Hugo site opens without code changes, the edits pass in
-Chrome, Firefox and Safari, and the template engine is removed.
-
-## 2. Cover what the browser cannot render
-
-Build the draft branch with the pinned Hugo binary in the site's own CI. Use it
-for steps outside Hugo, such as new formulas and new Tailwind classes, and for
-devices without enough memory. Show whether the build is waiting, failed or
-ready, and link to the result. Say in the preview when it reuses output from
-the last build.
+Exit when a second Hugo site opens without code changes and the edits pass in
+Chrome, Firefox and Safari. Staging still covers steps outside Hugo, such as
+new formulas and new Tailwind classes, and devices without enough memory.
 
 ### Template engine baseline
 

@@ -1,9 +1,15 @@
 import { queryOptions } from "@tanstack/react-query";
-import { request, type Document, type Library } from "./client";
+import { request, type Document, type Library, type PageModel } from "./client";
 
 export const libraryQuery = queryOptions({
 	queryKey: ["pages"],
 	queryFn: () => request<Library>("pages"),
+});
+
+export const modelsQuery = queryOptions({
+	queryKey: ["models"],
+	queryFn: () => request<PageModel[]>("models"),
+	refetchOnWindowFocus: false,
 });
 
 export function articleQuery(id: string) {

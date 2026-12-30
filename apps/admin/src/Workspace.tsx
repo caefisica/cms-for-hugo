@@ -10,7 +10,7 @@ import {
 	useNavigate,
 } from "@tanstack/react-router";
 import { request, type Document } from "./client";
-import { articleQuery, libraryQuery } from "./queries";
+import { articleQuery, libraryQuery, modelsQuery } from "./queries";
 import { PageBrowser } from "./PageBrowser";
 import { NewPage } from "./NewPage";
 import { Article } from "./Article";
@@ -36,7 +36,13 @@ const index = createRoute({
 const article = createRoute({
 	getParentRoute: () => root,
 	path: "/pages/$id",
-	loader: ({ context, params }) => context.queryClient.fetchQuery(articleQuery(params.id)),
+	loader: async ({ context, params }) => {
+		// The form is arranged once from the models. Without them it shows the page's own fields.
+		const models = context.queryClient.ensureQueryData(modelsQuery).catch(() => null);
+		const doc = await context.queryClient.fetchQuery(articleQuery(params.id));
+		await models;
+		return doc;
+	},
 	component: ArticleRoute,
 	errorComponent: ({ error }) => (
 		<section role="alert">
@@ -104,6 +110,7 @@ function Shell() {
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: ["content"] }),
 			queryClient.invalidateQueries(libraryQuery),
+			queryClient.invalidateQueries(modelsQuery),
 		]);
 	}
 

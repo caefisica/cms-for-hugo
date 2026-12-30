@@ -1,5 +1,6 @@
 import type { Resource } from "./client";
-import { Bar } from "./Bar";
+import { Button } from "./Button";
+import styles from "./BundleResources.module.css";
 
 interface Props {
 	resources: Resource[];
@@ -10,9 +11,9 @@ interface Props {
 
 export function BundleResources({ resources, busy, onUpload, onDetach }: Props) {
 	return (
-		<Bar as="footer">
-			<label>
-				Bundle resources{" "}
+		<section className={styles.files} aria-label="Page files">
+			<label className={styles.label}>
+				Add a file to this page
 				<input
 					type="file"
 					disabled={busy}
@@ -24,10 +25,13 @@ export function BundleResources({ resources, busy, onUpload, onDetach }: Props) 
 				/>
 			</label>
 			{resources.map((file) => (
-				<button key={file.id} disabled={busy} aria-label={"Detach " + file.filename} onClick={() => onDetach(file.id)}>
-					{file.filename} ×
-				</button>
+				<div key={file.id} className={styles.file}>
+					{file.filename}
+					<Button disabled={busy} aria-label={"Remove " + file.filename} onClick={() => onDetach(file.id)}>
+						Remove
+					</Button>
+				</div>
 			))}
-		</Bar>
+		</section>
 	);
 }
