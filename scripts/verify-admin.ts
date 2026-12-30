@@ -144,8 +144,8 @@ try {
 	assert.deepEqual(requests, []);
 	await follow("Back to pages");
 	await page.getByLabel("Select My article revised").check();
-	page.once("dialog", (dialog) => dialog.accept());
 	await click("Publish selected");
+	await click("Publish");
 	await page.getByText("Updated 1 page").first().waitFor();
 	assert(existsSync(join(site, "content/posts/test/note.txt")));
 	await page.getByRole("link", { name: /My article revised/ }).waitFor();

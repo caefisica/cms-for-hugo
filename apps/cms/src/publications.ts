@@ -49,6 +49,14 @@ export interface DeployReport {
 	run: string;
 }
 
+export interface PublishOptions {
+	stage?: string | null;
+	/** The member who publishes. */
+	by?: string;
+	/** What changed, in the words of that member. */
+	note?: string;
+}
+
 /** CI that stops before it can report would otherwise leave a publication building forever. */
 const BUILD_LIMIT = 30 * 60 * 1000;
 const LISTED = 30;
@@ -69,7 +77,7 @@ export class Publications {
 	}
 
 	/** Credits the editors of the published text, or the person acting where a change holds no edits. */
-	async publish(changes: LiveChange[], stage: string | null = null, by?: string) {
+	async publish(changes: LiveChange[], { stage = null, by, note = "" }: PublishOptions = {}) {
 		this.assertReadable(changes);
 		if (!this.runtime.github) return this.publishLocally(changes);
 
@@ -79,7 +87,8 @@ export class Publications {
 		const site = this.runtime.github();
 		const parent = await this.syncedCommit(site);
 		const pages = this.publishedPages(changes);
-		const message = creditAuthors(publishMessage(pages), this.contributors(changes, by));
+		const summary = [note, publishMessage(pages)].filter(Boolean).join("\n\n");
+		const message = creditAuthors(summary, this.contributors(changes, by));
 		const result = await site.commit({ parent, message, files, upload: (id) => this.upload(id) });
 		this.record({ site, parent, ...result, changes, pages, message, stage, undoes: null });
 	}
@@ -156,6 +165,7 @@ export class Publications {
 				created: row.created,
 				updated: row.updated,
 				action: row.undoes ? ("undo" as const) : publishAction(pages),
+				note: this.note(row, pages),
 				authors: creditedNames(row.message),
 				status: row.status === "building" && row.created < Date.now() - BUILD_LIMIT ? ("unknown" as const) : row.status,
 				run: row.run,
@@ -164,6 +174,11 @@ export class Publications {
 				canUndo: !row.undoes && !undone.has(row.id) && !this.deletedPage(row),
 			};
 		});
+	}
+
+	private note(row: PublicationRow, pages: PublishedPage[]) {
+		const first = subject(row.message);
+		return row.undoes || first === subject(publishMessage(pages)) ? null : first;
 	}
 
 	/** The stages whose drafts are published. */

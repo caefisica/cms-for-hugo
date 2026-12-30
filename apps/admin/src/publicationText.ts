@@ -14,7 +14,8 @@ export function pageNames(changed: { id: string; path: string }[], pages: Page[]
 	return others > 0 ? ui.publications.andMore(named, others) : named;
 }
 
-export function publicationName({ action, pages: changed }: Publication, pages: Page[]) {
+export function publicationName({ action, note, pages: changed }: Publication, pages: Page[]) {
+	if (note) return note;
 	const names = pageNames(changed, pages);
 	if (action === "undo") return ui.publications.undoOf(names);
 	return action === "unpublish" ? ui.publications.unpublishOf(names) : names;

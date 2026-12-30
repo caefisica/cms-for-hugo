@@ -1,0 +1,72 @@
+.dialog {
+	width: min(480px, 94vw);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	padding: 28px;
+}
+
+.dialog::backdrop {
+	background: var(--shade);
+}
+
+.heading {
+	margin: 0 0 12px;
+}
+
+.pages {
+	max-height: 30vh;
+	margin: 0 0 12px;
+	padding-left: 20px;
+	overflow: auto;
+	overflow-wrap: anywhere;
+}
+
+.form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 18px;
+	margin-top: 18px;
+}
+
+.field,
+.label {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+	font-size: 13px;
+}
+
+.label {
+	font-weight: 550;
+}
+
+.control {
+	width: 100%;
+	min-height: 44px;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+	font-weight: 400;
+}
+
+.hint {
+	margin: 0;
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+/* iOS zooms the page when an input with smaller text takes focus. */
+@media (pointer: coarse) {
+	.control {
+		font-size: 16px;
+	}
+}

@@ -49,5 +49,7 @@ export function creditAuthors(message: string, authors: Author[]) {
 }
 
 export function creditedNames(message: string) {
-	return [...message.matchAll(/^Co-authored-by: (.+) <[^<>]*>$/gm)].map(([, name]) => name);
+	// The first line is the note of an editor, which can hold any text.
+	const trailers = message.slice(message.indexOf("\n") + 1);
+	return [...trailers.matchAll(/^Co-authored-by: (.+) <[^<>]*>$/gm)].map(([, name]) => name);
 }

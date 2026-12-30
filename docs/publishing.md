@@ -94,6 +94,13 @@ back the files that a publication changed, in a new commit. It is refused if one
 of them has changed since. Your drafts stay as they are. The live status needs
 the [publishing workflow](staging.md#show-when-a-change-is-live).
 
+**Publish** lists the pages and asks what changed. The answer is the first line
+of the commit and names the change under **Publications**. An AI model suggests
+one from the changed text. You can edit it, clear it or publish before it
+arrives. Without an answer, the commit lists the pages. A local folder keeps no
+history, so nothing is asked there. The model runs in
+[your Cloudflare account](cloudflare.md#ai-suggestions).
+
 ### Who a commit names
 
 The CMS is the author of each commit. Set
@@ -175,7 +182,10 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
 - `DELETE /pages/:id` takes the current `draft` ID and deletes a page that is not
   published. A published page returns HTTP 409.
 - `POST /pages/:id/publish` and `POST /pages/:id/unpublish` take the current
-  `draft` and `live` IDs. Use JSON null for an unpublished page.
+  `draft` and `live` IDs. Use JSON null for an unpublished page. Every publish
+  request takes an optional `note` of one line, up to 100 characters.
+- `GET /publication-note?page=ID` suggests a note for up to 20 drafts. Repeat
+  `page` for each. `note` is null when there is no suggestion.
 - `POST /stages/:id/publish` publishes the drafts of a staged version. It returns
   HTTP 409 if a draft or the site has changed since.
 - `GET /publications` lists recent publications and whether visitors can see

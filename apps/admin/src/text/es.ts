@@ -168,9 +168,17 @@ export const es: Text = {
 		publish: "Publicar",
 		unpublish: "Quitar del sitio",
 		clear: "Limpiar",
-		confirmPublish: (count) => `¿Publicar ${pages(count)}?`,
 		confirmUnpublish: (count) => `¿Quitar ${pages(count)} del sitio y conservar los borradores?`,
 		done: (count) => (count === 1 ? "1 página actualizada" : count + " páginas actualizadas"),
+	},
+
+	publish: {
+		heading: (count) => `¿Publicar ${pages(count)}?`,
+		note: "¿Qué cambió?",
+		noteHelp: "Opcional. Lo verán tu equipo y quien consulte el historial del sitio.",
+		suggesting: "Preparando una sugerencia. Puedes escribir la tuya o publicar ya.",
+		suggested: "Sugerencia de la IA según tus cambios. Corrígela si hace falta.",
+		publish: "Publicar",
 	},
 
 	newPage: {
@@ -361,7 +369,7 @@ export const es: Text = {
 		chooseUpTo: (max) => `Elige entre 1 y ${max} páginas.`,
 		reviewFirst: (page) => `Abre ${page} y revisa primero sus cambios de Git.`,
 		nothingLeft: "Estas páginas ya no tienen cambios sin publicar.",
-		confirmPublish: (count) => `¿Publicar ${pages(count)} en el sitio, tal como en la prueba?`,
+		exactly: "El sitio quedará tal como en la versión de prueba.",
 		linkCopied: (until) => `Enlace copiado. Quien lo tenga podrá ver esta versión hasta el ${until}.`,
 		versions: "Versiones de prueba",
 		version: (time) => "Versión de prueba del " + time,

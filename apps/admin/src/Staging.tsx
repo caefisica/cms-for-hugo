@@ -5,6 +5,7 @@ import { Ago, fullTime } from "./Ago";
 import { Button } from "./Button";
 import { isUnpublished, request, status, title, type Page, type Stage } from "./client";
 import { pageNames } from "./publicationText";
+import { PublishDialog } from "./PublishDialog";
 import { libraryQuery, refreshSite, stagesQuery } from "./queries";
 import { BuildTag, StatusTag } from "./StatusTag";
 import { ViewHeader } from "./ViewHeader";
@@ -30,6 +31,7 @@ export function Staging() {
 	const [error, setError] = useState("");
 	/** The stage whose button was pressed, or "new". */
 	const [working, setWorking] = useState<string>();
+	const [publishing, setPublishing] = useState<Stage>();
 
 	const pages = library?.pages ?? [];
 	const drafts = pages.filter(isUnpublished);
@@ -82,9 +84,8 @@ export function Staging() {
 		return "";
 	}
 
-	async function publish({ id, pages }: Stage) {
-		if (!confirm(ui.staging.confirmPublish(pages.length))) return "";
-		await request("stages/" + id + "/publish", "POST").finally(() => refreshSite(client));
+	async function publish({ id }: Stage, note: string) {
+		await request("stages/" + id + "/publish", "POST", { note }).finally(() => refreshSite(client));
 		return ui.sent;
 	}
 
@@ -152,11 +153,19 @@ export function Staging() {
 						pages={pages}
 						working={working === item.id}
 						onCopy={() => run(item.id, () => copyLink(item))}
-						onPublish={() => run(item.id, () => publish(item))}
+						onPublish={() => setPublishing(item)}
 						onStageAgain={() => run(item.id, () => stageAgain(item))}
 					/>
 				))}
 			</section>
+			{publishing && (
+				<PublishDialog
+					pages={publishing.pages.map((page) => ({ id: page.id, name: pageNames([page], pages) }))}
+					detail={ui.staging.exactly}
+					onPublish={(note) => void run(publishing.id, () => publish(publishing, note))}
+					onClose={() => setPublishing(undefined)}
+				/>
+			)}
 		</>
 	);
 }

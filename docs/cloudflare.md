@@ -87,6 +87,17 @@ instances have separate credentials.
 The local runtime reads the same `.dev.vars` file. Publishing from it writes to the real GitHub
 target.
 
+## AI suggestions
+
+The Worker has a Workers AI binding, `AI`, for one feature: when someone
+publishes, [a model suggests what changed](../apps/cms/src/publication-note.ts).
+It receives the titles and the changed lines of those pages, and nothing else.
+The model runs on Cloudflare in the account that hosts the CMS.
+
+Workers AI needs no key and has a free daily allowance. After that, a paid
+account is billed for use and a free account gets no suggestions until the next
+day. Publishing works without them.
+
 ## GitHub Actions deployment
 
 `.github/workflows/ci.yml` checks the repository and deploys pushes to

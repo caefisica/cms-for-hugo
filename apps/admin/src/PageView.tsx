@@ -249,7 +249,9 @@ export function PageView({
 		doc.addEventListener("input", (event) => {
 			const element = event.target as HTMLElement;
 			const name = element.getAttribute(FIELD);
-			if (name) actions.current.onField(name, element.textContent!.replace(/\s*\n\s*/g, " "));
+			if (!name) return;
+			// A save can come before React draws this letter, and it must not send the older text.
+			flushSync(() => actions.current.onField(name, element.textContent!.replace(/\s*\n\s*/g, " ")));
 		});
 
 		doc.addEventListener("keydown", (event) => {
