@@ -5,6 +5,7 @@ import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js"
 import { SiteChangedError, type GitHubSite } from "./github-api.js";
 import type { LiveChange } from "./publication-plan.js";
 import { PublicationConflict, Publications } from "./publications.js";
+import { requestFields } from "./request-fields.js";
 import { publicationQueue } from "./schedule.js";
 import { shortcodeModels } from "./shortcodes.js";
 import { Stages } from "./stages.js";
@@ -113,12 +114,13 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	api.get("/pages/:id/schedule", (c) => data(queue.lookup(c.req.param("id")) ?? null));
 	api.post("/pages/:id/schedule", async (c) => {
 		const page = store.page(c.req.param("id"));
-		const { draft, due } = await c.req.json();
+		const { draft, due } = await requestFields(c);
 		if (!page || page.draft !== draft) return apiError("STALE", "Reload the latest draft", 409);
 		if (due === null) queue.cancel(page.id);
 		else {
 			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
-			if (!Number.isSafeInteger(due) || due <= Date.now()) return apiError("VALIDATION", "Select a future date", 400);
+			if (typeof due !== "number" || !Number.isSafeInteger(due) || due <= Date.now())
+				return apiError("VALIDATION", "Select a future date", 400);
 			await runtime.assertPublishReady?.();
 			await queue.schedule(page.id, draft, due);
 			try {
@@ -133,7 +135,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 
 	api.post("/pages/:id/preview", async (c) => {
 		const page = store.page(c.req.param("id"));
-		const { source, attachments } = await c.req.json();
+		const { source, attachments } = await requestFields(c);
 		if (!page || typeof source !== "string" || !isIdList(attachments) || attachmentProblem(store, page, attachments))
 			return apiError("VALIDATION", "Invalid draft", 400);
 		if (!runtime.preview) return data(null);
@@ -160,7 +162,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.post("/pages/:id/resolve", async (c) => {
-		const { draft, live, choice } = await c.req.json();
+		const { draft, live, choice } = await requestFields(c);
 		const page = store.page(c.req.param("id"));
 		if (!page || !store.conflict(page.id) || page.draft !== draft || page.live !== live)
 			return apiError("STALE", "The review changed. Reload before resolving.", 409);
@@ -178,7 +180,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		return data(document(store, updated, store.version(page.id, updated.draft)!));
 	});
 	api.post("/pages", async (c) => {
-		const { path, source } = await c.req.json();
+		const { path, source } = await requestFields(c);
 		if (typeof path !== "string" || !validPagePath(path) || typeof source !== "string") {
 			return apiError("VALIDATION", "Use a Markdown path under content/.", 400);
 		}
@@ -196,7 +198,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.put("/pages/:id", async (c) => {
-		const { source, draft, attachments, autosave } = await c.req.json();
+		const { source, draft, attachments, autosave } = await requestFields(c);
 		const page = store.page(c.req.param("id")!);
 		if (!page) return apiError("NOT_FOUND", "Page not found", 404);
 		if (draft !== page.draft) return apiError("STALE", "Draft changed. Reload before saving.", 409);
@@ -217,7 +219,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.post("/stages", async (c) => {
-		const { pages } = await c.req.json();
+		const { pages } = await requestFields(c);
 		if (!runtime.github) return apiError("UNAVAILABLE", "Staging needs a site connected to GitHub.", 503);
 		if (!Array.isArray(pages) || !pages.length || pages.length > 20)
 			return apiError("VALIDATION", "Choose up to 20 pages", 400);
@@ -276,8 +278,13 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.post("/bulk", async (c) => {
-		const { pages, action } = await c.req.json();
-		if (!Array.isArray(pages) || !pages.length || pages.length > 20 || !["publish", "unpublish"].includes(action)) {
+		const { pages, action } = await requestFields(c);
+		if (
+			!Array.isArray(pages) ||
+			!pages.length ||
+			pages.length > 20 ||
+			(action !== "publish" && action !== "unpublish")
+		) {
 			return apiError("VALIDATION", "Choose up to 20 pages", 400);
 		}
 		const current: Page[] = [];
@@ -295,7 +302,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 
 	for (const action of ["publish", "unpublish"]) {
 		api.post("/pages/:id/" + action, async (c) => {
-			const { draft, live } = await c.req.json();
+			const { draft, live } = await requestFields(c);
 			const page = store.page(c.req.param("id")!);
 			if (!page) return apiError("NOT_FOUND", "Page not found", 404);
 			if (draft !== page.draft || live !== page.live) return apiError("STALE", "Page changed. Reload first.", 409);
