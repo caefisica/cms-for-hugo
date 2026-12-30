@@ -5,6 +5,7 @@ import type { Document } from "./client";
 import { PageFiles } from "./PageFiles";
 import { RevisionHistory } from "./RevisionHistory";
 import { Schedule } from "./Schedule";
+import { ui } from "./interfaceText";
 import styles from "./PageSettings.module.css";
 
 interface Props {
@@ -23,11 +24,11 @@ interface Props {
 
 export function PageSettings({ page, draft, busy, dirty, children, onClose, onUpload, onChange, onCompare }: Props) {
 	return (
-		<aside className={styles.settings} aria-label="Page settings">
+		<aside className={styles.settings} aria-label={ui.settings.heading}>
 			<div className={styles.panel}>
 				<header className={styles.header}>
-					<h2 className={styles.heading}>Page settings</h2>
-					<Button icon onClick={onClose} aria-label="Close settings">
+					<h2 className={styles.heading}>{ui.settings.heading}</h2>
+					<Button icon onClick={onClose} aria-label={ui.settings.close}>
 						<X size={16} />
 					</Button>
 				</header>

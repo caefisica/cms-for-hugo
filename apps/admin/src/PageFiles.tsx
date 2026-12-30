@@ -1,6 +1,7 @@
 import type { Document } from "./client";
 import { Button } from "./Button";
 import { FileUpload } from "./FileUpload";
+import { ui } from "./interfaceText";
 import styles from "./PageFiles.module.css";
 
 interface Props {
@@ -20,29 +21,29 @@ export function PageFiles({ draft, busy, onUpload, onChange }: Props) {
 	}
 
 	return (
-		<section className={styles.files} aria-label="Page files">
+		<section className={styles.files} aria-label={ui.files.label}>
 			<FileUpload
-				label="Add a file to this page"
+				label={ui.files.add}
 				busy={busy}
 				onUpload={async (file) => {
 					await onUpload(file);
 				}}
 			/>
-			{!bundle && <small>This page shares its folder, {path.slice(0, path.lastIndexOf("/"))}, with other pages.</small>}
+			{!bundle && <small>{ui.files.shared(path.slice(0, path.lastIndexOf("/")))}</small>}
 			{resources.map(({ id, filename }) => (
 				<div key={id} className={styles.file}>
 					<span className={styles.name}>
 						{filename}
-						{siteFiles.includes(filename) && <small>Replaces the file on the site</small>}
+						{siteFiles.includes(filename) && <small>{ui.files.replaces}</small>}
 					</span>
-					<Button type="button" aria-label={"Remove " + filename} onClick={() => detach(id)}>
-						Remove
+					<Button type="button" aria-label={ui.files.removeFile(filename)} onClick={() => detach(id)}>
+						{ui.files.remove}
 					</Button>
 				</div>
 			))}
 			{others.length > 0 && (
 				<details>
-					<summary className={styles.summary}>Files on the site ({others.length})</summary>
+					<summary className={styles.summary}>{ui.files.onSite(others.length)}</summary>
 					<ul className={styles.list}>
 						{others.map((name) => (
 							<li key={name}>{name}</li>

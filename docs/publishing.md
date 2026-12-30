@@ -6,9 +6,14 @@ The verification scripts use isolated app instances.
 
 ## Editorial workflow
 
-Use **Find page** or Ctrl/Command + K to open a page. **Save filter**
-remembers the current section, search, language, status and sort order in this
-browser. Select up to 20 pages to publish or unpublish in one export.
+The interface is in English or Spanish. It starts in the browser's language, and
+the account menu changes it. [One file per language](../apps/admin/src/text/)
+holds every word, and TypeScript reports a missing one. This page uses the
+English names.
+
+Use **Search** or Ctrl/Command + K to open a page. The address of the page list
+holds its section, search, language, status and sort order, so a bookmark saves
+a filter. Select up to 20 pages to publish or unpublish in one export.
 
 **New page** asks for a kind of page, such as an exam or a blog post, and puts
 the file where published pages of that kind are. It copies the values that

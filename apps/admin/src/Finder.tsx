@@ -15,17 +15,18 @@ import { useEffect, useId, useState, type KeyboardEvent, type RefObject } from "
 import { title, type Page } from "./client";
 import { matchesText, plain } from "./listSearch";
 import { useWorkspace } from "./workspaceContext";
+import { ui } from "./interfaceText";
 import styles from "./Finder.module.css";
 
 const MAX_PAGES = 12;
 
 const views = [
-	{ label: "Dashboard", to: "/", Icon: House },
-	{ label: "All pages", to: "/pages", Icon: Files },
-	{ label: "Staging", to: "/staging", Icon: Eye },
-	{ label: "Publications", to: "/publications", Icon: PaperPlaneTilt },
-	{ label: "Media", to: "/media", Icon: Images },
-	{ label: "Team", to: "/team", Icon: Users },
+	{ label: ui.views.dashboard, to: "/", Icon: House },
+	{ label: ui.views.allPages, to: "/pages", Icon: Files },
+	{ label: ui.views.staging, to: "/staging", Icon: Eye },
+	{ label: ui.views.publications, to: "/publications", Icon: PaperPlaneTilt },
+	{ label: ui.views.media, to: "/media", Icon: Images },
+	{ label: ui.views.team, to: "/team", Icon: Users },
 ] as const;
 
 interface Result {
@@ -55,7 +56,7 @@ export function Finder({ dialog }: { dialog: RefObject<HTMLDialogElement | null>
 		<dialog
 			className={styles.finder}
 			ref={dialog}
-			aria-label="Find a page or view"
+			aria-label={ui.finder.label}
 			onClose={() => setClosed(closed + 1)}
 			onClick={({ target, currentTarget }) => target === currentTarget && currentTarget.close()}
 		>
@@ -73,11 +74,11 @@ function Search({ close }: { close(): void }) {
 
 	const wanted = plain(query.trim());
 	const actions: Result[] = [
-		{ key: "new", label: "New page", detail: "Action", Icon: Plus, open: startPage },
+		{ key: "new", label: ui.shell.newPage, detail: ui.finder.action, Icon: Plus, open: startPage },
 		...views.map(({ label, to, Icon }) => ({
 			key: to,
 			label,
-			detail: "View",
+			detail: ui.finder.view,
 			Icon,
 			open: () => void navigate({ to }),
 		})),
@@ -119,12 +120,12 @@ function Search({ close }: { close(): void }) {
 				<input
 					className={styles.input}
 					role="combobox"
-					aria-label="Find page"
+					aria-label={ui.finder.input}
 					aria-expanded
 					aria-controls={list}
 					aria-activedescendant={results[active] && list + results[active].key}
 					autoComplete="off"
-					placeholder="Go to a page or view…"
+					placeholder={ui.finder.placeholder}
 					value={query}
 					onKeyDown={move}
 					onChange={(event) => {
@@ -132,11 +133,11 @@ function Search({ close }: { close(): void }) {
 						setActive(0);
 					}}
 				/>
-				<button className={styles.close} aria-label="Close search" onClick={close}>
+				<button className={styles.close} aria-label={ui.finder.close} onClick={close}>
 					Esc
 				</button>
 			</div>
-			<ul className={styles.results} id={list} role="listbox" aria-label="Results">
+			<ul className={styles.results} id={list} role="listbox" aria-label={ui.finder.results}>
 				{results.map((result, index) => (
 					<li
 						key={result.key}
@@ -156,7 +157,7 @@ function Search({ close }: { close(): void }) {
 			</ul>
 			{!results.length && (
 				<p className={styles.empty} role="status">
-					Nothing matches “{query}”.
+					{ui.finder.nothing(query)}
 				</p>
 			)}
 		</>

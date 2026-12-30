@@ -128,7 +128,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		else {
 			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
 			if (typeof due !== "number" || !Number.isSafeInteger(due) || due <= Date.now())
-				return apiError("VALIDATION", "Select a future date", 400);
+				return apiError("PAST_DATE", "Select a future date", 400);
 			await runtime.assertPublishReady?.();
 			await queue.schedule(page.id, draft, due);
 			try {
@@ -195,9 +195,9 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	api.post("/pages", async (c) => {
 		const { path, source } = await requestFields(c);
 		if (typeof path !== "string" || !validPagePath(path) || typeof source !== "string") {
-			return apiError("VALIDATION", "Use a Markdown path under content/.", 400);
+			return apiError("INVALID_PATH", "Use a Markdown path under content/.", 400);
 		}
-		if (store.list().some((page) => page.path === path)) return apiError("CONFLICT", "Page already exists", 409);
+		if (store.list().some((page) => page.path === path)) return apiError("PAGE_EXISTS", "Page already exists", 409);
 		const page = store.create(path, source, false, memberOf(c));
 		return data(document(store, page, store.version(page.id, page.draft)!), 201);
 	});
@@ -219,7 +219,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			return apiError("VALIDATION", "Send the Markdown source and a list of attachment IDs.", 400);
 		}
 		const problem = attachmentProblem(store, page, attachments);
-		if (problem) return apiError("VALIDATION", problem, 400);
+		if (problem) return apiError(problem.code, problem.message, 400, problem.details);
 		const saved = store.save(page, source, attachments, autosave === true, memberOf(c));
 		queue.cancel(page.id);
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
@@ -231,7 +231,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		if (!page) return apiError("NOT_FOUND", "Page not found", 404);
 		if (draft !== page.draft) return apiError("STALE", "Draft changed. Reload before deleting.", 409);
 		if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
-		if (page.live) return apiError("CONFLICT", "Unpublish the page before deleting it.", 409);
+		if (page.live) return apiError("PAGE_PUBLISHED", "Unpublish the page before deleting it.", 409);
 		queue.cancel(page.id);
 		store.remove(page);
 		return data(true);
@@ -254,7 +254,8 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			const page = store.page(input.id);
 			if (!page || input.draft !== page.draft) return apiError("STALE", "Selection changed. Refresh the library.", 409);
 			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
-			if (page.draft === page.live) return apiError("VALIDATION", page.path + " has no changes to stage.", 400);
+			if (page.draft === page.live)
+				return apiError("NOTHING_TO_STAGE", page.path + " has no changes to stage.", 400, { path: page.path });
 			chosen.push(page);
 		}
 
@@ -282,14 +283,18 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 
 	api.post("/stages/:id/link", (c) => {
 		const link = stages.link(c.req.param("id"));
-		return link ? data(link) : apiError("NOT_FOUND", "This stage is not ready to open.", 404);
+		return link ? data(link) : apiError("STAGE_NOT_READY", "This stage is not ready to open.", 404);
 	});
 
 	api.post("/stages/:id/publish", async (c) => {
 		const id = c.req.param("id");
 		const approved = stages.approved(id);
 		if (!approved)
-			return apiError("STALE", "This version is not ready, or something changed since. Stage the pages again.", 409);
+			return apiError(
+				"STAGE_STALE",
+				"This version is not ready, or something changed since. Stage the pages again.",
+				409,
+			);
 		await publish(approved, memberOf(c), id);
 		return data(true);
 	});
@@ -351,14 +356,14 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		if (!author) return apiError("NOT_FOUND", "Sign in to set how you are credited.", 404);
 		const { name, login } = await requestFields(c);
 		if (typeof name !== "string" || !name.trim() || name.length > 80 || /[<>\p{Cc}]/u.test(name))
-			return apiError("VALIDATION", "Use a name of up to 80 characters, without < or >.", 400);
+			return apiError("INVALID_NAME", "Use a name of up to 80 characters, without < or >.", 400);
 
 		let account = null;
 		if (login) {
 			if (!runtime.github || typeof login !== "string")
 				return apiError("VALIDATION", "GitHub accounts need a site connected to GitHub.", 400);
 			account = await runtime.github().user(login.trim().replace(/^@/, ""));
-			if (!account) return apiError("VALIDATION", "GitHub has no person with that username.", 400);
+			if (!account) return apiError("UNKNOWN_GITHUB_USER", "GitHub has no person with that username.", 400);
 		}
 		store.authors.update({
 			id: author.id,
@@ -397,14 +402,15 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.post("/resources", async (c) => {
-		const tooLarge = () => apiError("TOO_LARGE", `Files can be up to ${MAX_UPLOAD_BYTES / 1e6} MB.`, 413);
+		const megabytes = MAX_UPLOAD_BYTES / 1e6;
+		const tooLarge = () => apiError("TOO_LARGE", `Files can be up to ${megabytes} MB.`, 413, { megabytes });
 		// The form adds under 100 kB around the file. Refuse a larger request before it fills the memory.
 		if (Number(c.req.header("Content-Length")) > MAX_UPLOAD_BYTES + 100_000) return tooLarge();
 
 		const file = (await c.req.formData()).get("file");
 		if (!(file instanceof File) || !validName(file.name) || !validFilePath("content/" + file.name)) {
 			const message = "Choose a file that is not a page or a template and has no / \\ or : in its name.";
-			return apiError("VALIDATION", message, 400);
+			return apiError("INVALID_FILENAME", message, 400);
 		}
 		if (file.size > MAX_UPLOAD_BYTES) return tooLarge();
 		// macOS can send "ó" as two characters, which Git and Hugo treat as another name.
@@ -421,8 +427,8 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	app.route("/admin/api", api);
 	app.onError((error) => {
 		if (error instanceof ExternalEditConflict) return apiError("EXTERNAL_EDIT_CONFLICT", error.message, 409);
-		if (error instanceof SiteChangedError || error instanceof PublicationConflict)
-			return apiError("CONFLICT", error.message, 409);
+		if (error instanceof SiteChangedError) return apiError("SITE_CHANGED", error.message, 409);
+		if (error instanceof PublicationConflict) return apiError(error.code, error.message, 409, error.details);
 		if (error instanceof RuntimeUnavailableError) return apiError("NOT_CONFIGURED", error.message, 501);
 		if (error instanceof SyntaxError) return apiError("VALIDATION", "Invalid request body.", 400);
 		return apiError("INTERNAL", error.message, 500);

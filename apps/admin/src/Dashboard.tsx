@@ -8,6 +8,7 @@ import { publicationsQuery, stagesQuery } from "./queries";
 import { BuildTag, StatusTag } from "./StatusTag";
 import { ViewHeader } from "./ViewHeader";
 import { useWorkspace } from "./workspaceContext";
+import { ui } from "./interfaceText";
 import styles from "./Dashboard.module.css";
 
 const ROWS = 8;
@@ -21,7 +22,7 @@ export function Dashboard() {
 
 	return (
 		<>
-			<ViewHeader create title="Dashboard" />
+			<ViewHeader create title={ui.views.dashboard} />
 			{library ? (
 				<div className={styles.dashboard}>
 					<Attention pages={library.pages} stages={stages} publications={publications} />
@@ -31,7 +32,7 @@ export function Dashboard() {
 					)}
 				</div>
 			) : (
-				<p className={styles.loading}>Loading pages…</p>
+				<p className={styles.loading}>{ui.loadingPages}</p>
 			)}
 		</>
 	);
@@ -64,7 +65,7 @@ function Attention({ pages, stages, publications }: AttentionProps) {
 	if (!problems.length && !ready.length && !unfinished) return null;
 
 	return (
-		<Panel heading="Needs attention">
+		<Panel heading={ui.dashboard.attention}>
 			<ul className={styles.rows}>
 				{unfinished && (
 					<li className={styles.row}>
@@ -72,7 +73,7 @@ function Attention({ pages, stages, publications }: AttentionProps) {
 							{publicationName(unfinished, pages)}
 						</Link>
 						<BuildTag state={unfinished.status === "failed" ? "failed" : "building"}>
-							{unfinished.status === "failed" ? "Publishing failed" : "Building the site"}
+							{unfinished.status === "failed" ? ui.dashboard.publishingFailed : ui.dashboard.building}
 						</BuildTag>
 						<span className={styles.when}>
 							<Ago date={unfinished.created} />
@@ -82,9 +83,9 @@ function Attention({ pages, stages, publications }: AttentionProps) {
 				{ready.map((stage) => (
 					<li key={stage.id} className={styles.row}>
 						<Link className={styles.link} to="/staging">
-							Staged version of {stage.pages.length === 1 ? "1 page" : stage.pages.length + " pages"}
+							{ui.dashboard.stagedVersion(stage.pages.length)}
 						</Link>
-						<BuildTag state="good">Ready to check</BuildTag>
+						<BuildTag state="good">{ui.dashboard.readyToCheck}</BuildTag>
 						<span className={styles.when}>
 							<Ago date={stage.created} />
 						</span>
@@ -118,11 +119,11 @@ function Unpublished({ pages }: { pages: Page[] }) {
 
 	return (
 		<Panel
-			heading="Unpublished work"
+			heading={ui.dashboard.unpublished}
 			more={
 				drafts.length > 0 && (
 					<Link className={styles.more} to="/pages" search={{ status: "Unpublished" }}>
-						See all {drafts.length}
+						{ui.dashboard.seeAll} ({drafts.length})
 					</Link>
 				)
 			}
@@ -134,9 +135,7 @@ function Unpublished({ pages }: { pages: Page[] }) {
 					))}
 				</ul>
 			) : (
-				<p className={styles.empty}>
-					{pages.length ? "Every page is published. Open one to change it." : "This site has no pages yet."}
-				</p>
+				<p className={styles.empty}>{pages.length ? ui.dashboard.allPublished : ui.noPages}</p>
 			)}
 		</Panel>
 	);
@@ -145,11 +144,11 @@ function Unpublished({ pages }: { pages: Page[] }) {
 function LatestPublications({ pages, publications }: { pages: Page[]; publications: Publication[] }) {
 	return (
 		<Panel
-			heading="Latest publications"
+			heading={ui.dashboard.latest}
 			more={
 				publications.length > 0 && (
 					<Link className={styles.more} to="/publications">
-						See all
+						{ui.dashboard.seeAll}
 					</Link>
 				)
 			}
@@ -174,7 +173,7 @@ function LatestPublications({ pages, publications }: { pages: Page[]; publicatio
 					})}
 				</ul>
 			) : (
-				<p className={styles.empty}>Nothing has been published from here yet.</p>
+				<p className={styles.empty}>{ui.nothingPublished}</p>
 			)}
 		</Panel>
 	);

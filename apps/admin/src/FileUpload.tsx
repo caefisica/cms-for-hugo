@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ui } from "./interfaceText";
 import styles from "./FileUpload.module.css";
 
 interface Props {
@@ -17,7 +18,7 @@ export function FileUpload({ label, busy, onUpload }: Props) {
 		try {
 			await onUpload(file);
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "The upload failed. Try again.");
+			setError(cause instanceof Error ? cause.message : ui.files.uploadFailed);
 		} finally {
 			setUploading("");
 		}
@@ -39,7 +40,7 @@ export function FileUpload({ label, busy, onUpload }: Props) {
 					}}
 				/>
 			</label>
-			<small role="status">{uploading && "Uploading " + uploading + "…"}</small>
+			<small role="status">{uploading && ui.files.uploading(uploading)}</small>
 			<p role="alert" className={styles.error}>
 				{error}
 			</p>

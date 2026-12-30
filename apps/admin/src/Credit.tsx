@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "./Button";
 import { request, type Profile } from "./client";
 import { profileQuery } from "./queries";
+import { ui } from "./interfaceText";
 import styles from "./Credit.module.css";
 
 /** How the site's Git history names the person who is signed in. */
@@ -32,16 +33,16 @@ function CreditForm({ profile }: { profile: Profile }) {
 
 	return (
 		<form className={styles.credit} onSubmit={submit}>
-			<h2>Your name on the site's changes</h2>
-			<p>Changes you publish name you in the site's Git history. On a public repository, anyone can read it.</p>
+			<h2>{ui.credit.heading}</h2>
+			<p>{ui.credit.help}</p>
 
 			<label className={styles.field}>
-				Public name
+				{ui.credit.name}
 				<input value={name} required maxLength={80} onChange={(event) => setName(event.target.value)} />
 			</label>
 			{profile.canLink && (
 				<label className={styles.field}>
-					GitHub username (optional)
+					{ui.credit.github}
 					<input
 						value={login}
 						autoCapitalize="none"
@@ -49,7 +50,9 @@ function CreditForm({ profile }: { profile: Profile }) {
 						aria-describedby="github-hint"
 						onChange={(event) => setLogin(event.target.value)}
 					/>
-					<small id="github-hint" className={styles.hint}>Links the changes to your GitHub profile.</small>
+					<small id="github-hint" className={styles.hint}>
+						{ui.credit.githubHint}
+					</small>
 				</label>
 			)}
 
@@ -62,13 +65,13 @@ function CreditForm({ profile }: { profile: Profile }) {
 						width="24"
 						height="24"
 					/>
-					Linked to {profile.login}
+					{ui.credit.linked(profile.login ?? "")}
 				</p>
 			)}
 			<Button primary disabled={save.isPending}>
-				Save name
+				{ui.credit.save}
 			</Button>
-			<p role="status">{save.isSuccess && "Saved. New changes will use this name."}</p>
+			<p role="status">{save.isSuccess && ui.credit.saved}</p>
 			{save.error && <p role="alert">{save.error.message}</p>}
 		</form>
 	);

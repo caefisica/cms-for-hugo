@@ -3,6 +3,7 @@ import { Button } from "./Button";
 import { request } from "./client";
 import { Credit } from "./Credit";
 import { ViewHeader } from "./ViewHeader";
+import { ui } from "./interfaceText";
 import styles from "./Team.module.css";
 
 interface Membership {
@@ -13,7 +14,7 @@ interface Membership {
 export function Team() {
 	return (
 		<>
-			<ViewHeader title="Team" />
+			<ViewHeader title={ui.views.team} />
 			<Members />
 		</>
 	);
@@ -30,7 +31,7 @@ function Members() {
 		setTeam(await request<Membership>("team"));
 	}
 	useEffect(() => {
-		refresh().catch((cause) => setError(String(cause)));
+		refresh().catch((cause) => setError(cause instanceof Error ? cause.message : ui.requestFailed));
 	}, []);
 
 	async function change(action: string, id?: string) {
@@ -43,7 +44,7 @@ function Members() {
 			setName("");
 			await refresh();
 		} catch (cause) {
-			setError(String(cause));
+			setError(cause instanceof Error ? cause.message : ui.requestFailed);
 		} finally {
 			setBusy(false);
 		}
@@ -52,21 +53,15 @@ function Members() {
 	return (
 		<section className={styles.panel}>
 			<Credit />
-			<h2>Account recovery</h2>
-			<p>
-				Store the one-time code privately. It expires in a year. Generating a new code replaces your previous one. Using
-				it removes your old passkeys and sessions.
-			</p>
+			<h2>{ui.team.recovery}</h2>
+			<p>{ui.team.recoveryHelp}</p>
 			<Button disabled={busy} onClick={() => change("recovery")}>
-				Generate recovery code
+				{ui.team.generate}
 			</Button>
 			{team?.member === "admin" && (
 				<>
-					<h2>Editors</h2>
-					<p>
-						Editors can edit and publish all content. Share the one-time invitation privately. It expires after 24
-						hours.
-					</p>
+					<h2>{ui.team.editors}</h2>
+					<p>{ui.team.editorsHelp}</p>
 					<form
 						onSubmit={(event) => {
 							event.preventDefault();
@@ -74,39 +69,39 @@ function Members() {
 						}}
 					>
 						<input
-							aria-label="Editor name"
-							placeholder="Editor name"
+							aria-label={ui.team.editorName}
+							placeholder={ui.team.editorName}
 							value={name}
 							required
 							maxLength={80}
 							onChange={(event) => setName(event.target.value)}
 						/>
 						<Button primary disabled={busy}>
-							Invite editor
+							{ui.team.invite}
 						</Button>
 					</form>
 				</>
 			)}
 			{code && (
 				<div>
-					<strong>One-time code</strong>
+					<strong>{ui.team.code}</strong>
 					<code>{code}</code>
-					<Button onClick={() => setCode("")}>Hide code</Button>
+					<Button onClick={() => setCode("")}>{ui.team.hideCode}</Button>
 				</div>
 			)}
 			<p role="alert">{error}</p>
 			{team?.members.map((item) => (
 				<div key={item.id}>
 					<strong>{item.name}</strong>
-					<span>{!item.devices ? "Pending" : item.devices === 1 ? "1 passkey" : item.devices + " passkeys"}</span>
+					<span>{item.devices ? ui.team.passkeys(item.devices) : ui.team.pending}</span>
 					{item.id !== "admin" && (
 						<Button
 							disabled={busy}
 							onClick={() => {
-								if (confirm("Revoke access for " + item.name + "?")) void change("remove", item.id);
+								if (confirm(ui.team.confirmRemove(item.name))) void change("remove", item.id);
 							}}
 						>
-							Remove
+							{ui.team.remove}
 						</Button>
 					)}
 				</div>

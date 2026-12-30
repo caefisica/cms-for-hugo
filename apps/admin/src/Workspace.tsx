@@ -25,6 +25,7 @@ import { Sidebar } from "./Sidebar";
 import { Staging } from "./Staging";
 import { Team } from "./Team";
 import { WorkspaceContext, type WorkspaceTools } from "./workspaceContext";
+import { ui } from "./interfaceText";
 import styles from "./Shell.module.css";
 
 interface Account {
@@ -39,8 +40,8 @@ const root = createRootRouteWithContext<Account & { queryClient: QueryClient }>(
 	},
 	notFoundComponent: () => (
 		<section className={styles.problem}>
-			<p>Nothing lives at this address.</p>
-			<Link to="/">Go to the dashboard</Link>
+			<p>{ui.shell.notFound}</p>
+			<Link to="/">{ui.shell.toDashboard}</Link>
 		</section>
 	),
 });
@@ -81,8 +82,8 @@ const article = createRoute({
 	component: ArticleRoute,
 	errorComponent: ({ error }) => (
 		<section className={styles.problem} role="alert">
-			<p>{error instanceof Error ? error.message : "Unable to open page"}</p>
-			<Link to="/pages">Back to pages</Link>
+			<p>{error instanceof Error ? error.message : ui.shell.cannotOpen}</p>
+			<Link to="/pages">{ui.shell.backToPages}</Link>
 		</section>
 	),
 });
@@ -149,7 +150,7 @@ function Shell() {
 		try {
 			setNotice((await task()) ?? "");
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "Request failed");
+			setError(cause instanceof Error ? cause.message : ui.requestFailed);
 		} finally {
 			setBusy(false);
 		}
@@ -168,10 +169,7 @@ function Shell() {
 		busy,
 		lastList,
 		run: (task) => void run(task),
-		startPage: () => {
-			setError("");
-			newPage.current?.showModal();
-		},
+		startPage: () => newPage.current?.showModal(),
 		openFinder: () => finder.current?.showModal(),
 	};
 
@@ -184,7 +182,7 @@ function Shell() {
 					onBackup={() =>
 						void run(async () => {
 							await onBackup();
-							return "Passkey added";
+							return ui.shell.passkeyAdded;
 						})
 					}
 					onSignOut={() =>
@@ -197,7 +195,7 @@ function Shell() {
 						void run(async () => {
 							const result = await request<{ count: number }>("import", "POST");
 							await refreshSite(queryClient);
-							return result.count + " Markdown paths synced";
+							return ui.shell.synced(result.count);
 						})
 					}
 				/>
@@ -214,13 +212,11 @@ function Shell() {
 			<Finder dialog={finder} />
 			<NewPage
 				dialog={newPage}
-				message={error}
-				busy={busy}
 				models={models.data ?? []}
 				pages={library.data?.pages ?? []}
 				languages={library.data?.languages ?? []}
 				browsedLanguage={lastList.language ?? ""}
-				onCreate={(draft) => void run(() => create(draft))}
+				onCreate={create}
 			/>
 		</WorkspaceContext>
 	);

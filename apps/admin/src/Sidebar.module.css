@@ -159,6 +159,12 @@
 	height: 100%;
 }
 
+.choices {
+	display: grid;
+	gap: 6px;
+	margin-bottom: 4px;
+}
+
 @media (max-width: 800px) {
 	.sidebar {
 		gap: 8px;

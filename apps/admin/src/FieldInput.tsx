@@ -2,6 +2,7 @@ import { useId, useState, type InputHTMLAttributes } from "react";
 import type { ModelField } from "./client";
 import type { Field, FieldType, FieldValue } from "./frontMatter";
 import { fieldHint, fieldLabel } from "./fieldNames";
+import { ui } from "./interfaceText";
 import styles from "./FieldInput.module.css";
 
 interface Props {
@@ -77,9 +78,9 @@ function ListInput({ label, values, busy, suggestions, onChange }: ListProps) {
 				<input
 					key={index}
 					className={styles.control}
-					aria-label={index < values.length ? label + " " + (index + 1) : "Add to " + label.toLowerCase()}
+					aria-label={index < values.length ? label + " " + (index + 1) : ui.settings.addTo(label.toLowerCase())}
 					list={suggestions}
-					placeholder={index < values.length ? undefined : "Add another"}
+					placeholder={index < values.length ? undefined : ui.settings.addAnother}
 					readOnly={busy}
 					value={value}
 					onChange={(event) => write(index, event.target.value)}

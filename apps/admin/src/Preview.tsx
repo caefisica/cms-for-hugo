@@ -2,6 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import { request, title, type Document } from "./client";
 import { frontMatter } from "./frontMatter";
+import { ui } from "./interfaceText";
 import styles from "./Preview.module.css";
 
 /** The page as Hugo renders it, or its text alone where Hugo cannot run. */
@@ -20,7 +21,7 @@ export function Preview({ draft }: { draft: Document }) {
 	return (
 		<iframe
 			className={styles.frame}
-			title="Hugo preview"
+			title={ui.preview.frame}
 			sandbox=""
 			srcDoc={
 				`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">` +
@@ -35,17 +36,13 @@ function TextPreview({ draft, failed }: { draft: Document; failed: boolean }) {
 
 	return (
 		<section className={styles.preview}>
-			<p>
-				{failed
-					? "Hugo could not render this draft, so this shows only its text."
-					: "This shows only the text. To see the page as it will look on the site, save it and choose it under Staging."}
-			</p>
+			<p>{failed ? ui.preview.failed : ui.preview.textOnly}</p>
 			<h1>{String(meta?.fields.get("title")?.value ?? title(draft))}</h1>
 			<Markdown
 				components={{
 					img: ({ src, alt }) => {
 						const file = draft.resources.find((item) => encodeURIComponent(item.filename) === src);
-						return file ? <img alt={alt} src={"/admin/api/resources/" + file.id} /> : <span>{alt || "Image"}</span>;
+						return file ? <img alt={alt} src={"/admin/api/resources/" + file.id} /> : <span>{alt || ui.image}</span>;
 					},
 					a: ({ children }) => <span>{children}</span>,
 				}}

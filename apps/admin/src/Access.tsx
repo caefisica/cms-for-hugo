@@ -4,6 +4,7 @@ import { Fingerprint, Key } from "@phosphor-icons/react";
 import { request } from "./client";
 import { Brand } from "./Brand";
 import { Button } from "./Button";
+import { ui } from "./interfaceText";
 import styles from "./Access.module.css";
 
 const loadWorkspace = () => import("./Workspace");
@@ -30,7 +31,7 @@ export function Access() {
 	useEffect(() => {
 		request<Session>("session")
 			.then(setSession)
-			.catch(() => setError("Could not reach this site's sign-in service. Check the address and reload."));
+			.catch(() => setError(ui.access.unreachable));
 	}, []);
 
 	async function authenticate(secret?: string) {
@@ -44,10 +45,10 @@ export function Access() {
 		} catch (cause) {
 			setError(
 				cause instanceof Error && cause.name === "NotAllowedError"
-					? "Passkey request canceled. Try again."
+					? ui.access.canceled
 					: session?.enrolled && !redeem
-						? "Could not sign in. Try a registered passkey."
-						: "Could not create a passkey. Check the setup code and try again.",
+						? ui.access.signInFailed
+						: ui.access.registerFailed,
 			);
 		} finally {
 			setBusy(false);
@@ -84,7 +85,7 @@ export function Access() {
 		<main className={styles.screen}>
 			<section className={styles.panel}>
 				<Brand />
-				<h1>{redeem ? "Register a new device" : setup ? "Set up your passkey" : "Sign in to your workspace"}</h1>
+				<h1>{redeem ? ui.access.registerHeading : setup ? ui.access.setupHeading : ui.access.signInHeading}</h1>
 				{session && (
 					<form
 						className={styles.form}
@@ -95,22 +96,16 @@ export function Access() {
 						}}
 					>
 						<Fingerprint size={42} weight="duotone" color="var(--accent)" />
-						<p>
-							{setup
-								? redeem
-									? "Paste your invitation or recovery code, then approve the device prompt. Recovery replaces all previous passkeys."
-									: "Enter the site setup code, then approve your device prompt. After registration, open Team to save a recovery code."
-								: "Use your fingerprint, face, device PIN or security key."}
-						</p>
+						<p>{setup ? (redeem ? ui.access.registerHelp : ui.access.setupHelp) : ui.access.signInHelp}</p>
 						{setup && (
 							<label>
-								{redeem ? "Invitation or recovery code" : "Setup code"}
+								{redeem ? ui.access.invitationCode : ui.access.setupCode}
 								<input name="secret" type="password" autoComplete="off" required />
 							</label>
 						)}
 						<Button disabled={busy} primary>
 							<Key size={18} />
-							{busy ? "Waiting for device…" : setup ? "Create passkey" : "Sign in with a passkey"}
+							{busy ? ui.access.waiting : setup ? ui.access.create : ui.access.signIn}
 						</Button>
 						{session.enrolled && (
 							<Button
@@ -121,7 +116,7 @@ export function Access() {
 									setRedeem(!redeem);
 								}}
 							>
-								{redeem ? "Back to sign in" : "Use invitation or recovery code"}
+								{redeem ? ui.access.back : ui.access.useCode}
 							</Button>
 						)}
 					</form>

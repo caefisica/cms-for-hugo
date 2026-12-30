@@ -38,8 +38,11 @@ export function attachmentProblem(store: CmsStore, page: Page, ids: string[]) {
 	const uploads = new Map<string, string>();
 	for (const id of ids) {
 		const filename = store.filename(id);
-		if (!filename) return "An attached file is missing. Upload it again.";
-		if (uploads.has(filename)) return `This page has two files named ${filename}. Remove one.`;
+		if (!filename) return { code: "FILE_MISSING", message: "An attached file is missing. Upload it again." };
+		if (uploads.has(filename)) {
+			const message = `This page has two files named ${filename}. Remove one.`;
+			return { code: "FILE_REPEATED", message, details: { filename } };
+		}
 		uploads.set(filename, id);
 	}
 	if (!uploads.size) return;
@@ -51,8 +54,9 @@ export function attachmentProblem(store: CmsStore, page: Page, ids: string[]) {
 			if (!revision) continue;
 			for (const id of store.version(other.id, revision)!.attachments) {
 				const filename = store.filename(id)!;
-				if (uploads.has(filename) && uploads.get(filename) !== id)
-					return `${other.path} already has another file named ${filename}. Rename yours and upload it again.`;
+				if (!uploads.has(filename) || uploads.get(filename) === id) continue;
+				const message = `${other.path} already has another file named ${filename}. Rename yours and upload it again.`;
+				return { code: "FILENAME_TAKEN", message, details: { path: other.path, filename } };
 			}
 		}
 	}

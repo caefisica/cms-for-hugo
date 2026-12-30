@@ -5,6 +5,7 @@ import { request, uploadFile, type Document } from "./client";
 import { articleQuery, libraryQuery, publicationsQuery, stagesQuery } from "./queries";
 import { Compare } from "./Compare";
 import { GitReview } from "./GitReview";
+import { ui } from "./interfaceText";
 import { Editor, type Action, type Notice } from "./Editor";
 import { useWorkspace } from "./workspaceContext";
 
@@ -30,7 +31,7 @@ export function Article({ initial }: { initial: Document }) {
 		try {
 			setNotice((await task()) ?? undefined);
 		} catch (cause) {
-			setNotice({ kind: "error", text: cause instanceof Error ? cause.message : "Request failed" });
+			setNotice({ kind: "error", text: cause instanceof Error ? cause.message : ui.requestFailed });
 		} finally {
 			setBusy(false);
 		}
@@ -40,7 +41,7 @@ export function Article({ initial }: { initial: Document }) {
 		shouldBlockFn: () => {
 			if (busy) return true;
 			if (!dirty) return false;
-			if (!confirm("Discard unsaved changes?")) return true;
+			if (!confirm(ui.editor.confirmDiscard)) return true;
 			sessionStorage.removeItem(key);
 			return false;
 		},
@@ -51,16 +52,9 @@ export function Article({ initial }: { initial: Document }) {
 		const cached = sessionStorage.getItem(key);
 		if (!cached) return;
 		const recovered = JSON.parse(cached) as Document;
-		if (
-			confirm(
-				recovered.draft === initial.draft
-					? "Recover the changes from this tab?"
-					: "Open this tab’s earlier work for review?",
-			)
-		) {
+		if (confirm(recovered.draft === initial.draft ? ui.editor.confirmRecover : ui.editor.confirmReview)) {
 			setDraft({ ...initial, source: recovered.source, resources: recovered.resources });
-			if (recovered.draft !== initial.draft)
-				setNotice({ kind: "info", text: "Review the recovered text before saving over the latest draft." });
+			if (recovered.draft !== initial.draft) setNotice({ kind: "info", text: ui.editor.reviewRecovered });
 		} else sessionStorage.removeItem(key);
 	}, [key, initial]);
 
@@ -92,17 +86,15 @@ export function Article({ initial }: { initial: Document }) {
 
 	async function saveDraft(autosave: boolean): Promise<Notice> {
 		await save(autosave);
-		return { kind: "saved", text: "Draft saved" };
+		return { kind: "saved", text: ui.editor.saved };
 	}
 
 	/** A site connected to GitHub changes only when its build ends. */
 	async function sentMessage(action: "publish" | "unpublish") {
 		void client.invalidateQueries(stagesQuery);
 		const { hasLiveStatus } = await client.fetchQuery(publicationsQuery);
-		if (hasLiveStatus) return "Sent to the site. Publications shows when visitors can see the change.";
-		return action === "publish"
-			? "Published to the Hugo target. Site visibility depends on the next build and front matter."
-			: "Unpublished";
+		if (hasLiveStatus) return ui.sent;
+		return action === "publish" ? ui.editor.publishedLocally : ui.editor.unpublished;
 	}
 
 	/** Publishes what is on the screen, so unsaved work is saved first. */
@@ -126,10 +118,8 @@ export function Article({ initial }: { initial: Document }) {
 	function act(action: Action) {
 		if (action === "save") void run(() => saveDraft(false));
 		if (action === "publish") void run(() => send("publish"));
-		if (action === "unpublish" && confirm("Remove the published page and keep the draft?"))
-			void run(() => send("unpublish"));
-		if (action === "delete" && confirm("Delete this draft and its history? This cannot be undone."))
-			void run(deletePage);
+		if (action === "unpublish" && confirm(ui.editor.confirmUnpublish)) void run(() => send("unpublish"));
+		if (action === "delete" && confirm(ui.editor.confirmDelete)) void run(deletePage);
 	}
 
 	// A notice asks for a look first, so nothing is saved behind it.
@@ -138,7 +128,7 @@ export function Article({ initial }: { initial: Document }) {
 		try {
 			sessionStorage.setItem(key, JSON.stringify(draft));
 		} catch {
-			setNotice({ kind: "error", text: "Browser recovery unavailable. Save the draft manually." });
+			setNotice({ kind: "error", text: ui.editor.noRecovery });
 			return;
 		}
 		const timer = window.setTimeout(() => void run(() => saveDraft(true)), AUTOSAVE_AFTER);
@@ -159,7 +149,7 @@ export function Article({ initial }: { initial: Document }) {
 	async function upload(file: File) {
 		const name = file.name.normalize("NFC");
 		const taken = draft.siteFiles.includes(name) || draft.resources.some(({ filename }) => filename === name);
-		if (taken && !confirm(`This page already has ${name}. Replace it?`)) return;
+		if (taken && !confirm(ui.editor.confirmReplace(name))) return;
 
 		setBusy(true);
 		try {
@@ -185,7 +175,7 @@ export function Article({ initial }: { initial: Document }) {
 						run(async () => {
 							const token = { draft: page.draft, live: page.live, choice };
 							load(await request<Document>(path + "/resolve", "POST", token));
-							return { kind: "info", text: "Git changes reviewed" };
+							return { kind: "info", text: ui.editor.reviewed };
 						})
 					}
 				/>

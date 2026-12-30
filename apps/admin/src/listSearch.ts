@@ -1,5 +1,6 @@
 import { isUnpublished, status, title, type Page, type PageStatus } from "./client";
 import { fieldLabel } from "./fieldNames";
+import { ui } from "./interfaceText";
 
 /** A choice above the list. "Unpublished" joins new drafts and changed pages. */
 export type StatusFilter = "Unpublished" | PageStatus;
@@ -101,7 +102,7 @@ export function siteSections(pages: Page[], language?: string): Section[] {
 			const own = members.find((page) => page.list && page.folder === folder && page.title);
 			return {
 				folder,
-				label: folder ? own?.title || fieldLabel(folder) : "Top level",
+				label: folder ? own?.title || fieldLabel(folder) : ui.sidebar.topLevel,
 				pages: members.length,
 				unpublished: members.filter(isUnpublished).length,
 			};

@@ -1,4 +1,5 @@
 import { title, type ContentLanguage, type Page, type PageModel } from "./client";
+import { ui } from "./interfaceText";
 
 export interface Folder {
 	path: string;
@@ -31,11 +32,11 @@ export function kindLabel({ layout, list, folders, section }: PageModel, pages: 
 	const places = folders.length <= maxNamedFolders ? folders : [section];
 	const names = places.map((folder) => {
 		const page = sections.get(folder);
-		return page ? title(page) : folder || "the top level";
+		return page ? title(page) : folder || ui.newPage.topLevel;
 	});
 
-	const kind = (layout ?? (list ? "section" : "page")).replace(/[-_]+/g, " ");
-	return kind.charAt(0).toUpperCase() + kind.slice(1) + " in " + names.join(", ");
+	const kind = (layout ?? (list ? ui.newPage.sectionKind : ui.newPage.pageKind)).replace(/[-_]+/g, " ");
+	return ui.newPage.kindIn(kind.charAt(0).toUpperCase() + kind.slice(1), names.join(", "));
 }
 
 /** A page with no siblings, such as a contact page, is not a kind that people add to. */

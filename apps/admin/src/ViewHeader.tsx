@@ -1,6 +1,7 @@
 import { Plus } from "@phosphor-icons/react";
 import { Button } from "./Button";
 import { useWorkspace } from "./workspaceContext";
+import { ui } from "./interfaceText";
 import styles from "./ViewHeader.module.css";
 
 interface Props {
@@ -22,7 +23,7 @@ export function ViewHeader({ title, count, create }: Props) {
 			{create && (
 				<Button primary disabled={busy} onClick={startPage}>
 					<Plus size={16} weight="bold" />
-					New page
+					{ui.shell.newPage}
 				</Button>
 			)}
 		</header>

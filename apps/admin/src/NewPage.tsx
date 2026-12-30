@@ -1,3 +1,4 @@
+import { useMutation } from "@tanstack/react-query";
 import { useState, type FormEvent, type RefObject } from "react";
 import { Button } from "./Button";
 import type { ContentLanguage, Page, PageModel } from "./client";
@@ -11,18 +12,17 @@ import {
 	wholeSite,
 	type NewPageDraft,
 } from "./pageKinds";
+import { ui } from "./interfaceText";
 import styles from "./NewPage.module.css";
 
 const otherKind = "other";
 
 interface FormProps {
-	busy: boolean;
-	message: string;
 	models: PageModel[];
 	pages: Page[];
 	languages: ContentLanguage[];
 	browsedLanguage: string;
-	onCreate(draft: NewPageDraft): void;
+	onCreate(draft: NewPageDraft): Promise<void>;
 	onCancel(): void;
 }
 
@@ -34,7 +34,7 @@ export function NewPage({ dialog, ...form }: Props) {
 	const [closed, setClosed] = useState(0);
 
 	return (
-		<dialog className={styles.dialog} ref={dialog} aria-label="New page" onClose={() => setClosed(closed + 1)}>
+		<dialog className={styles.dialog} ref={dialog} aria-label={ui.shell.newPage} onClose={() => setClosed(closed + 1)}>
 			<NewPageForm key={closed} {...form} onCancel={() => dialog.current?.close()} />
 		</dialog>
 	);
@@ -46,7 +46,9 @@ function localDate() {
 	return parts.map((part) => String(part).padStart(2, "0")).join("-");
 }
 
-function NewPageForm({ busy, message, models, pages, languages, browsedLanguage, onCreate, onCancel }: FormProps) {
+function NewPageForm({ models, pages, languages, browsedLanguage, onCreate, onCancel }: FormProps) {
+	const create = useMutation({ mutationFn: onCreate });
+	const busy = create.isPending;
 	const kinds = pageKinds(models);
 	const [chosenLanguage, setChosenLanguage] = useState<string>();
 	const [chosenKind, setChosenKind] = useState("");
@@ -71,18 +73,18 @@ function NewPageForm({ busy, message, models, pages, languages, browsedLanguage,
 
 	function submit(event: FormEvent) {
 		event.preventDefault();
-		onCreate(
+		create.mutate(
 			model ? kindDraft(model, language, folder, slug, heading, localDate()) : blankDraft(language, path, heading),
 		);
 	}
 
 	return (
 		<form className={styles.form} onSubmit={submit}>
-			<h1 className={styles.heading}>New page</h1>
+			<h1 className={styles.heading}>{ui.shell.newPage}</h1>
 
 			{languages.length > 1 && (
 				<label className={styles.field}>
-					Language
+					{ui.newPage.language}
 					<select
 						className={styles.control}
 						value={language.code}
@@ -99,25 +101,25 @@ function NewPageForm({ busy, message, models, pages, languages, browsedLanguage,
 
 			{kinds.length > 0 && (
 				<label className={styles.field}>
-					Kind
+					{ui.newPage.kind}
 					<select className={styles.control} value={kind} required onChange={(event) => chooseKind(event.target.value)}>
 						<option value="" disabled>
-							Choose a kind
+							{ui.newPage.chooseKind}
 						</option>
 						{kinds.map((item) => (
 							<option key={item.id} value={item.id}>
 								{kindLabel(item, pages, language)}
 							</option>
 						))}
-						<option value={otherKind}>Other</option>
+						<option value={otherKind}>{ui.newPage.otherKind}</option>
 					</select>
-					{model?.example && <span className={styles.hint}>Like “{model.example}”</span>}
+					{model?.example && <span className={styles.hint}>{ui.like(model.example)}</span>}
 				</label>
 			)}
 
 			{folders.length > 1 && (
 				<label className={styles.field}>
-					Section
+					{ui.newPage.section}
 					<select
 						className={styles.control}
 						value={folder}
@@ -125,7 +127,7 @@ function NewPageForm({ busy, message, models, pages, languages, browsedLanguage,
 						onChange={(event) => setFolder(event.target.value)}
 					>
 						<option value="" disabled>
-							Choose a section
+							{ui.newPage.chooseSection}
 						</option>
 						{folders.map((item) => (
 							<option key={item.path} value={item.path}>
@@ -137,7 +139,7 @@ function NewPageForm({ busy, message, models, pages, languages, browsedLanguage,
 			)}
 
 			<label className={styles.field}>
-				Title
+				{ui.newPage.title}
 				<input
 					className={styles.control}
 					value={heading}
@@ -148,13 +150,13 @@ function NewPageForm({ busy, message, models, pages, languages, browsedLanguage,
 
 			{model && (
 				<label className={styles.field}>
-					Name in the web address
+					{ui.newPage.slug}
 					<input
 						className={styles.control}
 						value={slug}
 						required
 						pattern="[\p{L}\p{N}_][\p{L}\p{N}_.\-]*"
-						title="Use letters, numbers, hyphens and dots"
+						title={ui.newPage.slugRule}
 						onChange={(event) => setCustomSlug(event.target.value)}
 					/>
 				</label>
@@ -162,26 +164,26 @@ function NewPageForm({ busy, message, models, pages, languages, browsedLanguage,
 
 			{kind === otherKind && (
 				<label className={styles.field}>
-					Path inside {language.folder}/
+					{ui.newPage.path(language.folder)}
 					<input
 						className={styles.control}
 						value={path}
 						placeholder={"blog/my-page/index" + language.suffix + ".md"}
 						required
 						pattern=".+[.]md"
-						title="Use a path that ends in .md"
+						title={ui.newPage.pathRule}
 						onChange={(event) => setPath(event.target.value)}
 					/>
 				</label>
 			)}
 
-			{message && <p role="alert">{message}</p>}
+			{create.error && <p role="alert">{create.error.message}</p>}
 			<div className={styles.actions}>
 				<Button type="button" onClick={onCancel}>
-					Cancel
+					{ui.cancel}
 				</Button>
 				<Button primary disabled={busy}>
-					Create draft
+					{ui.newPage.create}
 				</Button>
 			</div>
 		</form>

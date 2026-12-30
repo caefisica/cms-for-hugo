@@ -1,5 +1,6 @@
 import { fullTime } from "./Ago";
 import type { Document } from "./client";
+import { ui } from "./interfaceText";
 import styles from "./RevisionHistory.module.css";
 
 interface Props {
@@ -12,8 +13,10 @@ interface Props {
 export function RevisionHistory({ page, busy, onCompare }: Props) {
 	return (
 		<details className={styles.history}>
-			<summary className={styles.summary}>Revision history ({page.history.length})</summary>
-			<ul className={styles.versions} aria-label="Revision history">
+			<summary className={styles.summary}>
+				{ui.history.heading} ({page.history.length})
+			</summary>
+			<ul className={styles.versions} aria-label={ui.history.heading}>
 				{page.history.map(({ id, created, editors }) => (
 					<li key={id} className={styles.version}>
 						{id === page.draft ? (
@@ -24,7 +27,9 @@ export function RevisionHistory({ page, busy, onCompare }: Props) {
 							</button>
 						)}
 						<small className={styles.detail}>
-							{[id === page.draft && "Current", id === page.live && "Published", ...editors].filter(Boolean).join(" · ")}
+							{[id === page.draft && ui.history.current, id === page.live && ui.history.published, ...editors]
+								.filter(Boolean)
+								.join(" · ")}
 						</small>
 					</li>
 				))}
