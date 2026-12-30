@@ -39,6 +39,15 @@ export function validPagePath(path: string): boolean {
 		path.split("/").every((part) => validName(part));
 }
 
+/** A file under content/ that is neither a page nor a template that creates pages (_content.gotmpl). */
+export function validFilePath(path: string): boolean {
+	return (
+		path.startsWith("content/") &&
+		!/(\.md|\/_content(\.[^/]*)?\.gotmpl)$/i.test(path) &&
+		path.split("/").every((part) => validName(part))
+	);
+}
+
 export function validName(name: string): boolean {
 	return Boolean(name) && !name.startsWith(".") && !/[\\/:\x00-\x1f]/.test(name);
 }
@@ -51,8 +60,8 @@ export function assertKnownRemovals(store: CmsStore, paths: string[]) {
 	for (const { path, attachments } of versions) {
 		const directory = path.slice(0, path.lastIndexOf("/") + 1);
 		for (const id of JSON.parse(attachments)) {
-			const resource = store.resource(id);
-			if (resource) known.add(directory + resource.filename);
+			const filename = store.filename(id);
+			if (filename) known.add(directory + filename);
 		}
 	}
 
@@ -67,16 +76,20 @@ export function materializeStore(store: CmsStore): OutputFile[] {
 		files.set(path, { path, content });
 	}
 
+	const attached = new Set<string>();
 	for (const page of store.list()) {
 		if (!page.live) continue;
 		if (!validPagePath(page.path)) throw new Error("Invalid page path " + page.path);
 		const revision = store.version(page.id, page.live)!;
 		add(page.path, revision.source);
 
+		const directory = page.path.slice(0, page.path.lastIndexOf("/") + 1);
 		for (const id of revision.attachments) {
+			// Two pages in one folder can share an upload.
+			if (attached.has(directory + id)) continue;
+			attached.add(directory + id);
 			const resource = store.resource(id);
 			if (!resource || !validName(resource.filename)) throw new Error("Invalid page resource");
-			const directory = page.path.slice(0, page.path.lastIndexOf("/") + 1);
 			add(directory + resource.filename, new Uint8Array(resource.data));
 		}
 	}

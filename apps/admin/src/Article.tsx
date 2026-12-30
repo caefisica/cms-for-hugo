@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
-import { request, type Document, type Resource } from "./client";
+import { request, uploadFile, type Document } from "./client";
 import { articleQuery, libraryQuery } from "./queries";
 import { Compare } from "./Compare";
 import { GitReview } from "./GitReview";
@@ -107,11 +107,24 @@ export function Article({ initial }: { initial: Document }) {
 		return () => window.clearTimeout(timer);
 	}, [draft, dirty, busy, revision, message]);
 
+	/** Attach the file and return its name, or nothing if the person keeps the file with that name. */
 	async function upload(file: File) {
-		const form = new FormData();
-		form.set("file", file);
-		const resource = await request<Resource>("resources", "POST", form);
-		setDraft({ ...draft, resources: [...draft.resources.filter((item) => item.filename !== file.name), resource] });
+		const name = file.name.normalize("NFC");
+		const taken = draft.siteFiles.includes(name) || draft.resources.some(({ filename }) => filename === name);
+		if (taken && !confirm(`This page already has ${name}. Replace it?`)) return;
+
+		setBusy(true);
+		try {
+			const resource = await uploadFile(file);
+			setDraft((draft) => ({
+				...draft,
+				resources: [...draft.resources.filter(({ filename }) => filename !== resource.filename), resource],
+			}));
+			setMessage("");
+			return resource.filename;
+		} finally {
+			setBusy(false);
+		}
 	}
 
 	return (
@@ -142,7 +155,7 @@ export function Article({ initial }: { initial: Document }) {
 				}}
 				onAction={(action) => run(() => update(action))}
 				onRestore={(id) => run(() => compare(id))}
-				onUpload={(file) => run(() => upload(file))}
+				onUpload={upload}
 			/>
 			{revision && draft && (
 				<Compare

@@ -24,6 +24,7 @@ test("sync pins reads to a commit and requires three-way review before publicati
 		if (url.endsWith("/compare/initial...second"))
 			return Response.json({ status: "ahead", files: [{ filename: path, status: "modified" }] });
 		if (url.endsWith("/contents/" + path + "?ref=second")) return new Response("Incoming");
+		if (url.includes("/git/trees/")) return Response.json({ tree: [], truncated: false });
 		throw new Error(url);
 	});
 	const api = createCmsApi(store, {

@@ -9,7 +9,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import { Button } from "./Button";
-import { status, type Document } from "./client";
+import { status, type Document, type Resource } from "./client";
 import { useQuery } from "@tanstack/react-query";
 import { modelsQuery } from "./queries";
 
@@ -33,7 +33,8 @@ interface Props extends PublishProps {
 	onBack(): void;
 	message: string;
 	onChange(doc: Document): void;
-	onUpload(file: File): void;
+	/** Attach a file and return its name, or nothing if the person cancels. */
+	onUpload(file: File): Promise<string | undefined>;
 }
 
 export function Editor({ page, draft, onBack, message, busy, dirty, onAction, onRestore, onChange, onUpload }: Props) {
@@ -51,6 +52,29 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 	const model = models.data?.find(({ id }) => id === draft.model);
 	const source = sourceMode || !meta;
 	const update = (text: string) => onChange({ ...draft, source: text });
+	const files = [...new Set([...draft.resources.map(({ filename }) => filename), ...draft.siteFiles])];
+
+	/** Link a file after the cursor's line. An upload is attached to the page as well. */
+	function insertFile(filename: string, upload?: Resource) {
+		if (!meta) return;
+		const attached = draft.resources.find((item) => item.filename === filename);
+		const replaces = upload && attached?.id !== upload.id && files.includes(filename);
+		if (replaces && !confirm(`This page already has ${filename}. Replace it?`)) return;
+
+		const link = /\.(png|jpe?g|gif|webp|avif)$/i.test(filename) ? "![Image]" : "[Download]";
+		const encoded = filename.split("/").map(encodeURIComponent).join("/");
+		const path = encoded.replaceAll(")", "%29").replaceAll("(", "%28");
+		const text = meta.body.replaceAll("\r\n", "\n");
+		const cursor = canvas.current?.cursor() ?? text.length;
+		const { from, to, insert } = placeBlock(text, cursor, cursor, link + "(" + path + ")");
+
+		onChange({
+			...draft,
+			source: meta.writeBody(text.slice(0, from) + insert + (text.slice(to) || "\n")),
+			resources: upload ? [...draft.resources.filter((item) => item.filename !== filename), upload] : draft.resources,
+		});
+		setMedia(false);
+	}
 
 	// Pages like this one hold only fields, so the form takes the place of the body.
 	const formOnly = !source && !writing && model?.hasBody === false && !meta.body.trim();
@@ -86,7 +110,9 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 									</Button>
 								)}
 								{!source && !formOnly && /\/_?index\.md$/.test(draft.path) && (
-									<Button disabled={busy} aria-expanded={media} onClick={() => setMedia(!media)}>Insert media</Button>
+									<Button disabled={busy} aria-expanded={media} onClick={() => setMedia(!media)}>
+										Insert media
+									</Button>
 								)}
 								<Button aria-expanded={settings} onClick={() => setSettings(!settings)}>
 									<SlidersHorizontal size={17} />
@@ -100,26 +126,7 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 							<Preview draft={draft} />
 						) : (
 							<>
-								{media && meta && !busy && (
-									<Media
-										insert={(file) => {
-											const existing = draft.resources.find((item) => item.filename === file.filename);
-											if (existing && existing.id !== file.id && !confirm("Replace the attached file?")) return;
-											const link = /\.(png|jpe?g|gif|webp|avif)$/i.test(file.filename) ? "![Image]" : "[Download]";
-											const path = encodeURIComponent(file.filename).replaceAll(")", "%29").replaceAll("(", "%28");
-											const text = meta.body.replaceAll("\r\n", "\n");
-											const cursor = canvas.current?.cursor() ?? text.length;
-											const { from, to, insert } = placeBlock(text, cursor, cursor, link + "(" + path + ")");
-											const body = text.slice(0, from) + insert + (text.slice(to) || "\n");
-											onChange({
-												...draft,
-												source: meta.writeBody(body),
-												resources: [...draft.resources.filter((item) => item.filename !== file.filename), file],
-											});
-											setMedia(false);
-										}}
-									/>
-								)}
+								{media && meta && !busy && <Media siteFiles={draft.siteFiles} insert={insertFile} />}
 								{source ? (
 									<>
 										{!meta && <p>Editing source directly. Writing mode requires valid YAML or TOML front matter.</p>}
@@ -158,8 +165,9 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 											<WritingCanvas
 												ref={canvas}
 												body={meta.body}
-												files={draft.resources.map((file) => file.filename)}
+												files={files}
 												busy={busy}
+												onUpload={onUpload}
 												onChange={(text) => update(meta.writeBody(text))}
 											/>
 										)}

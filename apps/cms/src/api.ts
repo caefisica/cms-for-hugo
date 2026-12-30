@@ -1,10 +1,11 @@
 import { metadata, parameters } from "./metadata.js";
 import { modelId, pageModels } from "./models.js";
+import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js";
 import { publicationQueue } from "./schedule.js";
 import { shortcodeModels } from "./shortcodes.js";
 import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
-import { ExternalEditConflict, validName, validPagePath } from "./export-plan.js";
+import { ExternalEditConflict, validFilePath, validName, validPagePath } from "./export-plan.js";
 import type { GitHubPublishOptions, GitHubPublishResult } from "./github.js";
 import type { ImportedHugoEntry } from "./engine.js";
 import { CmsStore, type Page, type Revision } from "./store.js";
@@ -55,7 +56,7 @@ function pageModel(path: string, source: string) {
 }
 
 function document(store: CmsStore, page: Page, revision: Revision) {
-	const resources = revision.attachments.map((id) => ({ id, filename: store.resource(id)!.filename }));
+	const resources = revision.attachments.map((id) => ({ id, filename: store.filename(id)! }));
 	return {
 		...page,
 		...metadata(revision.source),
@@ -65,20 +66,13 @@ function document(store: CmsStore, page: Page, revision: Revision) {
 		source: revision.source,
 		model: pageModel(page.path, revision.source),
 		resources,
+		siteFiles: siteFiles(store, page),
 		history: store.history(page.id),
 	};
 }
 
-function validResources(store: CmsStore, path: string, ids: unknown): ids is string[] {
-	if (!Array.isArray(ids)) return false;
-	if (ids.length && !/\/_?index\.md$/.test(path)) return false;
-	const names = new Set<string>();
-	for (const id of ids) {
-		const file = typeof id === "string" && store.resource(id);
-		if (!file || names.has(file.filename)) return false;
-		names.add(file.filename);
-	}
-	return true;
+function isIdList(ids: unknown): ids is string[] {
+	return Array.isArray(ids) && ids.every((id) => typeof id === "string");
 }
 
 export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
@@ -130,7 +124,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	api.post("/pages/:id/preview", async (c) => {
 		const page = store.page(c.req.param("id"));
 		const { source, attachments } = await c.req.json();
-		if (!page || typeof source !== "string" || !validResources(store, page.path, attachments))
+		if (!page || typeof source !== "string" || !isIdList(attachments) || attachmentProblem(store, page, attachments))
 			return apiError("VALIDATION", "Invalid draft", 400);
 		if (!runtime.preview) return data(null);
 		return data(
@@ -194,9 +188,11 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		const page = store.page(c.req.param("id")!);
 		if (!page) return apiError("NOT_FOUND", "Page not found", 404);
 		if (draft !== page.draft) return apiError("STALE", "Draft changed. Reload before saving.", 409);
-		if (typeof source !== "string" || !validResources(store, page.path, attachments)) {
-			return apiError("VALIDATION", "Check the Markdown and bundle resources.", 400);
+		if (typeof source !== "string" || !isIdList(attachments)) {
+			return apiError("VALIDATION", "Send the Markdown source and a list of attachment IDs.", 400);
 		}
+		const problem = attachmentProblem(store, page, attachments);
+		if (problem) return apiError("VALIDATION", problem, 400);
 		const saved = store.save(page, source, attachments, autosave === true);
 		queue.cancel(page.id);
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
@@ -281,11 +277,18 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.post("/resources", async (c) => {
+		const tooLarge = () => apiError("TOO_LARGE", `Files can be up to ${MAX_UPLOAD_BYTES / 1e6} MB.`, 413);
+		// The form adds under 100 kB around the file. Refuse a larger request before it fills the memory.
+		if (Number(c.req.header("Content-Length")) > MAX_UPLOAD_BYTES + 100_000) return tooLarge();
+
 		const file = (await c.req.formData()).get("file");
-		if (!(file instanceof File) || !validName(file.name) || file.name.endsWith(".md")) {
-			return apiError("VALIDATION", "Choose a bundle resource with a valid filename.", 400);
+		if (!(file instanceof File) || !validName(file.name) || !validFilePath("content/" + file.name)) {
+			const message = "Choose a file that is not a page or a template and has no / \\ or : in its name.";
+			return apiError("VALIDATION", message, 400);
 		}
-		return data(store.upload(file.name, new Uint8Array(await file.arrayBuffer())), 201);
+		if (file.size > MAX_UPLOAD_BYTES) return tooLarge();
+		// macOS can send "ó" as two characters, which Git and Hugo treat as another name.
+		return data(store.upload(file.name.normalize("NFC"), new Uint8Array(await file.arrayBuffer())), 201);
 	});
 
 	if (runtime.importHugo)

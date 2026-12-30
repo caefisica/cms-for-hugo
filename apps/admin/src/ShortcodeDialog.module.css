@@ -20,6 +20,12 @@
 	gap: 18px;
 }
 
+.fileField {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+}
+
 .choices {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));

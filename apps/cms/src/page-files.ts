@@ -1,0 +1,58 @@
+import type { CmsStore, Page } from "./store.js";
+
+/** Leaves room for the other columns in a Durable Object row, which holds at most 8 MB. */
+export const MAX_UPLOAD_BYTES = 7_500_000;
+
+const INDEX_PAGE = /\/_?index\.md$/;
+
+export function pageFolder(path: string) {
+	return path.slice(0, path.lastIndexOf("/") + 1);
+}
+
+/** Hugo gives a file to the closest folder above it that has an index page. */
+function ownerFolder(file: string, bundles: Set<string>) {
+	let folder = pageFolder(file);
+	while (folder && !bundles.has(folder)) folder = pageFolder(folder.slice(0, -1));
+	return folder;
+}
+
+/** The files in Git that belong to the page's folder, without the ones the CMS published for this page. */
+export function siteFiles(store: CmsStore, page: Page) {
+	const folder = pageFolder(page.path);
+	const paths = store.list().map(({ path }) => path);
+	const bundles = new Set(paths.filter((path) => INDEX_PAGE.test(path)).map(pageFolder)).add(folder);
+
+	const published = page.live ? store.version(page.id, page.live)!.attachments : [];
+	const managed = new Set(published.map((id) => folder + store.filename(id)!));
+
+	return store
+		.gitFiles()
+		.map(({ path }) => path)
+		.filter((path) => path.startsWith(folder) && ownerFolder(path, bundles) === folder && !managed.has(path))
+		.map((path) => path.slice(folder.length));
+}
+
+/** Explain why these uploads cannot be saved with the page. */
+export function attachmentProblem(store: CmsStore, page: Page, ids: string[]) {
+	const uploads = new Map<string, string>();
+	for (const id of ids) {
+		const filename = store.filename(id);
+		if (!filename) return "An attached file is missing. Upload it again.";
+		if (uploads.has(filename)) return `This page has two files named ${filename}. Remove one.`;
+		uploads.set(filename, id);
+	}
+	if (!uploads.size) return;
+
+	const folder = pageFolder(page.path);
+	for (const other of store.list()) {
+		if (other.id === page.id || pageFolder(other.path) !== folder) continue;
+		for (const revision of new Set([other.draft, other.live])) {
+			if (!revision) continue;
+			for (const id of store.version(other.id, revision)!.attachments) {
+				const filename = store.filename(id)!;
+				if (uploads.has(filename) && uploads.get(filename) !== id)
+					return `${other.path} already has another file named ${filename}. Rename yours and upload it again.`;
+			}
+		}
+	}
+}

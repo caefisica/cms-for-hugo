@@ -21,7 +21,8 @@ repository root. Vendor any theme modules it needs.
 
 **Import from Hugo** starts with the private inventory bundled with the
 Worker. The build allows up to 24 MiB of inventory JSON. Later imports
-read changed Markdown from GitHub. A comparison with 300 or more files,
+read changed Markdown from GitHub. Every import also lists the other files
+under `content/`, without downloading them. A comparison with 300 or more files,
 divergent history or a moving head stops the import. Layouts, configuration
 and theme assets still require a deployment.
 

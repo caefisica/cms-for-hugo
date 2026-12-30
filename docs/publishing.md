@@ -29,9 +29,18 @@ shortcode that wraps text. Put the cursor in a shortcode's opening tag to edit
 its values in the same form.
 
 **Blocks** edits Markdown sections. Use **Source** for nested front matter.
-**Insert media** adds an upload to a page bundle (`index.md` or `_index.md`)
-and links it after the line with the cursor. The editor saves a draft after five seconds
-of inactivity. Reloading the tab offers to recover unsaved changes.
+**Insert media** links a file after the line with the cursor. Choose an upload or
+a file that the site already has in the page's folder. It works on pages named
+`index.md` or `_index.md`, because Hugo only resolves such links there.
+
+**Page settings** lists the page's files and adds new ones, up to 7.5 MB each.
+They are published to the page's folder. A page such as `lesson.md` shares its
+folder with other pages, so two of them cannot have different uploads with one
+name. The form of a shortcode that takes a file can upload it too. An upload
+replaces the site's file with the same name, after a confirmation. If you
+publish it and remove it later, the site has neither file; Git keeps both.
+
+The editor saves a draft after five seconds of inactivity. Reloading the tab offers to recover unsaved changes.
 Review recovered text before saving if the stored revision has changed.
 
 **Preview** runs Hugo on a temporary local copy. The sandbox blocks scripts
@@ -93,15 +102,16 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
   enter the CMS as live revisions. Hugo still applies front matter such as
   `draft`. Existing sibling assets stay in place.
 - `GET /pages` lists paths and revision IDs. `GET /pages/:id` returns source,
-  resources and history. Add `?revision=ID` to read an older version.
+  resources and history. Add `?revision=ID` to read an older version. `siteFiles`
+  names the other files in the page's folder, as of the last sync or publication.
 - `GET /models` describes each kind of published page: its folders, fields,
   field types and repeated values. A page's `model` names the kind it belongs to.
 - `GET /shortcodes` describes each shortcode in published pages: its parameters,
   whether it wraps text, and how often it is used.
 - `POST /pages` creates a draft from `path` and `source`. Include the
   `content/` prefix and full filename, such as `content/blog/item/index.md`.
-- `POST /resources` takes a multipart `file`. Include its ID in the list of
-  `attachments` when saving a bundle.
+- `POST /resources` takes a multipart `file` of up to 7.5 MB, or returns HTTP 413.
+  Include its ID in the list of `attachments` when saving a page.
 - `PUT /pages/:id` saves `source`, `attachments` and the current `draft` ID.
   Set `autosave` to `true` to replace the temporary draft on the next save.
   Manual saves and published versions stay in history. A stale draft returns HTTP 409.
@@ -116,6 +126,9 @@ export compares the manifest with the target before writing. If a managed file
 changed or disappeared outside the CMS, the API returns status 409 with
 `EXTERNAL_EDIT_CONFLICT` and does not overwrite the file. Restore the file or
 reconcile it intentionally before exporting again.
+
+An upload can replace a file that the CMS did not write. The CMS keeps the Git ID
+of each file under `content/` and refuses the export if the file changed since.
 
 ## GitHub target
 

@@ -1,0 +1,37 @@
+.files {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+	overflow-wrap: anywhere;
+}
+
+.file {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.name {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-width: 0;
+}
+
+.summary {
+	padding: 12px 0;
+	font-weight: 550;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}

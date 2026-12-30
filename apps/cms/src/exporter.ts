@@ -2,6 +2,7 @@ import { lstatSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { dirname, join } from "node:path";
 import { hashContent, parseExportManifest, type ExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
 import { ExternalEditConflict, assertKnownRemovals, assertManifestUnchanged, MANIFEST_PATH, materializeStore, staleOutputPaths } from "./export-plan.js";
+import { gitBlobSha } from "./site-files.js";
 import type { CmsStore } from "./store.js";
 
 function readIfExists(path: string): Uint8Array | undefined {
@@ -53,6 +54,7 @@ export function exportStoreToHugo(store: CmsStore, targetDir: string): OutputFil
 	if (previousManifest) assertManifestUnchanged(previousManifest, readManifestFiles(targetDir, previousManifest));
 	const files = materializeStore(store);
 	assertKnownRemovals(store, staleOutputPaths(previousManifest, files));
+	const siteFiles = new Map(store.gitFiles().map(({ path, sha }) => [path, sha]));
 	for (const file of files) {
 		let current = targetDir;
 		for (const part of file.path.split("/")) {
@@ -63,7 +65,9 @@ export function exportStoreToHugo(store: CmsStore, targetDir: string): OutputFil
 		}
 		if (file.path === MANIFEST_PATH || previousManifest?.files[file.path]) continue;
 		const existing = readIfExists(current);
-		if (existing && hashContent(existing) !== hashContent(file.content)) throw new ExternalEditConflict([file.path], []);
+		if (!existing || hashContent(existing) === hashContent(file.content)) continue;
+		// The editor saw this version of the file in the page's folder and chose to replace it.
+		if (siteFiles.get(file.path) !== gitBlobSha(existing)) throw new ExternalEditConflict([file.path], []);
 	}
 
 	writeFiles(targetDir, files);

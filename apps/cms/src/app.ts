@@ -9,6 +9,8 @@ import { createCmsApi, type CmsRuntime } from "./api.js";
 import { assertHugoTargetClean, exportStoreToHugo } from "./exporter.js";
 import { publishStoreToGitHub } from "./github.js";
 import { createNodeCmsStore } from "./node-store.js";
+import { readSiteFiles } from "./site-files.js";
+import type { CmsStore } from "./store.js";
 
 export interface CmsAppOptions {
 	databasePath: string;
@@ -19,14 +21,21 @@ export interface CmsAppOptions {
 
 export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
 	const engine = localEngine(hugoSiteDir);
+
+	function exportPublished(store: CmsStore) {
+		const files = exportStoreToHugo(store, hugoSiteDir);
+		store.setGitFiles(readSiteFiles(hugoSiteDir));
+		return files;
+	}
+
 	return {
 		preview: engine.preview,
 		assertPublishReady: () => assertHugoTargetClean(hugoSiteDir),
-		exportPublished: (store) => exportStoreToHugo(store, hugoSiteDir),
+		exportPublished,
 		importHugo: async (store) => {
 			assertHugoTargetClean(hugoSiteDir);
 			const pages = await engine.importHugo(store);
-			exportStoreToHugo(store, hugoSiteDir);
+			exportPublished(store);
 			return pages;
 		},
 		publishGitHub: (store, input) =>

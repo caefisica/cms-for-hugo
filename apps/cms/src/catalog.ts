@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { validPagePath } from "./export-plan.js";
-import { currentCommit, readChanges, type GitHubApiPublishOptions } from "./github-api.js";
+import { currentCommit, readChanges, readSiteFiles, type GitHubApiPublishOptions } from "./github-api.js";
 import type { CmsStore } from "./store.js";
 
 interface Catalog {
@@ -23,7 +23,11 @@ export async function importCatalog(store: CmsStore, catalog: Catalog, options: 
 	const before = store.head(target);
 	const head = await currentCommit(options);
 	if (!head) throw new Error("The GitHub branch is unavailable.");
-	if (head === before) return [];
+	if (head === before) {
+		// A workspace from before the CMS listed files is up to date but has none.
+		if (!store.gitFiles().length) store.setGitFiles(await readSiteFiles(options, head));
+		return [];
+	}
 
 	const changes = before ? new Map<string, string | null>() : snapshot(catalog);
 	const base = before ?? catalog.commit;
@@ -32,6 +36,8 @@ export async function importCatalog(store: CmsStore, catalog: Catalog, options: 
 		for (const [path, source] of delta) changes.set(path, source);
 		if ((await currentCommit(options)) !== head) throw new Error("GitHub changed during sync. Try again.");
 	}
+	const files = await readSiteFiles(options, head);
 	store.sync(target, before, head, changes);
+	store.setGitFiles(files);
 	return [...changes.keys()].map((path) => ({ path }));
 }
