@@ -13,12 +13,12 @@ browser. Select up to 20 pages to publish or unpublish in one export.
 **Blocks** edits Markdown sections. Use **Source** for nested front matter
 or complex shortcodes. **Media** inserts uploads into a page bundle
 (`index.md` or `_index.md`). The editor saves a draft after five seconds
-of inactivity. Reloading the tab offers to recover unsaved changes when
-the underlying revision still matches.
+of inactivity. Reloading the tab offers to recover unsaved changes.
+Review recovered text before saving if the stored revision has changed.
 
 **Preview** runs Hugo on a temporary local copy. The sandbox blocks scripts
-and external assets. The Worker shows Markdown and uploaded images without
-running the Hugo theme or shortcodes.
+and external assets. The [Worker preview](cloudflare.md#hugo-discovery-and-markdown-preview)
+shows the reason when a layout falls back to Markdown.
 
 **Schedule publication** queues the saved revision in your local time.
 A new save or manual publication cancels the schedule. Local servers pick

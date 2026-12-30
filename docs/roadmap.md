@@ -36,12 +36,13 @@ Each row counts the first error on a page. Fixing it can expose another.
 
 | First blocker | Pages |
 | --- | ---: |
-| Shortcode argument syntax | 276 |
-| Missing `in` in the base template | 134 |
-| Missing `strings` namespace in the SVG shortcode | 106 |
+| Missing global `page` in the stylesheet partial | 281 |
+| Missing `strings` namespace in the SVG shortcode | 145 |
 | Non-standalone shortcode | 62 |
+| Nested or unmatched details block | 59 |
 | Missing `emojify` in the section and blog templates | 66 |
-| Other template and syntax errors | 31 |
+| Invalid shortcode argument | 29 |
+| Other template and syntax errors | 33 |
 
 Start with one ordinary article and its shared base template. Trace its
 partials, functions and assets until the result matches Hugo. Then cover
@@ -53,7 +54,7 @@ Run from the repository root with a clean checkout of the site.
 
 ```sh
 HUGO_SITE_DIR=/path/to/site bun run build:cloudflare
-(cd apps/cloudflare/test && node coverage.mjs) > /tmp/hugo-coverage.json
+(cd apps/cloudflare/test && node coverage.mjs) > "$TMPDIR/hugo-coverage.json"
 ```
 
 The report groups paths by the first rendering error. It contains private
@@ -100,3 +101,28 @@ and recovery evidence to the release. Switch the publishing target only with
 the site owner's approval. After cutover, verify a real edit and monitor the
 build and Worker logs. Revert to the last known good deployment and Git
 revision if the checks fail.
+
+### Local measurements
+
+After building the Worker with the site inventory, run the browser benchmark
+from the repository root with `CHROME_PATH` set to a Chromium executable.
+
+```sh
+(cd apps/cloudflare/test && node measure.mjs)
+```
+
+The benchmark starts an isolated local Worker, enrolls a virtual passkey
+and creates drafts from the inventory. It measures 30 sign-ins with a page
+reload and 30 without. Article, save and preview timings cover API round
+trips. A page reload does not restart the Worker. Keep production cold
+starts, CPU and billing separate from these local results.
+
+### Monthly cost scenario
+
+Assume 200,000 Worker requests averaging 100 ms of Worker CPU, 200,000
+Durable Object calls, 110,000 GB-s of duration, 100 million row reads,
+two million row writes and 2 GB-month of SQL storage. That fits the existing
+paid plan with no incremental compute or storage charge if the account has
+those allowances available. Check shared usage and logs before rollout.
+See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/)
+and [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).

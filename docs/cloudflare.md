@@ -19,12 +19,21 @@ to a clean Git checkout of that branch. Without this directory the build
 omits the import inventory. The site must have its Hugo project at the
 repository root. Vendor any theme modules it needs.
 
-**Import from Hugo** reads the private inventory bundled with the Worker.
-The build allows up to 24 MiB of inventory JSON. If the publishing branch
-has moved, run the deployment workflow again before importing.
+**Import from Hugo** starts with the private inventory bundled with the
+Worker. The build allows up to 24 MiB of inventory JSON. Later imports
+read changed Markdown from GitHub. A comparison with 300 or more files,
+divergent history or a moving head stops the import. Layouts, configuration
+and theme assets still require a deployment.
 
-The Worker uses Go WebAssembly for Goldmark, standalone shortcodes with
-named arguments, page and list templates, base layouts and partials.
+Open **Review Git changes** on a conflicting page to compare the common
+base, your draft and the Git version. Save any unsaved typing first.
+Choose **Keep draft** or **Use Git version**. A deletion keeps the old
+draft unpublished. A rename imports the new path and preserves the old
+path for review. Resolving a conflict leaves Git untouched.
+
+The Worker uses Go WebAssembly for Goldmark, positional and named
+shortcodes, paired Markdown blocks, page and list templates, base layouts
+and partials.
 The source limit is 1 MiB per preview. The sandbox blocks scripts and
 external assets. Unsupported templates fall back to Markdown with a reason.
 Use local Hugo to check the full theme. The [roadmap](roadmap.md) tracks
@@ -98,9 +107,8 @@ behave differently from the local filesystem runtime:
 - Publishing and unpublishing materialize every live revision and commit the
   changed file set to the configured GitHub branch.
 - A repeated publication with the same live revisions creates no commit.
-- Outside edits to managed files on the branch stop publication with
-  `EXTERNAL_EDIT_CONFLICT`.
-- The import action is available only on the local server.
+- A newer branch head stops publication until you sync. The exporter
+  also checks managed resources against their recorded hashes.
 
 The GitHub branch is the handoff point. A separate site deployment can build
 that branch with Hugo normally.

@@ -1,0 +1,15 @@
+{
+	"name": "cms-local-measurement",
+	"main": "../../cms/src/cloudflare.ts",
+	"compatibility_date": "2026-12-16",
+	"compatibility_flags": ["nodejs_compat"],
+	"assets": {
+		"directory": "../dist/assets",
+		"binding": "ASSETS",
+		"run_worker_first": true
+	},
+	"durable_objects": {
+		"bindings": [{ "name": "CMS_STORE", "class_name": "CmsStoreDurableObject" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["CmsStoreDurableObject"] }]
+}
