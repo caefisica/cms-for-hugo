@@ -32,7 +32,7 @@ export function PublishBar({ page, busy, dirty, onRestore, onAction }: PublishPr
 					</option>
 				))}
 			</select>
-			{page.live && (
+			{page.live && !page.conflict && (
 				<Button disabled={busy || dirty} onClick={() => onAction("unpublish")}>
 					Unpublish
 				</Button>
@@ -40,7 +40,11 @@ export function PublishBar({ page, busy, dirty, onRestore, onAction }: PublishPr
 			<Button primary={dirty} disabled={(!dirty && !page.autosave) || busy} onClick={() => onAction("save")}>
 				Save draft
 			</Button>
-			<Button primary={!dirty} disabled={busy || dirty || page.live === page.draft} onClick={() => onAction("publish")}>
+			<Button
+				primary={!dirty}
+				disabled={busy || dirty || page.conflict || page.live === page.draft}
+				onClick={() => onAction("publish")}
+			>
 				Publish
 			</Button>
 		</Bar>

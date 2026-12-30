@@ -1,6 +1,15 @@
 import { hashContent, parseExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
 import type { CmsStore } from "./store.js";
-import { ExternalEditConflict, assertKnownRemovals, materializeStore, assertManifestUnchanged, MANIFEST_PATH, staleOutputPaths } from "./export-plan.js";
+import { parameters } from "./metadata.js";
+import {
+	ExternalEditConflict,
+	assertKnownRemovals,
+	materializeStore,
+	assertManifestUnchanged,
+	MANIFEST_PATH,
+	staleOutputPaths,
+	validPagePath,
+} from "./export-plan.js";
 
 export interface GitHubApiPublishOptions {
 	repo: string;
@@ -68,7 +77,8 @@ async function githubResponse(options: GitHubApiPublishOptions, path: string, in
 
 async function githubJson<T>(options: GitHubApiPublishOptions, path: string, init?: RequestInit): Promise<T> {
 	const response = await githubResponse(options, path, init);
-	if (!response.ok) throw new Error(`GitHub ${init?.method ?? "GET"} ${path} failed with ${response.status}: ${await response.text()}`);
+	if (!response.ok)
+		throw new Error(`GitHub ${init?.method ?? "GET"} ${path} failed with ${response.status}: ${await response.text()}`);
 	return (await response.json()) as T;
 }
 
@@ -82,6 +92,38 @@ async function refForBranch(options: GitHubApiPublishOptions, branch: string): P
 export async function currentCommit(options: GitHubApiPublishOptions) {
 	validateTarget(options.repo, options.branch);
 	return (await refForBranch(options, options.branch))?.object.sha;
+}
+
+interface ChangedFile {
+	filename: string;
+	previous_filename?: string;
+	status: string;
+}
+
+export async function readChanges(options: GitHubApiPublishOptions, base: string, head: string) {
+	const comparison = await githubJson<{ status: string; files: ChangedFile[] }>(
+		options,
+		"/compare/" + base + "..." + head,
+	);
+	if (comparison.status !== "ahead" || comparison.files.length >= 300) {
+		throw new Error("Git history changed or the comparison may be incomplete. Refresh the Hugo inventory.");
+	}
+
+	const changes = new Map<string, string | null>();
+	for (const file of comparison.files) {
+		if (file.previous_filename && validPagePath(file.previous_filename)) changes.set(file.previous_filename, null);
+	}
+	for (const file of comparison.files) {
+		if (!validPagePath(file.filename)) continue;
+		if (file.status === "removed") {
+			changes.set(file.filename, null);
+			continue;
+		}
+		const bytes = await readGitHubFile({ ...options, branch: head }, file.filename);
+		if (!bytes) throw new Error("Could not read " + file.filename + " at the selected commit.");
+		changes.set(file.filename, new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
+	}
+	return changes;
 }
 
 async function ensureBranch(options: GitHubApiPublishOptions): Promise<string> {
@@ -129,30 +171,62 @@ async function createBlob(options: GitHubApiPublishOptions, file: OutputFile): P
 	return blob.sha;
 }
 
-export async function publishFilesToGitHub(store: CmsStore, options: GitHubApiPublishOptions): Promise<GitHubApiPublishResult> {
+export async function publishFilesToGitHub(
+	store: CmsStore,
+	options: GitHubApiPublishOptions,
+): Promise<GitHubApiPublishResult> {
 	const files = materializeStore(store);
 	validateTarget(options.repo, options.branch);
-	const branchSha = await ensureBranch(options);
+	const target = options.repo + ":" + options.branch;
+	const synced = store.head(target);
+	const branchSha = synced ? await currentCommit(options) : await ensureBranch(options);
+	if (!branchSha || (synced && synced !== branchSha)) throw new Error("Sync Git changes before publishing.");
 	const manifestBytes = await readGitHubFile(options, MANIFEST_PATH);
 	const previousManifest = manifestBytes ? parseExportManifest(decoder.decode(manifestBytes)) : null;
-	if (previousManifest) {
-		assertManifestUnchanged(previousManifest, await readManagedFiles(options, Object.keys(previousManifest.files)));
+	const baseline = previousManifest ?? { version: 1 as const, mappingVersion: 1, files: {} as Record<string, string> };
+	const verify = new Set(Object.keys(baseline.files));
+	if (synced) {
+		for (const { path, hash } of store.gitPages()) {
+			verify.delete(path);
+			if (hash === null) delete baseline.files[path];
+			else baseline.files[path] = hash;
+		}
+	}
+	if (verify.size) {
+		const files = Object.fromEntries([...verify].map((path) => [path, baseline.files[path]]));
+		assertManifestUnchanged({ ...baseline, files }, await readManagedFiles(options, [...verify]));
 	}
 
-	const deletedPaths = staleOutputPaths(previousManifest, files);
+	const deletedPaths = staleOutputPaths(baseline, files);
 	assertKnownRemovals(store, deletedPaths);
 	for (const file of files) {
-		if (file.path === MANIFEST_PATH || previousManifest?.files[file.path]) continue;
+		if (file.path === MANIFEST_PATH || baseline.files[file.path]) continue;
 		const existing = await readGitHubFile(options, file.path);
-		if (existing && hashContent(existing) !== hashContent(file.content)) throw new ExternalEditConflict([file.path], []);
+		if (existing && hashContent(existing) !== hashContent(file.content))
+			throw new ExternalEditConflict([file.path], []);
 	}
 	const changedContentFiles = files.filter(
-		(file) => file.path !== MANIFEST_PATH && previousManifest?.files[file.path] !== hashContent(file.content),
+		(file) => file.path !== MANIFEST_PATH && baseline.files[file.path] !== hashContent(file.content),
 	);
 	if (changedContentFiles.length === 0 && deletedPaths.length === 0) {
-		return { repo: options.repo, branch: options.branch, commit: null, files: files.map((file) => file.path), changed: false };
+		return {
+			repo: options.repo,
+			branch: options.branch,
+			commit: null,
+			files: files.map((file) => file.path),
+			changed: false,
+		};
 	}
 	const changedFiles = files.filter((file) => file.path === MANIFEST_PATH || changedContentFiles.includes(file));
+	const changes = new Map<string, string | null>();
+	if (synced) {
+		for (const file of changedContentFiles) {
+			if (!validPagePath(file.path) || typeof file.content !== "string") continue;
+			JSON.stringify(parameters(file.content));
+			changes.set(file.path, file.content);
+		}
+		for (const path of deletedPaths) if (validPagePath(path)) changes.set(path, null);
+	}
 
 	const tree: Array<Record<string, unknown>> = [];
 	for (const file of changedFiles) {
@@ -184,5 +258,12 @@ export async function publishFilesToGitHub(store: CmsStore, options: GitHubApiPu
 		body: JSON.stringify({ sha: commit.sha, force: false }),
 	});
 
-	return { repo: options.repo, branch: options.branch, commit: commit.sha, files: files.map((file) => file.path), changed: true };
+	if (synced) store.sync(target, synced, commit.sha, changes);
+	return {
+		repo: options.repo,
+		branch: options.branch,
+		commit: commit.sha,
+		files: files.map((file) => file.path),
+		changed: true,
+	};
 }

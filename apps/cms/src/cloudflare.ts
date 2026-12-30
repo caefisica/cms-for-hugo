@@ -5,7 +5,7 @@ import { protectAdmin } from "./auth.js";
 import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime, type GitHubTargetRequest } from "./api.js";
-import { currentCommit, publishFilesToGitHub } from "./github-api.js";
+import { publishFilesToGitHub } from "./github-api.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
 
 interface Env {
@@ -53,7 +53,7 @@ class DurableSqlDatabase implements SqlDatabase {
 	}
 }
 
-function createCloudflareRuntime(env: Env): CmsRuntime {
+function createCloudflareRuntime(env: Env, workspace: CmsStore): CmsRuntime {
 	const catalog = inventory;
 	function target(input: GitHubTargetRequest = {}) {
 		const repo = input.repo ?? env.CMS_FOR_HUGO_GITHUB_REPO;
@@ -69,8 +69,8 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 	}
 
 	return {
-		preview: workerPreview,
-		importHugo: catalog ? async (store) => importCatalog(store, catalog, await currentCommit(target())) : undefined,
+		preview: (path, source, files) => workerPreview(path, source, files, workspace),
+		importHugo: catalog ? (store) => importCatalog(store, catalog, target()) : undefined,
 		assertPublishReady: () => {
 			target();
 		},
@@ -91,7 +91,7 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		const store = new CmsStore(new DurableSqlDatabase(ctx.storage));
-		const api = createCmsApi(store, { ...createCloudflareRuntime(env), setAlarm: (due) => ctx.storage.setAlarm(due) });
+		const api = createCmsApi(store, { ...createCloudflareRuntime(env, store), setAlarm: (due) => ctx.storage.setAlarm(due) });
 		this.wake = api.wake;
 		const origin = env.CMS_ADMIN_ORIGIN ?? "https://cms-for-hugo.caefisica.workers.dev";
 		this.app = protectAdmin(api, store.db, origin, env.CMS_ADMIN_PASSWORD);

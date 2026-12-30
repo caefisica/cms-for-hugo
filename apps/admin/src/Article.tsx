@@ -4,6 +4,7 @@ import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { request, type Document, type Resource } from "./client";
 import { articleQuery, libraryQuery } from "./queries";
 import { Compare } from "./Compare";
+import { GitReview } from "./GitReview";
 import { Editor } from "./Editor";
 import type { Action } from "./PublishBar";
 
@@ -45,8 +46,16 @@ export function Article({ initial }: { initial: Document }) {
 		const cached = sessionStorage.getItem(key);
 		if (!cached) return;
 		const recovered = JSON.parse(cached) as Document;
-		if (recovered.draft === initial.draft && confirm("Recover the changes from this tab?")) {
+		if (
+			confirm(
+				recovered.draft === initial.draft
+					? "Recover the changes from this tab?"
+					: "Open this tab’s earlier work for review?",
+			)
+		) {
 			setDraft({ ...initial, source: recovered.source, resources: recovered.resources });
+			if (recovered.draft !== initial.draft)
+				setMessage("Review the recovered text before saving over the latest draft.");
 		} else sessionStorage.removeItem(key);
 	}, [key, initial]);
 
@@ -106,7 +115,20 @@ export function Article({ initial }: { initial: Document }) {
 	}
 
 	return (
-		<>
+		<div>
+			{page.conflict && (
+				<GitReview
+					page={page}
+					busy={busy || dirty}
+					onResolve={(choice) =>
+						run(async () => {
+							const token = { draft: page.draft, live: page.live, choice };
+							load(await request<Document>("pages/" + page.id + "/resolve", "POST", token));
+							setMessage("Git changes reviewed");
+						})
+					}
+				/>
+			)}
 			<Editor
 				page={page}
 				draft={draft}
@@ -134,6 +156,6 @@ export function Article({ initial }: { initial: Document }) {
 					}}
 				/>
 			)}
-		</>
+		</div>
 	);
 }

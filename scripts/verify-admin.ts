@@ -4,6 +4,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { createCmsApp } from "../apps/cms/src/app";
+import { createNodeCmsStore } from "../apps/cms/src/node-store";
 
 const site = mkdtempSync(join(tmpdir(), "verify-editor-"));
 cpSync("fixtures/basic-site", site, { recursive: true });
@@ -14,8 +15,9 @@ const server = Bun.serve({
 	fetch: (request) => app.fetch(request),
 });
 const origin = "http://localhost:" + server.port;
+const databasePath = join(site, "editor.sqlite");
 const app = createCmsApp({
-	databasePath: ":memory:",
+	databasePath,
 	hugoSiteDir: site,
 	access: { origin, secret },
 });
@@ -145,6 +147,21 @@ try {
 	await client.send("WebAuthn.addVirtualAuthenticator", { options });
 	await enroll(recovery);
 	assert.equal((await pages()).status(), 200);
+	const store = createNodeCmsStore(databasePath);
+	const path = "content/incoming.md";
+	const original = store.create(path, "Original", true);
+	store.save(original, "Local", []);
+	store.sync("fixture", undefined, "incoming", new Map([[path, "Incoming " + "x".repeat(500)]]));
+	await page.goto(origin + "/admin/pages/" + original.id);
+	await page.setViewportSize({ width: 320, height: 740 });
+	await click("Review Git changes");
+	const review = page.getByRole("dialog", { name: "Review Git changes" });
+	await review.getByText("Original", { exact: true }).waitFor();
+	await review.getByText("Local", { exact: true }).waitFor();
+	assert(await review.evaluate((element) => element.scrollWidth <= element.clientWidth));
+	await click("Use Git version");
+	await review.waitFor({ state: "hidden" });
+	assert.equal(store.page(original.id)?.live, store.page(original.id)?.draft);
 	console.log("Editorial workflows, passkeys, invitation, recovery and mobile layout passed");
 } finally {
 	await browser.close();
