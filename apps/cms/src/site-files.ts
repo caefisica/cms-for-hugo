@@ -1,12 +1,6 @@
-import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { validFilePath } from "./export-plan.js";
-
-/** The ID that Git gives to a file with this content. */
-export function gitBlobSha(content: Uint8Array) {
-	return createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex");
-}
+import { gitBlobSha, validFilePath } from "./export-plan.js";
 
 /** The path and Git ID of each file under content/ that is not a page. */
 export function readSiteFiles(site: string) {

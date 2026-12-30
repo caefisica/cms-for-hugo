@@ -2,30 +2,35 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "./Button";
 import { request, status, title, type Page, type Stage } from "./client";
-import { stagesQuery } from "./queries";
+import { libraryQuery, refreshSite, stagesQuery } from "./queries";
 import styles from "./Staging.module.css";
 
 const MAX_PAGES = 20;
 
-function message(cause: unknown) {
-	return cause instanceof Error ? cause.message : "Request failed";
+function countPages(count: number) {
+	return count === 1 ? "1 page" : count + " pages";
 }
 
-function stageLabel(count: number) {
-	if (!count) return "Stage pages";
-	return count === 1 ? "Stage 1 page" : `Stage ${count} pages`;
+/** A stage starts from the site's newest version, so both callers sync first. */
+function startStage(pages: Page[]) {
+	return request("stages", "POST", { pages: pages.map(({ id, draft }) => ({ id, draft })) });
 }
 
-/** Builds a private copy of the whole site with the drafts that belong together. */
+function canBeStaged(page: Page) {
+	return page.draft !== page.live && !page.conflict;
+}
+
+/** Builds a private copy of the whole site with the drafts that belong together, then publishes exactly those. */
 export function Staging({ pages }: { pages: Page[] }) {
 	const client = useQueryClient();
 	const staging = useQuery(stagesQuery);
 	const [selected, setSelected] = useState<string[]>([]);
 	const [notice, setNotice] = useState("");
 	const [error, setError] = useState("");
-	const [sending, setSending] = useState(false);
+	/** The stage whose button was pressed, or "new". */
+	const [working, setWorking] = useState<string>();
 
-	const drafts = pages.filter((page) => page.draft !== page.live && !page.conflict);
+	const drafts = pages.filter(canBeStaged);
 	const chosen = drafts.filter((page) => selected.includes(page.id));
 	const { stages = [], canStage } = staging.data ?? {};
 
@@ -33,38 +38,59 @@ export function Staging({ pages }: { pages: Page[] }) {
 		setSelected(checked ? [...selected, id] : selected.filter((other) => other !== id));
 	}
 
-	async function stage() {
-		if (sending) return;
+	async function run(name: string, task: () => Promise<string>) {
+		if (working) return;
+		setWorking(name);
 		setError("");
 		setNotice("");
-		if (!chosen.length || chosen.length > MAX_PAGES) return setError(`Choose 1 to ${MAX_PAGES} pages.`);
-
-		setSending(true);
 		try {
-			await request("stages", "POST", { pages: chosen.map(({ id, draft }) => ({ id, draft })) });
-			setSelected([]);
-			await client.invalidateQueries(stagesQuery);
+			setNotice(await task());
 		} catch (cause) {
-			setError(message(cause));
+			setError(cause instanceof Error ? cause.message : "Request failed");
 		} finally {
-			setSending(false);
+			setWorking(undefined);
 		}
 	}
 
-	async function copyLink(id: string) {
-		setError("");
-		setNotice("");
+	async function stageChosen() {
+		if (!chosen.length || chosen.length > MAX_PAGES) throw new Error(`Choose 1 to ${MAX_PAGES} pages.`);
 		try {
-			const link = await request<{ url: string; expires: number }>("stages/" + id + "/link", "POST");
-			await navigator.clipboard.writeText(link.url);
-			setNotice(
-				"Link copied. Anyone who has it can see this version until " +
-					new Date(link.expires).toLocaleDateString() +
-					".",
-			);
-		} catch (cause) {
-			setError(message(cause));
+			await request("import", "POST");
+			await startStage(chosen);
+		} finally {
+			await refreshSite(client);
 		}
+		setSelected([]);
+		return "";
+	}
+
+	async function stageAgain(stage: Stage) {
+		await request("import", "POST");
+		await refreshSite(client);
+		const library = await client.ensureQueryData(libraryQuery);
+		const current = library.pages.filter((page) => stage.pages.some(({ id }) => id === page.id));
+
+		const conflict = current.find((page) => page.conflict);
+		if (conflict) throw new Error("Open " + title(conflict) + " and review its Git changes first.");
+		const changed = current.filter(canBeStaged);
+		if (!changed.length) throw new Error("These pages have no unpublished changes left.");
+
+		await startStage(changed);
+		await client.invalidateQueries(stagesQuery);
+		return "";
+	}
+
+	async function publish({ id, pages }: Stage) {
+		if (!confirm(`Publish ${countPages(pages.length)} to the site, exactly as staged?`)) return "";
+		await request("stages/" + id + "/publish", "POST").finally(() => refreshSite(client));
+		return "Sent to the site. Publications shows when visitors can see the change.";
+	}
+
+	async function copyLink({ id }: Stage) {
+		const link = await request<{ url: string; expires: number }>("stages/" + id + "/link", "POST");
+		await navigator.clipboard.writeText(link.url);
+		const until = new Date(link.expires).toLocaleDateString();
+		return `Link copied. Anyone who has it can see this version until ${until}.`;
 	}
 
 	if (staging.data && !canStage) return <p>Staging needs a site connected to GitHub.</p>;
@@ -101,8 +127,8 @@ export function Staging({ pages }: { pages: Page[] }) {
 				<p>Every page is published. Save a draft to stage it.</p>
 			)}
 			{drafts.length > 0 && (
-				<Button primary className={styles.action} aria-busy={sending} onClick={stage}>
-					{sending ? "Starting…" : stageLabel(chosen.length)}
+				<Button primary className={styles.action} aria-busy={working === "new"} onClick={() => run("new", stageChosen)}>
+					{working === "new" ? "Starting…" : chosen.length ? "Stage " + countPages(chosen.length) : "Stage pages"}
 				</Button>
 			)}
 			<p role="alert">{error || staging.error?.message}</p>
@@ -110,7 +136,15 @@ export function Staging({ pages }: { pages: Page[] }) {
 
 			{stages.length > 0 && <h2 className={styles.heading}>Staged versions</h2>}
 			{stages.map((item) => (
-				<StagedVersion key={item.id} stage={item} pages={pages} onCopy={() => copyLink(item.id)} />
+				<StagedVersion
+					key={item.id}
+					stage={item}
+					pages={pages}
+					working={working === item.id}
+					onCopy={() => run(item.id, () => copyLink(item))}
+					onPublish={() => run(item.id, () => publish(item))}
+					onStageAgain={() => run(item.id, () => stageAgain(item))}
+				/>
 			))}
 		</section>
 	);
@@ -123,23 +157,33 @@ const STATUS = {
 	failed: "Failed",
 };
 
-function StagedVersion({ stage, pages, onCopy }: { stage: Stage; pages: Page[]; onCopy(): void }) {
+interface VersionProps {
+	stage: Stage;
+	pages: Page[];
+	working: boolean;
+	onCopy(): void;
+	onPublish(): void;
+	onStageAgain(): void;
+}
+
+function StagedVersion({ stage, pages, working, onCopy, onPublish, onStageAgain }: VersionProps) {
 	const time = new Date(stage.created).toLocaleString();
+	const ready = stage.status === "ready";
 	const names = stage.pages.map(({ id, path }) => {
 		const page = pages.find((candidate) => candidate.id === id);
 		return page ? title(page) : path;
 	});
 
 	return (
-		<article className={styles.version} aria-label={"Staged " + time}>
+		<article className={styles.version} aria-label={"Staged " + time} aria-busy={working}>
 			<header className={styles.summary}>
-				<strong role="status">{STATUS[stage.status]}</strong>
+				<strong role="status">{stage.published ? "Published" : STATUS[stage.status]}</strong>
 				<time>{time}</time>
 			</header>
 			<p>{names.join(", ")}</p>
 			{(stage.status === "queued" || stage.status === "building") && <p>This usually takes a few minutes.</p>}
-			{stage.status === "ready" && stage.outdated && (
-				<p>The site or one of these drafts has changed since. Stage the pages again to see the latest version.</p>
+			{ready && stage.outdated && !stage.published && (
+				<p>The site or one of these drafts has changed since, so this version can no longer be published.</p>
 			)}
 			{stage.error && (
 				<details>
@@ -147,8 +191,8 @@ function StagedVersion({ stage, pages, onCopy }: { stage: Stage; pages: Page[]; 
 					<pre className={styles.output}>{stage.error}</pre>
 				</details>
 			)}
-			{stage.status === "ready" && (
-				<div className={styles.actions}>
+			<div className={styles.actions}>
+				{ready && (
 					<a
 						className={styles.open}
 						href={"/admin/api/stages/" + stage.id + "/open"}
@@ -158,11 +202,23 @@ function StagedVersion({ stage, pages, onCopy }: { stage: Stage; pages: Page[]; 
 					>
 						Open
 					</a>
+				)}
+				{ready && !stage.outdated && !stage.published && (
+					<Button className={styles.action} aria-label={"Publish the version staged " + time} onClick={onPublish}>
+						Publish
+					</Button>
+				)}
+				{!stage.published && (stage.status === "failed" || (ready && stage.outdated)) && (
+					<Button className={styles.action} aria-label={"Stage again the pages of " + time} onClick={onStageAgain}>
+						Stage again
+					</Button>
+				)}
+				{ready && (
 					<Button className={styles.action} aria-label={"Copy a link to the version staged " + time} onClick={onCopy}>
 						Copy link
 					</Button>
-				</div>
-			)}
+				)}
+			</div>
 		</article>
 	);
 }

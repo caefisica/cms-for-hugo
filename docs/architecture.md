@@ -40,8 +40,7 @@ copies the site and admin build output into the assets directory.
 
 The Worker keeps GitHub credentials and passkeys outside the Hugo process. Its publish and unpublish
 operations call [apps/cms/src/github-api.ts](../apps/cms/src/github-api.ts),
-which writes the materialized file set to a GitHub branch through the GitHub
-REST API.
+which commits the changed files to a GitHub branch through the GitHub REST API.
 
 [The build](../scripts/build-cloudflare.ts) uses Hugo to index the configured
 Git checkout and bundles the source Markdown, compressed, with the Worker. The [catalog importer](../apps/cms/src/catalog.ts) starts with the deployed
@@ -76,7 +75,7 @@ the incoming version. The API checks both revision IDs before resolving.
    synced commit and a random key. Later edits do not change a stage.
 2. The Worker sends the stage's ID to the site's repository as a repository
    dispatch. The site's workflow runs [the action](../actions/stage/stage.ts).
-3. The action reads the drafts through [the CI routes](../apps/cms/src/stage-ci.ts),
+3. The action reads the drafts through [the CI routes](../apps/cms/src/ci.ts),
    which accept only GitHub's identity token for that workflow run. It adds the
    drafts to the commit, runs the site's build and deploys a Worker Preview.
 4. [The gate](../actions/stage/gate.ts) wraps the site's Worker in that preview.
@@ -85,18 +84,20 @@ the incoming version. The API checks both revision IDs before resolving.
 
 [The setup guide](staging.md) lists what the site needs.
 
-## GitHub targets
+## Publishing to GitHub
 
-The Node runtime uses [apps/cms/src/github.ts](../apps/cms/src/github.ts). It
-clones the target repository, checks out the publishing branch, runs the same
-exporter inside the clone, commits the changed files and pushes the branch.
-
-The Cloudflare runtime uses
-[apps/cms/src/github-api.ts](../apps/cms/src/github-api.ts). It creates GitHub
-blobs for changed files, builds one tree on top of the publishing branch,
-creates one commit and advances the branch without force-pushing. Files
-outside the export manifest remain untouched because the new tree starts from
-the branch's existing tree.
+1. [The publication plan](../apps/cms/src/publication-plan.ts) lists only the
+   files that a change writes or removes. It stops if one of them is not what
+   the CMS last saw on the site.
+2. [The GitHub client](../apps/cms/src/github-api.ts) creates one commit on top
+   of the synced commit and advances the branch without force-pushing. A branch
+   that has moved refuses it. Every other file keeps its place in the tree.
+3. [Publications](../apps/cms/src/publications.ts) records the commit and its
+   files. Undo commits the versions from before it, unless one has changed since.
+4. The site's deploy workflow runs [the action](../actions/publish/publish.ts).
+   It deploys, waits until the site serves that commit and reports through
+   [the CI routes](../apps/cms/src/ci.ts). The report settles every publication
+   that the deployed commit includes.
 
 ## Verification
 
@@ -105,11 +106,7 @@ its Hono entry point. It imports the fixture, creates a draft, publishes it,
 builds the fixture with Hugo, checks the rendered HTML, modifies a managed
 file outside the CMS, checks the conflict, and repeats an import round trip.
 
-[scripts/verify-github.ts](../scripts/verify-github.ts) publishes proof content
-through the Node git target to the disposable branch `verify/hugo-target` in
-this repository and reads the file back through the GitHub API.
-
-[scripts/verify-github-api.ts](../scripts/verify-github-api.ts) publishes proof
-content through the REST target to the disposable branch
-`verify/hugo-api-target` in this repository, reads back Markdown and binary
-page resources, and checks that a repeated publication creates no commit.
+[scripts/verify-github.ts](../scripts/verify-github.ts) publishes a page and a
+PDF to the disposable branch `verify/hugo-api-target` in this repository. It
+reads them back, checks that a late commit is refused, and undoes the
+publication.

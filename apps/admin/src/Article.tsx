@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { request, uploadFile, type Document } from "./client";
-import { articleQuery, libraryQuery } from "./queries";
+import { articleQuery, libraryQuery, publicationsQuery, stagesQuery } from "./queries";
 import { Compare } from "./Compare";
 import { GitReview } from "./GitReview";
 import { Editor } from "./Editor";
@@ -76,6 +76,16 @@ export function Article({ initial }: { initial: Document }) {
 		setRevision(await request<Document>("pages/" + page.id + "?revision=" + id));
 	}
 
+	/** A site connected to GitHub changes only when its build ends. */
+	async function sentMessage(action: "publish" | "unpublish") {
+		void client.invalidateQueries(stagesQuery);
+		const { hasLiveStatus } = await client.fetchQuery(publicationsQuery);
+		if (hasLiveStatus) return "Sent to the site. Publications shows when visitors can see the change.";
+		return action === "publish"
+			? "Published to the Hugo target. Site visibility depends on the next build and front matter."
+			: "Unpublished";
+	}
+
 	async function update(action: Action, autosave = false) {
 		if (action === "unpublish" && !confirm("Remove the published page and keep the draft?")) return;
 		const path = "pages/" + page.id;
@@ -87,11 +97,7 @@ export function Article({ initial }: { initial: Document }) {
 			setMessage("Draft saved");
 		} else {
 			load(await request<Document>(path + "/" + action, "POST", token));
-			setMessage(
-				action === "publish"
-					? "Published to the Hugo target. Site visibility depends on the next build and front matter."
-					: "Unpublished",
-			);
+			setMessage(await sentMessage(action));
 		}
 	}
 

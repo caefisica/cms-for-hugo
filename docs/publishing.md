@@ -54,6 +54,15 @@ copied link can see that version for up to seven days. Staged versions last 14
 days and keep the text they were staged with. Stage the pages again after an
 edit. The site's repository needs the [staging workflow](staging.md).
 
+**Publish** on a staged version sends exactly its text to the site, in one
+commit. If a page or the site has changed since, use **Stage again** and check
+the new version first.
+
+**Publications** follows each change until visitors can see it. **Undo** puts
+back the files that a publication changed, in a new commit. It is refused if one
+of them has changed since. Your drafts stay as they are. The live status needs
+the [publishing workflow](staging.md#show-when-a-change-is-live).
+
 **Schedule publication** queues the saved revision in your local time.
 A new save or manual publication cancels the schedule. Local servers pick
 up overdue work on restart. The Worker uses Durable Object alarms.
@@ -74,25 +83,15 @@ bun run verify
 The command prints one line when the import, publication, Hugo build,
 outside-edit check and round trip pass.
 
-Verify the Node GitHub branch target:
+Verify publishing to GitHub:
 
 ```sh
-bun run verify:github
+GITHUB_TOKEN="$(gh auth token)" bun run verify:github
 ```
 
-The command publishes to `verify/hugo-target` in `caefisica/cms-for-hugo` and
-prints the URL of the proof file. Set `CMS_FOR_HUGO_VERIFY_REPO` and
-`CMS_FOR_HUGO_VERIFY_BRANCH` to use another owned repository or branch.
-
-Verify the REST target used on Cloudflare:
-
-```sh
-GITHUB_TOKEN="$(gh auth token)" bun run verify:github-api
-```
-
-The command publishes to `verify/hugo-api-target` in
-`caefisica/cms-for-hugo`, reads back text and binary files, and checks that a
-repeated publication creates no commit.
+The command publishes a page and a PDF to `verify/hugo-api-target` in
+`caefisica/cms-for-hugo`, checks that a commit on an old parent is refused, and
+undoes the publication.
 
 ## Local target
 
@@ -124,12 +123,16 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
   Manual saves and published versions stay in history. A stale draft returns HTTP 409.
 - `POST /pages/:id/publish` and `POST /pages/:id/unpublish` take the current
   `draft` and `live` IDs. Use JSON null for an unpublished page.
+- `POST /stages/:id/publish` publishes the drafts of a staged version. It returns
+  HTTP 409 if a draft or the site has changed since.
+- `GET /publications` lists recent publications and whether visitors can see
+  them. `POST /publications/:id/undo` restores the files that one changed.
 - `POST /export` writes all live revisions without changing their status.
 
 ## Outside edits
 
-`.cms-for-hugo/export-manifest.json` records each managed path and its hash. An
-export compares the manifest with the target before writing. If a managed file
+In a local folder, `.cms-for-hugo/export-manifest.json` records each managed
+path and its hash. An export compares the manifest with the target before writing. If a managed file
 changed or disappeared outside the CMS, the API returns status 409 with
 `EXTERNAL_EDIT_CONFLICT` and does not overwrite the file. Restore the file or
 reconcile it intentionally before exporting again.
@@ -139,21 +142,6 @@ of each file under `content/` and refuses the export if the file changed since.
 
 ## GitHub target
 
-In the Node runtime, `POST /admin/api/github` accepts this JSON
-body:
-
-```json
-{
-  "repo": "owner/repository",
-  "branch": "publishing-branch"
-}
-```
-
-The server clones the repository with git, starts the branch from the existing
-publishing branch or the repository's default branch, writes the export inside
-the clone, commits only changed files and pushes the branch. The target
-repository must already exist, and the local git credentials must be able to
-push to it.
-
-The same values can come from `CMS_FOR_HUGO_GITHUB_REPO` and
-`CMS_FOR_HUGO_GITHUB_BRANCH` when the request body omits them.
+The Worker publishes to the branch in its [settings](cloudflare.md#settings).
+Each publication is one commit with only the files that it changes. If the
+branch has moved since the last sync, nothing is written.

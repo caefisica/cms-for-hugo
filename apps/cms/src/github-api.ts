@@ -1,102 +1,101 @@
-import { hashContent, parseExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
-import type { CmsStore } from "./store.js";
-import { parameters } from "./metadata.js";
-import {
-	ExternalEditConflict,
-	assertKnownRemovals,
-	materializeStore,
-	assertManifestUnchanged,
-	MANIFEST_PATH,
-	staleOutputPaths,
-	validFilePath,
-	validPagePath,
-} from "./export-plan.js";
+import { validFilePath, validPagePath } from "./export-plan.js";
+import type { FileChange } from "./publication-plan.js";
 
-export interface GitHubApiPublishOptions {
+export interface GitHubApiOptions {
 	repo: string;
 	branch: string;
-	baseBranch?: string;
 	token: string;
-	authorName?: string;
-	authorEmail?: string;
 }
 
-export interface GitHubApiPublishResult {
-	repo: string;
-	branch: string;
-	commit: string | null;
-	files: string[];
-	changed: boolean;
+/** The connected repository, on the branch that the site deploys from. */
+export interface GitHubSite {
+	/** Names the repository and branch in the store. */
+	target: string;
+	head(): Promise<string | undefined>;
+	/** The path and Git ID of every regular file in a commit. */
+	files(commit: string): Promise<Map<string, string>>;
+	/** Whether a commit contains another one, which may be the same. */
+	includes(commit: string, ancestor: string): Promise<boolean>;
+	/** Adds one commit to the branch. Fails if the branch has moved past the parent. */
+	commit(input: CommitInput): Promise<{ commit: string; files: Map<string, string | null> }>;
+	/** Starts the site's staging workflow. */
+	startStage(stage: string): Promise<void>;
 }
 
-interface GitHubRef {
-	object: { sha: string };
+export interface CommitInput {
+	parent: string;
+	message: string;
+	files: FileChange[];
+	/** Reads an upload's content when it is its turn to be sent. */
+	upload(id: string): Uint8Array;
 }
 
-interface GitHubCommit {
-	sha: string;
-	tree: { sha: string };
-}
-
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
-
-function encodePath(path: string): string {
-	return path.split("/").map(encodeURIComponent).join("/");
-}
-
-function fileBytes(content: string | Uint8Array): Uint8Array {
-	return typeof content === "string" ? encoder.encode(content) : content;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-	let binary = "";
-	for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-		binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+/** The branch is not at the commit that the CMS knows. */
+export class SiteChangedError extends Error {
+	constructor() {
+		super("The site changed on GitHub. Sync Git changes, then try again.");
+		this.name = "SiteChangedError";
 	}
-	return btoa(binary);
 }
 
-function validateTarget(repo: string, branch: string): void {
-	if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`Invalid GitHub repository ${repo}`);
-	if (!/^\w[\w./-]*$/.test(branch)) throw new Error(`Invalid GitHub branch ${branch}`);
+const AUTHOR = { name: "CMS for Hugo", email: "cms-for-hugo@localhost" };
+
+export function githubSite(options: GitHubApiOptions): GitHubSite {
+	validateTarget(options);
+	return {
+		target: targetName(options),
+		head: () => currentCommit(options),
+		files: (commit) => readTree(options, commit),
+		includes: (commit, ancestor) => includesCommit(options, commit, ancestor),
+		commit: (input) => commitFiles(options, input),
+		startStage: (stage) => startStageBuild(options, stage),
+	};
 }
 
-async function githubResponse(options: GitHubApiPublishOptions, path: string, init?: RequestInit): Promise<Response> {
-	const response = await fetch(`https://api.github.com/repos/${options.repo}${path}`, {
+export function targetName({ repo, branch }: GitHubApiOptions) {
+	return repo + ":" + branch;
+}
+
+function validateTarget({ repo, branch }: GitHubApiOptions) {
+	if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error("Invalid GitHub repository " + repo);
+	if (!/^\w[\w./-]*$/.test(branch)) throw new Error("Invalid GitHub branch " + branch);
+}
+
+function githubResponse(options: GitHubApiOptions, path: string, init?: RequestInit) {
+	return fetch("https://api.github.com/repos/" + options.repo + path, {
 		...init,
 		headers: {
 			accept: "application/vnd.github+json",
-			authorization: `Bearer ${options.token}`,
+			authorization: "Bearer " + options.token,
 			"user-agent": "cms-for-hugo",
 			"x-github-api-version": "2022-11-28",
-			...(init?.headers ?? {}),
+			...init?.headers,
 		},
 	});
-	return response;
 }
 
-async function githubJson<T>(options: GitHubApiPublishOptions, path: string, init?: RequestInit): Promise<T> {
+async function githubJson<T>(options: GitHubApiOptions, path: string, init?: RequestInit) {
 	const response = await githubResponse(options, path, init);
 	if (!response.ok)
 		throw new Error(`GitHub ${init?.method ?? "GET"} ${path} failed with ${response.status}: ${await response.text()}`);
 	return (await response.json()) as T;
 }
 
-async function refForBranch(options: GitHubApiPublishOptions, branch: string): Promise<GitHubRef | null> {
-	const response = await githubResponse(options, `/git/ref/heads/${branch}`);
-	if (response.status === 404) return null;
+function post<T>(options: GitHubApiOptions, path: string, body: unknown) {
+	return githubJson<T>(options, path, { method: "POST", body: JSON.stringify(body) });
+}
+
+export async function currentCommit(options: GitHubApiOptions) {
+	validateTarget(options);
+	const response = await githubResponse(options, "/git/ref/heads/" + options.branch);
+	if (response.status === 404) return;
 	if (!response.ok) throw new Error(`GitHub branch read failed with ${response.status}: ${await response.text()}`);
-	return (await response.json()) as GitHubRef;
+	const ref = (await response.json()) as { object: { sha: string } };
+	return ref.object.sha;
 }
 
-export async function currentCommit(options: GitHubApiPublishOptions) {
-	validateTarget(options.repo, options.branch);
-	return (await refForBranch(options, options.branch))?.object.sha;
-}
-
-/** Starts the site's staging workflow. Its log is public, so the payload holds only the stage's ID. */
-export async function startStageBuild(options: GitHubApiPublishOptions, stage: string) {
+/** The workflow's log is public, so the payload holds only the stage's ID. */
+async function startStageBuild(options: GitHubApiOptions, stage: string) {
 	const response = await githubResponse(options, "/dispatches", {
 		method: "POST",
 		body: JSON.stringify({ event_type: "cms-stage", client_payload: { stage } }),
@@ -110,7 +109,7 @@ interface ChangedFile {
 	status: string;
 }
 
-export async function readChanges(options: GitHubApiPublishOptions, base: string, head: string) {
+export async function readChanges(options: GitHubApiOptions, base: string, head: string) {
 	const comparison = await githubJson<{ status: string; files: ChangedFile[] }>(
 		options,
 		"/compare/" + base + "..." + head,
@@ -125,15 +124,24 @@ export async function readChanges(options: GitHubApiPublishOptions, base: string
 	}
 	for (const file of comparison.files) {
 		if (!validPagePath(file.filename)) continue;
-		if (file.status === "removed") {
-			changes.set(file.filename, null);
-			continue;
-		}
-		const bytes = await readGitHubFile({ ...options, branch: head }, file.filename);
-		if (!bytes) throw new Error("Could not read " + file.filename + " at the selected commit.");
-		changes.set(file.filename, new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes));
+		changes.set(file.filename, file.status === "removed" ? null : await readPage(options, file.filename, head));
 	}
 	return changes;
+}
+
+async function readPage(options: GitHubApiOptions, path: string, commit: string) {
+	const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+	const response = await githubResponse(options, `/contents/${encodedPath}?ref=${commit}`, {
+		headers: { accept: "application/vnd.github.raw+json" },
+	});
+	if (!response.ok) throw new Error(`GitHub read of ${path} failed with ${response.status}: ${await response.text()}`);
+	return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await response.arrayBuffer());
+}
+
+async function includesCommit(options: GitHubApiOptions, commit: string, ancestor: string) {
+	if (commit === ancestor) return true;
+	const { status } = await githubJson<{ status: string }>(options, `/compare/${ancestor}...${commit}?per_page=1`);
+	return status === "ahead";
 }
 
 interface TreeEntry {
@@ -142,164 +150,59 @@ interface TreeEntry {
 	sha: string;
 }
 
-/** The path and Git ID of each file under content/ that is not a page. */
-export async function readSiteFiles(options: GitHubApiPublishOptions, commit: string) {
+async function readTree(options: GitHubApiOptions, commit: string) {
 	const { tree, truncated } = await githubJson<{ tree: TreeEntry[]; truncated: boolean }>(
 		options,
 		"/git/trees/" + commit + "?recursive=1",
 	);
 	if (truncated) throw new Error("This repository has too many files for GitHub to list.");
-	const files = tree.filter(({ path, mode }) => mode.startsWith("100") && validFilePath(path));
+	const files = tree.filter(({ mode }) => mode.startsWith("100"));
 	return new Map(files.map(({ path, sha }) => [path, sha]));
 }
 
-async function ensureBranch(options: GitHubApiPublishOptions): Promise<string> {
-	const existing = await refForBranch(options, options.branch);
-	if (existing) return existing.object.sha;
-
-	let baseBranch = options.baseBranch;
-	if (!baseBranch) {
-		const repository = await githubJson<{ default_branch: string }>(options, "");
-		baseBranch = repository.default_branch;
-	}
-	const base = await refForBranch(options, baseBranch);
-	if (!base) throw new Error(`GitHub base branch ${baseBranch} does not exist`);
-	await githubJson(options, "/git/refs", {
-		method: "POST",
-		body: JSON.stringify({ ref: `refs/heads/${options.branch}`, sha: base.object.sha }),
-	});
-	return base.object.sha;
+/** The path and Git ID of each file under content/ that is not a page. */
+export async function readSiteFiles(options: GitHubApiOptions, commit: string) {
+	const files = await readTree(options, commit);
+	return new Map([...files].filter(([path]) => validFilePath(path)));
 }
 
-async function readGitHubFile(options: GitHubApiPublishOptions, path: string): Promise<Uint8Array | null> {
-	const query = new URLSearchParams({ ref: options.branch });
-	const response = await githubResponse(options, `/contents/${encodePath(path)}?${query}`, {
-		headers: { accept: "application/vnd.github.raw+json" },
+async function commitFiles(options: GitHubApiOptions, { parent, message, files, upload }: CommitInput) {
+	const written = new Map<string, string | null>();
+	// One at a time: a few uploads together would fill a Worker's memory.
+	for (const { path, content } of files) {
+		if (!content) written.set(path, null);
+		else if ("sha" in content) written.set(path, content.sha);
+		else if ("text" in content) written.set(path, await createBlob(options, content.text, "utf-8"));
+		else written.set(path, await createBlob(options, Buffer.from(upload(content.upload)).toString("base64"), "base64"));
+	}
+
+	const base = await githubJson<{ tree: { sha: string } }>(options, "/git/commits/" + parent);
+	const tree = await post<{ sha: string }>(options, "/git/trees", {
+		base_tree: base.tree.sha,
+		tree: [...written].map(([path, sha]) => ({ path, mode: "100644", type: "blob", sha })),
 	});
-	if (response.status === 404) return null;
-	if (!response.ok) throw new Error(`GitHub read of ${path} failed with ${response.status}: ${await response.text()}`);
-	return new Uint8Array(await response.arrayBuffer());
+	const commit = await post<{ sha: string }>(options, "/git/commits", {
+		message,
+		tree: tree.sha,
+		parents: [parent],
+		author: AUTHOR,
+	});
+	await moveBranch(options, commit.sha);
+	return { commit: commit.sha, files: written };
 }
 
-async function readManagedFiles(options: GitHubApiPublishOptions, paths: string[]): Promise<Map<string, Uint8Array>> {
-	const files = new Map<string, Uint8Array>();
-	for (const path of paths) {
-		const content = await readGitHubFile(options, path);
-		if (content !== null) files.set(path, content);
-	}
-	return files;
-}
-
-async function createBlob(options: GitHubApiPublishOptions, file: OutputFile): Promise<string> {
-	const blob = await githubJson<{ sha: string }>(options, "/git/blobs", {
-		method: "POST",
-		body: JSON.stringify({ content: bytesToBase64(fileBytes(file.content)), encoding: "base64" }),
-	});
-	return blob.sha;
-}
-
-export async function publishFilesToGitHub(
-	store: CmsStore,
-	options: GitHubApiPublishOptions,
-): Promise<GitHubApiPublishResult> {
-	const files = materializeStore(store);
-	validateTarget(options.repo, options.branch);
-	const target = options.repo + ":" + options.branch;
-	const synced = store.head(target);
-	const branchSha = synced ? await currentCommit(options) : await ensureBranch(options);
-	if (!branchSha || (synced && synced !== branchSha)) throw new Error("Sync Git changes before publishing.");
-	const manifestBytes = await readGitHubFile(options, MANIFEST_PATH);
-	const previousManifest = manifestBytes ? parseExportManifest(decoder.decode(manifestBytes)) : null;
-	const baseline = previousManifest ?? { version: 1 as const, mappingVersion: 1, files: {} as Record<string, string> };
-	const verify = new Set(Object.keys(baseline.files));
-	if (synced) {
-		for (const { path, hash } of store.gitPages()) {
-			verify.delete(path);
-			if (hash === null) delete baseline.files[path];
-			else baseline.files[path] = hash;
-		}
-	}
-	if (verify.size) {
-		const files = Object.fromEntries([...verify].map((path) => [path, baseline.files[path]]));
-		assertManifestUnchanged({ ...baseline, files }, await readManagedFiles(options, [...verify]));
-	}
-
-	const deletedPaths = staleOutputPaths(baseline, files);
-	assertKnownRemovals(store, deletedPaths);
-	const siteFiles = new Map(synced ? store.gitFiles().map(({ path, sha }) => [path, sha]) : []);
-	for (const file of files) {
-		if (file.path === MANIFEST_PATH || baseline.files[file.path]) continue;
-		// The branch is still at the synced commit, so the editor chose to replace this file.
-		if (siteFiles.has(file.path)) continue;
-		const existing = await readGitHubFile(options, file.path);
-		if (existing && hashContent(existing) !== hashContent(file.content))
-			throw new ExternalEditConflict([file.path], []);
-	}
-	const changedContentFiles = files.filter(
-		(file) => file.path !== MANIFEST_PATH && baseline.files[file.path] !== hashContent(file.content),
-	);
-	if (changedContentFiles.length === 0 && deletedPaths.length === 0) {
-		return {
-			repo: options.repo,
-			branch: options.branch,
-			commit: null,
-			files: files.map((file) => file.path),
-			changed: false,
-		};
-	}
-	const changedFiles = files.filter((file) => file.path === MANIFEST_PATH || changedContentFiles.includes(file));
-	const changes = new Map<string, string | null>();
-	if (synced) {
-		for (const file of changedContentFiles) {
-			if (!validPagePath(file.path) || typeof file.content !== "string") continue;
-			JSON.stringify(parameters(file.content));
-			changes.set(file.path, file.content);
-		}
-		for (const path of deletedPaths) if (validPagePath(path)) changes.set(path, null);
-	}
-
-	const tree: Array<Record<string, unknown>> = [];
-	for (const file of changedFiles) {
-		const sha = await createBlob(options, file);
-		tree.push({ path: file.path, mode: "100644", type: "blob", sha });
-		if (validFilePath(file.path)) siteFiles.set(file.path, sha);
-	}
-	for (const path of deletedPaths) {
-		tree.push({ path, mode: "100644", type: "blob", sha: null });
-		siteFiles.delete(path);
-	}
-
-	const branchCommit = await githubJson<GitHubCommit>(options, `/git/commits/${branchSha}`);
-	const nextTree = await githubJson<{ sha: string }>(options, "/git/trees", {
-		method: "POST",
-		body: JSON.stringify({ base_tree: branchCommit.tree.sha, tree }),
-	});
-	const commit = await githubJson<GitHubCommit>(options, "/git/commits", {
-		method: "POST",
-		body: JSON.stringify({
-			message: "publish Hugo content",
-			tree: nextTree.sha,
-			parents: [branchSha],
-			author: {
-				name: options.authorName ?? "CMS for Hugo",
-				email: options.authorEmail ?? "cms-for-hugo@localhost",
-			},
-		}),
-	});
-	await githubJson(options, `/git/refs/heads/${options.branch}`, {
+async function moveBranch(options: GitHubApiOptions, sha: string) {
+	const response = await githubResponse(options, "/git/refs/heads/" + options.branch, {
 		method: "PATCH",
-		body: JSON.stringify({ sha: commit.sha, force: false }),
+		body: JSON.stringify({ sha, force: false }),
 	});
+	if (response.ok) return;
+	const reason = await response.text();
+	if (response.status === 422 && reason.includes("fast forward")) throw new SiteChangedError();
+	throw new Error(`GitHub did not move the branch (status ${response.status}): ${reason}`);
+}
 
-	if (synced) {
-		store.sync(target, synced, commit.sha, changes);
-		store.setGitFiles(siteFiles);
-	}
-	return {
-		repo: options.repo,
-		branch: options.branch,
-		commit: commit.sha,
-		files: files.map((file) => file.path),
-		changed: true,
-	};
+async function createBlob(options: GitHubApiOptions, content: string, encoding: "utf-8" | "base64") {
+	const blob = await post<{ sha: string }>(options, "/git/blobs", { content, encoding });
+	return blob.sha;
 }

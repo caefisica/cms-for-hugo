@@ -1,10 +1,11 @@
-import {
-	hashContent,
-	reconcileExport,
-	type ExportManifest,
-	type OutputFile,
-} from "@cms-for-hugo/hugo";
+import { createHash } from "node:crypto";
+import { hashContent, reconcileExport, type ExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
 import type { CmsStore } from "./store.js";
+
+/** The ID that Git gives to a file with this content. */
+export function gitBlobSha(content: Uint8Array) {
+	return createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex");
+}
 
 export class ExternalEditConflict extends Error {
 	readonly modified: string[];
@@ -20,7 +21,10 @@ export class ExternalEditConflict extends Error {
 
 export const MANIFEST_PATH = ".cms-for-hugo/export-manifest.json";
 
-export function assertManifestUnchanged(previousManifest: ExportManifest | null, actual: Map<string, Uint8Array>): void {
+export function assertManifestUnchanged(
+	previousManifest: ExportManifest | null,
+	actual: Map<string, Uint8Array>,
+): void {
 	if (!previousManifest) return;
 	const result = reconcileExport(previousManifest, actual);
 	if (result.modified.length > 0 || result.missing.length > 0) {
@@ -35,8 +39,7 @@ export function staleOutputPaths(previousManifest: ExportManifest | null, nextFi
 }
 
 export function validPagePath(path: string): boolean {
-	return path.startsWith("content/") && path.endsWith(".md") &&
-		path.split("/").every((part) => validName(part));
+	return path.startsWith("content/") && path.endsWith(".md") && path.split("/").every((part) => validName(part));
 }
 
 /** A file under content/ that is neither a page nor a template that creates pages (_content.gotmpl). */
@@ -55,8 +58,12 @@ export function validName(name: string): boolean {
 export function assertKnownRemovals(store: CmsStore, paths: string[]) {
 	if (!paths.length) return;
 	const known = new Set(store.list().map((page) => page.path));
-	const versions = store.db.prepare(`SELECT DISTINCT pages.path, versions.attachments FROM pages
-		JOIN versions ON versions.page = pages.id WHERE attachments != '[]'`).all() as { path: string; attachments: string }[];
+	const versions = store.db
+		.prepare(
+			`SELECT DISTINCT pages.path, versions.attachments FROM pages
+		JOIN versions ON versions.page = pages.id WHERE attachments != '[]'`,
+		)
+		.all() as { path: string; attachments: string }[];
 	for (const { path, attachments } of versions) {
 		const directory = path.slice(0, path.lastIndexOf("/") + 1);
 		for (const id of JSON.parse(attachments)) {

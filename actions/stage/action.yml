@@ -34,8 +34,8 @@ runs:
     - shell: bash
       run: bun "$GITHUB_ACTION_PATH/stage.ts"
       env:
-        STAGE_CMS: ${{ inputs.cms }}
+        CMS_ORIGIN: ${{ inputs.cms }}
+        SITE_CONFIG: ${{ inputs.config }}
         STAGE_ID: ${{ inputs.stage }}
         STAGE_BUILD: ${{ inputs.build }}
-        STAGE_CONFIG: ${{ inputs.config }}
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}

@@ -84,6 +84,21 @@ export interface Stage {
 	error: string | null;
 	pages: { id: string; path: string }[];
 	outdated: boolean;
+	published: boolean;
+}
+
+/** One change to the site. */
+export interface Publication {
+	id: string;
+	created: number;
+	subject: string;
+	/** Unknown: the site's CI never reported a result. */
+	status: "building" | "live" | "failed" | "unknown";
+	/** The address of the CI run that reported the status. */
+	run: string | null;
+	pages: { id: string; path: string }[];
+	undone: boolean;
+	canUndo: boolean;
 }
 
 export function title(page: Page) {

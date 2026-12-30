@@ -1,66 +1,60 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { createCmsApp } from "../apps/cms/src/app.js";
+import { githubSite, SiteChangedError } from "../apps/cms/src/github-api.js";
+import { createNodeCmsStore } from "../apps/cms/src/node-store.js";
+import { Publications } from "../apps/cms/src/publications.js";
 
-const repo = process.env.CMS_FOR_HUGO_VERIFY_REPO ?? "caefisica/cms-for-hugo";
-const branch = process.env.CMS_FOR_HUGO_VERIFY_BRANCH ?? "verify/hugo-target";
+const token = process.env.GITHUB_TOKEN;
+if (!token) throw new Error("GITHUB_TOKEN is required");
 
-async function call(app: ReturnType<typeof createCmsApp>, path: string, init?: RequestInit): Promise<any> {
-	const response = await app.fetch(new Request(`http://verify.test/admin/api${path}`, init));
-	const body = await response.json().catch(() => null);
-	assert.equal(response.ok, true, `${path}: ${JSON.stringify(body)}`);
-	return body.data;
+const repo = "caefisica/cms-for-hugo";
+const branch = "verify/hugo-api-target";
+const folder = `content/posts/verify-${Date.now()}/`;
+const source = "---\ntitle: Verificación\n---\nPublished through the GitHub REST target.\n";
+const pdf = new Uint8Array([37, 80, 68, 70, 10, 255, 0]);
+
+const site = githubSite({ repo, branch, token });
+const store = createNodeCmsStore(":memory:");
+const publications = new Publications(store, { github: () => site });
+
+const start = await site.head();
+assert.ok(start, "the verification branch must exist");
+const before = await site.files(start);
+store.sync(site.target, undefined, start, new Map());
+
+const page = store.create(folder + "index.md", source);
+const saved = store.save(page, source, [store.upload("proof.pdf", pdf).id]);
+await publications.publish([{ page: saved.id, live: saved.draft }]);
+
+const published = await site.head();
+assert.ok(published && published !== start, "a publication must add a commit");
+assert.equal(new TextDecoder().decode(await read(published, "index.md")), source);
+assert.deepEqual(await read(published, "proof.pdf"), pdf);
+assert.equal((await site.files(published)).size, before.size + 2, "a publication must change only its own files");
+assert.equal(await site.includes(published, start), true);
+assert.equal(await site.includes(start, published), false);
+
+const late = { path: folder + "late.md", content: { text: "Late\n" } };
+await assert.rejects(
+	site.commit({ parent: start, message: "Late", files: [late], upload: () => pdf }),
+	SiteChangedError,
+	"a commit on an old parent must not move the branch",
+);
+assert.equal(await site.head(), published);
+
+await publications.undo(publications.list()[0].id);
+const undone = await site.head();
+assert.deepEqual(await site.files(undone!), before, "undo must restore every file");
+
+console.log(`verified on ${repo}@${branch}: publish a page and a PDF, refuse a late commit, undo`);
+
+async function read(commit: string, name: string) {
+	const response = await fetch(`https://api.github.com/repos/${repo}/contents/${folder}${name}?ref=${commit}`, {
+		headers: {
+			accept: "application/vnd.github.raw+json",
+			authorization: "Bearer " + token,
+			"user-agent": "cms-for-hugo",
+		},
+	});
+	assert.equal(response.status, 200, name + " must be on the publishing branch");
+	return new Uint8Array(await response.arrayBuffer());
 }
-
-async function main(): Promise<void> {
-	const root = fileURLToPath(new URL("..", import.meta.url));
-	const workDir = mkdtempSync(join(tmpdir(), "cms-for-hugo-github-proof-"));
-	const siteDir = join(workDir, "site");
-	cpSync(join(root, "fixtures/basic-site"), siteDir, { recursive: true });
-
-	const app = createCmsApp({ databasePath: join(workDir, "cms.db"), hugoSiteDir: siteDir });
-	await call(app, "/import", { method: "POST" });
-	const created = await call(app, "/pages", {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify({
-			path: "content/posts/github-target-proof.md",
-			source: "---\ntitle: GitHub target proof\ndate: 2026-01-04T00:00:00Z\ndraft: false\n---\n\nThis file was published to a GitHub branch.\n",
-		}),
-	});
-	await call(app, `/pages/${created.id}/publish`, { method: "POST", body: JSON.stringify({ draft: created.draft, live: null }) });
-	const published = await call(app, "/github", {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify({ repo, branch }),
-	});
-	assert.equal(published.repo, repo);
-	assert.equal(published.branch, branch);
-	assert.equal(published.files.includes("content/posts/github-target-proof.md"), true);
-
-	const repeated = await call(app, "/github", {
-		method: "POST",
-		headers: { "content-type": "application/json" },
-		body: JSON.stringify({ repo, branch }),
-	});
-	assert.equal(repeated.changed, false);
-
-	const remote = spawnSync(
-		"gh",
-		["api", `repos/${repo}/contents/content/posts/github-target-proof.md?ref=${branch}`, "--jq", ".content"],
-		{ encoding: "utf8" },
-	);
-	assert.equal(remote.status, 0, `remote proof read failed\n${remote.stdout}\n${remote.stderr}`);
-	const remoteMarkdown = Buffer.from(remote.stdout.trim(), "base64").toString("utf8");
-	assert.match(remoteMarkdown, /title: GitHub target proof/);
-	assert.match(remoteMarkdown, /published to a GitHub branch/);
-
-	rmSync(workDir, { recursive: true, force: true });
-	console.log(`verified: https://github.com/${repo}/tree/${branch}/content/posts/github-target-proof.md`);
-}
-
-await main();

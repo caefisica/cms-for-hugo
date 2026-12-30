@@ -1,5 +1,5 @@
-import { hashContent } from "@cms-for-hugo/hugo";
-import { metadata, parameters } from "./metadata.js";
+import { validFilePath } from "./export-plan.js";
+import { metadata } from "./metadata.js";
 import { migratePages } from "./migration.js";
 
 export interface SqlStatement {
@@ -46,7 +46,7 @@ export class CmsStore {
 				id TEXT PRIMARY KEY, filename TEXT NOT NULL, data BLOB NOT NULL
 			);
 			CREATE TABLE IF NOT EXISTS git_head (target TEXT PRIMARY KEY, sha TEXT NOT NULL);
-			CREATE TABLE IF NOT EXISTS git_pages (path TEXT PRIMARY KEY, hash TEXT, params TEXT);
+			DROP TABLE IF EXISTS git_pages;
 			CREATE TABLE IF NOT EXISTS git_files (path TEXT PRIMARY KEY, sha TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS git_conflicts (page TEXT PRIMARY KEY, base TEXT);
 		`);
@@ -54,28 +54,40 @@ export class CmsStore {
 	}
 
 	summaries() {
-		const rows = this.db.prepare(`
+		const rows = this.db
+			.prepare(
+				`
 			SELECT pages.*, substr(versions.source, 1, 16384) AS header, versions.created AS updated,
 				EXISTS(SELECT 1 FROM git_conflicts WHERE page = pages.id) AS conflict
 			FROM pages JOIN versions ON versions.id = pages.draft
 			ORDER BY versions.created DESC, pages.path
-		`).all() as (Page & { header: string; updated: string })[];
+		`,
+			)
+			.all() as (Page & { header: string; updated: string })[];
 		return rows.map(({ header, ...page }) => ({ ...page, ...metadata(header) }));
 	}
 
 	/** The start of every published page, long enough to hold its front matter. */
 	publishedHeaders() {
-		return this.db.prepare(`
+		return this.db
+			.prepare(
+				`
 			SELECT pages.path, substr(versions.source, 1, 16384) AS source
 			FROM pages JOIN versions ON versions.id = pages.live
 			ORDER BY pages.path
-		`).all() as { path: string; source: string }[];
+		`,
+			)
+			.all() as { path: string; source: string }[];
 	}
 
 	publishedSources() {
-		const rows = this.db.prepare(`
+		const rows = this.db
+			.prepare(
+				`
 			SELECT versions.source FROM pages JOIN versions ON versions.id = pages.live
-		`).all() as { source: string }[];
+		`,
+			)
+			.all() as { source: string }[];
 		return rows.map(({ source }) => source);
 	}
 
@@ -88,13 +100,14 @@ export class CmsStore {
 	}
 
 	history(page: string) {
-		return this.db.prepare("SELECT id, created FROM versions WHERE page = ? ORDER BY created DESC, rowid DESC").all(page);
+		return this.db
+			.prepare("SELECT id, created FROM versions WHERE page = ? ORDER BY created DESC, rowid DESC")
+			.all(page);
 	}
 
 	version(page: string, id: string): Revision | undefined {
 		const row = this.db.prepare("SELECT * FROM versions WHERE page = ? AND id = ?").get(page, id) as
-			| (Omit<Revision, "attachments"> & { attachments: string })
-			| undefined;
+			(Omit<Revision, "attachments"> & { attachments: string }) | undefined;
 		return row && { ...row, attachments: JSON.parse(row.attachments) };
 	}
 
@@ -105,34 +118,33 @@ export class CmsStore {
 	}
 
 	head(target: string) {
-		const row = this.db.prepare("SELECT target, sha FROM git_head").get() as { target: string; sha: string } | undefined;
+		const row = this.db.prepare("SELECT target, sha FROM git_head").get() as
+			{ target: string; sha: string } | undefined;
 		if (row && row.target !== target) throw new Error("This workspace is linked to another Git branch.");
 		return row?.sha;
 	}
 
 	conflict(id: string) {
-		return this.db.prepare("SELECT base FROM git_conflicts WHERE page = ?").get(id) as { base: string | null } | undefined;
+		return this.db.prepare("SELECT base FROM git_conflicts WHERE page = ?").get(id) as
+			{ base: string | null } | undefined;
 	}
 
 	sync(target: string, before: string | undefined, sha: string, changes: Map<string, string | null>) {
 		this.db.transaction(() => {
 			if (this.head(target) !== before) throw new Error("Sync changed. Refresh the library.");
-			for (const [path, source] of changes) {
-				this.applyRemote(path, source);
-				const hash = source === null ? null : hashContent(source);
-				const params = source === null ? null : JSON.stringify(parameters(source));
-				this.db.prepare("INSERT OR REPLACE INTO git_pages VALUES (?, ?, ?)").run(path, hash, params);
-			}
+			for (const [path, source] of changes) this.applyRemote(path, source);
 			this.db.prepare("INSERT OR REPLACE INTO git_head VALUES (?, ?)").run(target, sha);
 		});
 	}
 
-	gitPages() {
-		return this.db.prepare("SELECT * FROM git_pages").all() as {
-			path: string;
-			hash: string | null;
-			params: string | null;
-		}[];
+	/** Moves to a commit that the CMS made itself. A file without a Git ID was deleted. Call it in a transaction. */
+	advance(target: string, sha: string, files: Map<string, string | null>) {
+		this.db.prepare("INSERT OR REPLACE INTO git_head VALUES (?, ?)").run(target, sha);
+		for (const [path, blob] of files) {
+			if (!validFilePath(path)) continue;
+			if (blob) this.db.prepare("INSERT OR REPLACE INTO git_files VALUES (?, ?)").run(path, blob);
+			else this.db.prepare("DELETE FROM git_files WHERE path = ?").run(path);
+		}
 	}
 
 	/** The files under content/ that are not pages, as of the last sync or publication. */
@@ -162,6 +174,15 @@ export class CmsStore {
 
 		const base = page.live ? this.version(page.id, page.live) : undefined;
 		if ((base?.source ?? null) === source) return;
+
+		// The CMS can stop after GitHub took a publication and before recording it. The draft is then what came back.
+		const draft = this.version(page.id, page.draft)!;
+		const published = base?.attachments ?? [];
+		if (draft.source === source && draft.attachments.every((id) => published.includes(id))) {
+			this.setLive(page.id, page.draft);
+			return;
+		}
+
 		const live = source === null ? null : crypto.randomUUID();
 		if (source !== null && live) this.insertVersion(page.id, live, source, base?.attachments ?? []);
 
@@ -187,7 +208,8 @@ export class CmsStore {
 	}
 
 	private insertVersion(page: string, id: string, source: string, attachments: string[]) {
-		this.db.prepare("INSERT INTO versions VALUES (?, ?, ?, ?, ?)")
+		this.db
+			.prepare("INSERT INTO versions VALUES (?, ?, ?, ?, ?)")
 			.run(id, page, source, JSON.stringify(attachments), new Date().toISOString());
 	}
 
@@ -228,13 +250,13 @@ export class CmsStore {
 
 	/** The name alone, without reading the file into memory. */
 	filename(id: string) {
-		const row = this.db.prepare("SELECT filename FROM uploads WHERE id = ?").get(id) as { filename: string } | undefined;
+		const row = this.db.prepare("SELECT filename FROM uploads WHERE id = ?").get(id) as
+			{ filename: string } | undefined;
 		return row?.filename;
 	}
 
 	resource(id: string) {
 		return this.db.prepare("SELECT * FROM uploads WHERE id = ?").get(id) as
-			| { id: string; filename: string; data: Uint8Array | ArrayBuffer }
-			| undefined;
+			{ id: string; filename: string; data: Uint8Array | ArrayBuffer } | undefined;
 	}
 }

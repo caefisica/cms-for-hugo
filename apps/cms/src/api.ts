@@ -1,21 +1,17 @@
 import { metadata, parameters } from "./metadata.js";
 import { modelId, pageModels } from "./models.js";
 import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js";
+import { SiteChangedError, type GitHubSite } from "./github-api.js";
+import type { LiveChange } from "./publication-plan.js";
+import { PublicationConflict, Publications } from "./publications.js";
 import { publicationQueue } from "./schedule.js";
 import { shortcodeModels } from "./shortcodes.js";
 import { Stages } from "./stages.js";
 import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
 import { ExternalEditConflict, validFilePath, validName, validPagePath } from "./export-plan.js";
-import type { GitHubPublishOptions, GitHubPublishResult } from "./github.js";
 import type { ImportedHugoEntry } from "./engine.js";
 import { CmsStore, type Page, type Revision } from "./store.js";
-
-export interface GitHubTargetRequest {
-	repo?: string;
-	branch?: string;
-	baseBranch?: string;
-}
 
 export interface CmsRuntime {
 	setAlarm?(due: number): Promise<void>;
@@ -26,15 +22,11 @@ export interface CmsRuntime {
 		files: Array<{ filename: string; data: ArrayBuffer | Uint8Array }>,
 	): Promise<string>;
 	assertPublishReady?(): void | Promise<void>;
-	exportPublished(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
+	/** Writes every published page to a local Hugo folder. Absent where the site is on GitHub. */
+	exportPublished?(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;
-	publishGitHub(store: CmsStore, input: GitHubTargetRequest): GitHubPublishResult | Promise<GitHubPublishResult>;
-	githubTarget(): { repo?: string; branch?: string };
-	/** Absent where no CI can build a stage, such as a local site. */
-	staging?: {
-		currentCommit(): Promise<string | undefined>;
-		build(stage: string): Promise<void>;
-	};
+	/** The repository that CI builds the site from. Absent for a local folder. Throws until it is configured. */
+	github?(): GitHubSite;
 }
 
 export class RuntimeUnavailableError extends Error {
@@ -44,7 +36,7 @@ export class RuntimeUnavailableError extends Error {
 	}
 }
 
-export type { GitHubPublishOptions, GitHubPublishResult, ImportedHugoEntry };
+export type { ImportedHugoEntry };
 
 function data(value: unknown, status = 200): Response {
 	return Response.json({ data: value }, { status });
@@ -86,9 +78,16 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	const app = new Hono();
 	const api = new Hono();
 
-	const queue = publicationQueue(store, runtime);
+	const publications = new Publications(store, runtime);
+	const queue = publicationQueue(store, runtime, publications);
 	const stages = new Stages(store);
 	let pending = Promise.resolve();
+
+	async function publish(changes: LiveChange[], stage?: string) {
+		await runtime.assertPublishReady?.();
+		await publications.publish(changes, stage);
+		for (const { page } of changes) queue.cancel(page);
+	}
 
 	async function wake() {
 		const operation = pending.then(queue.publishDue);
@@ -206,11 +205,15 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
 	});
 
-	api.get("/stages", () => data({ stages: stages.list(), canStage: Boolean(runtime.staging) }));
+	api.get("/stages", () => {
+		const published = publications.stages();
+		const list = stages.list().map((stage) => ({ ...stage, published: published.has(stage.id) }));
+		return data({ stages: list, canStage: Boolean(runtime.github) });
+	});
 
 	api.post("/stages", async (c) => {
 		const { pages } = await c.req.json();
-		if (!runtime.staging) return apiError("UNAVAILABLE", "Staging needs a site connected to GitHub.", 503);
+		if (!runtime.github) return apiError("UNAVAILABLE", "Staging needs a site connected to GitHub.", 503);
 		if (!Array.isArray(pages) || !pages.length || pages.length > 20)
 			return apiError("VALIDATION", "Choose up to 20 pages", 400);
 
@@ -223,13 +226,13 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			chosen.push(page);
 		}
 
-		const base = await runtime.staging.currentCommit();
-		if (!base || base !== store.gitRevision())
-			return apiError("STALE", "The site changed on GitHub. Sync Git changes, then stage again.", 409);
+		const site = runtime.github();
+		const base = await site.head();
+		if (!base || base !== store.gitRevision()) throw new SiteChangedError();
 
 		const id = stages.create(chosen, base);
 		try {
-			await runtime.staging.build(id);
+			await site.startStage(id);
 		} catch (error) {
 			const reason = error instanceof Error ? error.message : "GitHub did not start the staging build.";
 			stages.report(id, { status: "failed", error: reason });
@@ -250,6 +253,23 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		return link ? data(link) : apiError("NOT_FOUND", "This stage is not ready to open.", 404);
 	});
 
+	api.post("/stages/:id/publish", async (c) => {
+		const id = c.req.param("id");
+		const approved = stages.approved(id);
+		if (!approved)
+			return apiError("STALE", "This version is not ready, or something changed since. Stage the pages again.", 409);
+		await publish(approved, id);
+		return data(true);
+	});
+
+	api.get("/publications", () => data({ publications: publications.list(), hasLiveStatus: Boolean(runtime.github) }));
+
+	api.post("/publications/:id/undo", async (c) => {
+		if (!runtime.github) return apiError("UNAVAILABLE", "Undo needs a site connected to GitHub.", 503);
+		await publications.undo(c.req.param("id"));
+		return data(true);
+	});
+
 	api.post("/bulk", async (c) => {
 		const { pages, action } = await c.req.json();
 		if (!Array.isArray(pages) || !pages.length || pages.length > 20 || !["publish", "unpublish"].includes(action)) {
@@ -264,19 +284,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			current.push(page);
 		}
 
-		await runtime.assertPublishReady?.();
-		store.db.transaction(() => {
-			for (const page of current) store.setLive(page.id, action === "publish" ? page.draft : null);
-		});
-		try {
-			await runtime.exportPublished(store);
-		} catch (error) {
-			store.db.transaction(() => {
-				for (const page of current) store.setLive(page.id, page.live);
-			});
-			throw error;
-		}
-		for (const page of current) queue.cancel(page.id);
+		await publish(current.map(({ id, draft }) => ({ page: id, live: action === "publish" ? draft : null })));
 		return data(true);
 	});
 
@@ -288,15 +296,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			if (draft !== page.draft || live !== page.live) return apiError("STALE", "Page changed. Reload first.", 409);
 			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
 
-			await runtime.assertPublishReady?.();
-			store.setLive(page.id, action === "publish" ? page.draft : null);
-			try {
-				await runtime.exportPublished(store);
-			} catch (error) {
-				store.setLive(page.id, page.live);
-				throw error;
-			}
-			queue.cancel(page.id);
+			await publish([{ page: page.id, live: action === "publish" ? page.draft : null }]);
 			return data(document(store, store.page(page.id)!, store.version(page.id, page.draft)!));
 		});
 	}
@@ -348,20 +348,13 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			const pages = await runtime.importHugo!(store);
 			return data({ count: pages.length });
 		});
-	api.post("/export", async () => data({ files: await runtime.exportPublished(store) }));
-
-	api.post("/github", async (c) => {
-		const input = await c.req.json();
-		const target = runtime.githubTarget();
-		const repo = input.repo ?? target.repo;
-		const branch = input.branch ?? target.branch;
-		if (!repo || !branch) return apiError("VALIDATION", "Set a repository and branch.", 400);
-		return data(await runtime.publishGitHub(store, { repo, branch }));
-	});
+	if (runtime.exportPublished) api.post("/export", async () => data({ files: await runtime.exportPublished!(store) }));
 
 	app.route("/admin/api", api);
 	app.onError((error) => {
 		if (error instanceof ExternalEditConflict) return apiError("EXTERNAL_EDIT_CONFLICT", error.message, 409);
+		if (error instanceof SiteChangedError || error instanceof PublicationConflict)
+			return apiError("CONFLICT", error.message, 409);
 		if (error instanceof RuntimeUnavailableError) return apiError("NOT_CONFIGURED", error.message, 501);
 		if (error instanceof SyntaxError) return apiError("VALIDATION", "Invalid request body.", 400);
 		return apiError("INTERNAL", error.message, 500);

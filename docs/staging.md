@@ -1,4 +1,9 @@
-# Staging
+# Connect the site's workflows
+
+One workflow stages drafts. The other tells the CMS
+[when a change is live](#show-when-a-change-is-live).
+
+## Stage drafts
 
 Add this workflow to the default branch of the site's repository, as
 `.github/workflows/stage.yml`:
@@ -72,3 +77,29 @@ action checks this before it reports the site as ready, and deletes the site if
 the check fails. It then waits until a sample of pages answers, because
 Cloudflare can take minutes to serve every file of a new deploy. The next
 staging run deletes copies older than 14 days.
+
+## Show when a change is live
+
+In the workflow that deploys the site on a push, give the job the
+`id-token: write` permission and replace the deploy step with this action:
+
+```yaml
+- run: bun run build
+
+- uses: caefisica/cms-for-hugo/actions/publish@master
+  if: ${{ !cancelled() }}
+  with:
+    cms: https://cms.example.workers.dev
+    status: ${{ job.status }}
+    deploy: bunx wrangler deploy
+    url: https://www.example.com/
+    cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+```
+
+The `deploy` command must not build the site again, because the action first adds
+`cms-version.txt` to the built files. It holds the commit. The action deploys and
+waits until the live site answers with that commit, then reports the change as
+live.
+
+The `if` line lets the action report a failed build. It then deploys nothing. If
+the CMS does not answer, the site is still deployed and the run shows a warning.

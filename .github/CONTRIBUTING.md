@@ -20,7 +20,7 @@ The GitHub target verification pushes to a real branch. Run it only when the
 publishing target changed:
 
 ```sh
-bun run verify:github
+GITHUB_TOKEN="$(gh auth token)" bun run verify:github
 ```
 
 ## Submit

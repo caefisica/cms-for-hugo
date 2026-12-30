@@ -1,0 +1,47 @@
+name: Publish a CMS site
+description: Deploy a built site, wait until visitors get it and tell the CMS. Run it even after a failed step.
+
+inputs:
+  cms:
+    description: The address of the CMS, such as https://cms.example.workers.dev
+    required: true
+  status:
+    description: Pass job.status. Any value but success is reported as a failure and nothing is deployed.
+    required: true
+  deploy:
+    description: The command that deploys the built site. It must not build the site again.
+    required: true
+  url:
+    description: The address of the live site
+    required: true
+  config:
+    description: The site's Wrangler configuration file
+    default: wrangler.toml
+  cloudflare-api-token:
+    description: A token with Workers Scripts Write
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # A Bun that the site pinned must stay first on the path, because its deploy can use it.
+    - id: bun
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: command -v bun > /dev/null || echo "missing=true" >> "$GITHUB_OUTPUT"
+
+    - if: ${{ !cancelled() && steps.bun.outputs.missing }}
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        no-cache: true
+
+    - if: ${{ !cancelled() }}
+      shell: bash
+      run: bun "$GITHUB_ACTION_PATH/publish.ts"
+      env:
+        CMS_ORIGIN: ${{ inputs.cms }}
+        PUBLISH_STATUS: ${{ inputs.status }}
+        PUBLISH_DEPLOY: ${{ inputs.deploy }}
+        PUBLISH_URL: ${{ inputs.url }}
+        SITE_CONFIG: ${{ inputs.config }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}

@@ -1,0 +1,242 @@
+import type { CmsRuntime } from "./api.js";
+import { SiteChangedError, type GitHubSite } from "./github-api.js";
+import { metadata } from "./metadata.js";
+import { publicationPlan, type LiveChange } from "./publication-plan.js";
+import type { CmsStore } from "./store.js";
+
+/** The request is fine, but the pages are not in a state that can be published or undone. */
+export class PublicationConflict extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "PublicationConflict";
+	}
+}
+
+interface PublishedPage {
+	id: string;
+	path: string;
+	before: string | null;
+	after: string | null;
+}
+
+interface PublicationRow {
+	id: string;
+	/** The site before and after this publication. */
+	parent: string;
+	commit_sha: string;
+	message: string;
+	pages: string;
+	files: string;
+	stage: string | null;
+	/** The publication that this one took back. */
+	undoes: string | null;
+	status: "building" | "live" | "failed";
+	run: string | null;
+	created: number;
+	updated: number;
+}
+
+export interface DeployReport {
+	status: "live" | "failed";
+	/** The commit that CI deployed or could not deploy. */
+	commit: string;
+	/** The address of the CI run. */
+	run: string;
+}
+
+/** CI that stops before it can report would otherwise leave a publication building forever. */
+const BUILD_LIMIT = 30 * 60 * 1000;
+const LISTED = 30;
+
+/** Puts chosen revisions on the site, follows each change until it is live and can take it back. */
+export class Publications {
+	constructor(
+		private readonly store: CmsStore,
+		private readonly runtime: Pick<CmsRuntime, "github" | "exportPublished">,
+	) {
+		store.db.exec(`
+			CREATE TABLE IF NOT EXISTS publications (
+				id TEXT PRIMARY KEY, parent TEXT NOT NULL, commit_sha TEXT NOT NULL, message TEXT NOT NULL,
+				pages TEXT NOT NULL, files TEXT NOT NULL, stage TEXT, undoes TEXT,
+				status TEXT NOT NULL, run TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL
+			)
+		`);
+	}
+
+	async publish(changes: LiveChange[], stage: string | null = null) {
+		this.assertReadable(changes);
+		if (!this.runtime.github) return this.publishLocally(changes);
+
+		const files = publicationPlan(this.store, changes);
+		if (!files.length) return this.store.db.transaction(() => this.setLive(changes));
+
+		const site = this.runtime.github();
+		const parent = await this.syncedCommit(site);
+		const pages = this.publishedPages(changes);
+		const message = publishMessage(pages);
+		const result = await site.commit({ parent, message, files, upload: (id) => this.upload(id) });
+		this.record({ site, parent, ...result, changes, pages, message, stage, undoes: null });
+	}
+
+	/** Restores the files as they were before the publication, in a commit of its own. The drafts stay. */
+	async undo(id: string) {
+		const row = this.row(id);
+		if (!row || row.undoes || this.undone(id)) throw new PublicationConflict("This publication cannot be undone.");
+
+		const site = this.runtime.github!();
+		const head = await this.syncedCommit(site);
+		const [before, after, now] = await Promise.all([row.parent, row.commit_sha, head].map((sha) => site.files(sha)));
+		const paths: string[] = JSON.parse(row.files);
+		const changed = paths.find((path) => now.get(path) !== after.get(path));
+		if (changed) throw new PublicationConflict(changed + " has changed since. Undo the later publication first.");
+
+		const files = paths.map((path) => ({ path, content: before.has(path) ? { sha: before.get(path)! } : null }));
+		const pages = (JSON.parse(row.pages) as PublishedPage[]).map((page) => ({
+			...page,
+			before: page.after,
+			after: page.before,
+		}));
+		const changes = pages.map((page) => ({ page: page.id, live: page.after }));
+		const message = `Undo "${subject(row.message)}"\n\nThis reverts commit ${row.commit_sha}.`;
+		const result = await site.commit({ parent: head, message, files, upload: (upload) => this.upload(upload) });
+		this.record({ site, parent: head, ...result, changes, pages, message, stage: null, undoes: id });
+	}
+
+	/** A deploy also puts every earlier publication on the site, even one whose own deploy failed or was skipped. */
+	async report({ status, commit, run }: DeployReport) {
+		const rows = this.recent().filter((row) => row.status !== "live");
+		for (const row of rows) {
+			const reported =
+				row.commit_sha === commit ||
+				(status === "live" && (await this.runtime.github!().includes(commit, row.commit_sha)));
+			if (!reported) continue;
+			this.store.db
+				.prepare("UPDATE publications SET status = ?, run = ?, updated = ? WHERE id = ?")
+				.run(status, run, Date.now(), row.id);
+		}
+	}
+
+	list() {
+		const rows = this.recent();
+		const undone = new Set(rows.map(({ undoes }) => undoes));
+		return rows.map((row) => ({
+			id: row.id,
+			created: row.created,
+			updated: row.updated,
+			subject: subject(row.message),
+			status: row.status === "building" && row.created < Date.now() - BUILD_LIMIT ? ("unknown" as const) : row.status,
+			run: row.run,
+			pages: (JSON.parse(row.pages) as PublishedPage[]).map(({ id, path }) => ({ id, path })),
+			undone: undone.has(row.id),
+			canUndo: !row.undoes && !undone.has(row.id),
+		}));
+	}
+
+	/** The stages whose drafts are published. */
+	stages() {
+		const rows = this.store.db.prepare("SELECT stage FROM publications WHERE stage IS NOT NULL").all() as {
+			stage: string;
+		}[];
+		return new Set(rows.map(({ stage }) => stage));
+	}
+
+	private async publishLocally(changes: LiveChange[]) {
+		const before = changes.map(({ page }) => ({ page, live: this.store.page(page)!.live }));
+		this.store.db.transaction(() => this.setLive(changes));
+		try {
+			await this.runtime.exportPublished!(this.store);
+		} catch (error) {
+			this.store.db.transaction(() => this.setLive(before));
+			throw error;
+		}
+	}
+
+	/** The commit to build on. It must be the one the editor's library shows. */
+	private async syncedCommit(site: GitHubSite) {
+		const synced = this.store.head(site.target);
+		if (!synced || (await site.head()) !== synced) throw new SiteChangedError();
+		return synced;
+	}
+
+	/** One page with broken front matter stops Hugo from building the whole site. */
+	private assertReadable(changes: LiveChange[]) {
+		for (const { page, live } of changes) {
+			if (live && "invalid" in metadata(this.store.version(page, live)!.source))
+				throw new PublicationConflict(
+					this.store.page(page)!.path + " has settings that Hugo cannot read. Fix them first.",
+				);
+		}
+	}
+
+	private publishedPages(changes: LiveChange[]): PublishedPage[] {
+		return changes.map(({ page, live }) => {
+			const { id, path, live: before } = this.store.page(page)!;
+			return { id, path, before, after: live };
+		});
+	}
+
+	private upload(id: string) {
+		return new Uint8Array(this.store.resource(id)!.data);
+	}
+
+	private setLive(changes: LiveChange[]) {
+		for (const { page, live } of changes) this.store.setLive(page, live);
+	}
+
+	private record(done: {
+		site: GitHubSite;
+		parent: string;
+		commit: string;
+		files: Map<string, string | null>;
+		changes: LiveChange[];
+		pages: PublishedPage[];
+		message: string;
+		stage: string | null;
+		undoes: string | null;
+	}) {
+		const now = Date.now();
+		const { site, parent, commit, files, message, stage, undoes } = done;
+		this.store.db.transaction(() => {
+			this.setLive(done.changes);
+			this.store.advance(site.target, commit, files);
+			this.store.db
+				.prepare("INSERT INTO publications VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'building', NULL, ?, ?)")
+				.run(
+					crypto.randomUUID(),
+					parent,
+					commit,
+					message,
+					JSON.stringify(done.pages),
+					JSON.stringify([...files.keys()]),
+					stage,
+					undoes,
+					now,
+					now,
+				);
+		});
+	}
+
+	private row(id: string) {
+		return this.store.db.prepare("SELECT * FROM publications WHERE id = ?").get(id) as PublicationRow | undefined;
+	}
+
+	private undone(id: string) {
+		return Boolean(this.store.db.prepare("SELECT 1 FROM publications WHERE undoes = ?").get(id));
+	}
+
+	private recent() {
+		return this.store.db
+			.prepare("SELECT * FROM publications ORDER BY created DESC, rowid DESC LIMIT " + LISTED)
+			.all() as PublicationRow[];
+	}
+}
+
+function subject(message: string) {
+	return message.split("\n", 1)[0];
+}
+
+function publishMessage(pages: PublishedPage[]) {
+	const action = pages.some(({ after }) => after) ? "Publish" : "Unpublish";
+	if (pages.length === 1) return action + " " + pages[0].path;
+	return `${action} ${pages.length} pages\n\n` + pages.map(({ path }) => "- " + path).join("\n");
+}

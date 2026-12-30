@@ -1,4 +1,5 @@
 import type { CmsRuntime } from "./api.js";
+import type { Publications } from "./publications.js";
 import type { CmsStore } from "./store.js";
 
 interface Job {
@@ -8,7 +9,7 @@ interface Job {
 	error: string | null;
 }
 
-export function publicationQueue(store: CmsStore, runtime: CmsRuntime) {
+export function publicationQueue(store: CmsStore, runtime: CmsRuntime, publications: Publications) {
 	const db = store.db;
 	db.exec(
 		"CREATE TABLE IF NOT EXISTS publication_queue (page TEXT PRIMARY KEY, revision TEXT, due INTEGER, error TEXT)",
@@ -30,25 +31,26 @@ export function publicationQueue(store: CmsStore, runtime: CmsRuntime) {
 	async function publishDue() {
 		const jobs = db.prepare("SELECT * FROM publication_queue WHERE due<=? AND error IS NULL").all(Date.now()) as Job[];
 		for (const job of jobs) {
-			const page = store.page(job.page);
-			if (!page || page.draft !== job.revision || store.conflict(page.id)) {
-				cancel(job.page);
-				continue;
-			}
-
 			try {
-				await runtime.assertPublishReady?.();
-				store.setLive(page.id, page.draft);
-				await runtime.exportPublished(store);
-				cancel(page.id);
+				await publishJob(job);
+				cancel(job.page);
 			} catch {
-				store.setLive(page.id, page.live);
 				db.prepare("UPDATE publication_queue SET error=? WHERE page=?").run(
 					"Publication failed. Check the target and reschedule.",
-					page.id,
+					job.page,
 				);
 			}
 		}
+	}
+
+	async function publishJob({ page: id, revision }: Job) {
+		// Nobody is there to sync the site first, and a commit to another page must not stop this one.
+		if (runtime.github) await runtime.importHugo?.(store);
+
+		const page = store.page(id);
+		if (!page || page.draft !== revision || store.conflict(id)) return;
+		await runtime.assertPublishReady?.();
+		await publications.publish([{ page: id, live: revision }]);
 	}
 
 	async function arm(wake: () => Promise<void>) {
