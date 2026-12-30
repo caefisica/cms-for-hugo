@@ -50,6 +50,7 @@ try {
 	const body = readFileSync(site + "/" + article, "utf8");
 	const cases = [
 		[article, body],
+		[article, '---\ntitle: Paired\n---\n{{< details "Solución" >}}\n\nFirst **step**.\n\nSecond.\n\n{{< /details >}}\n\nAfter.'],
 		[article, '---\ntitle: Note\n---\n{{< note "Solución" "A & B" />}}'],
 		[article, '---\ntitle: Note\n---\n{{< note text="A & B" />}}'],
 		["content/_index.md", "---\ntitle: Home\n---\n"],
@@ -69,6 +70,7 @@ try {
 		['{{< note "first" text="second" />}}', /cannot mix/],
 		['{{< pdf file="article.pdf" />}}', /closing syntax/],
 		['{{< note text="Missing close" >}}', /closing syntax/],
+		['{{< details "Title" >}}\n\nText\n\n{{< /other >}}', /closing syntax/],
 	]) {
 		const invalid = await worker.fetch("/" + article, { method: "POST", body: source });
 		const fallback = await invalid.json();

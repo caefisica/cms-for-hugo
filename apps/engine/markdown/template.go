@@ -55,6 +55,9 @@ func (in *input) execute(name string, data any) (string, error) {
 func (in *input) functions(depth int) template.FuncMap {
 	return template.FuncMap{
 		"dict": dict,
+		"errorf": func(format string, args ...any) (string, error) {
+			return "", fmt.Errorf(format, args...)
+		},
 		"partial": func(name string, data any) (template.HTML, error) {
 			for _, prefix := range []string{"_partials/", "partials/"} {
 				if _, ok := in.Layouts[prefix+name]; ok {
