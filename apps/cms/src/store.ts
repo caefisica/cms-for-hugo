@@ -62,6 +62,15 @@ export class CmsStore {
 		return rows.map(({ header, ...page }) => ({ ...page, ...metadata(header) }));
 	}
 
+	/** The start of every published page, long enough to hold its front matter. */
+	publishedHeaders() {
+		return this.db.prepare(`
+			SELECT pages.path, substr(versions.source, 1, 16384) AS source
+			FROM pages JOIN versions ON versions.id = pages.live
+			ORDER BY pages.path
+		`).all() as { path: string; source: string }[];
+	}
+
 	list(): Page[] {
 		return this.db.prepare("SELECT * FROM pages ORDER BY path").all() as Page[];
 	}

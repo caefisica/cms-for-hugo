@@ -1,24 +1,22 @@
+import type { ReactNode } from "react";
 import { Schedule } from "./Schedule";
 import { BundleResources } from "./BundleResources";
 import { Button } from "./Button";
 import type { Document } from "./client";
-import type { frontMatter } from "./frontMatter";
 import styles from "./PageSettings.module.css";
 
 interface Props {
 	draft: Document;
-	meta: ReturnType<typeof frontMatter>;
 	busy: boolean;
 	dirty: boolean;
-	source: boolean;
+	/** The page's fields, when they are not already in the main column. */
+	children?: ReactNode;
 	onClose(): void;
 	onUpload(file: File): void;
 	onChange(doc: Document): void;
 }
 
-export function PageSettings({ draft, meta, busy, dirty, source, onClose, onUpload, onChange }: Props) {
-	const update = (text: string) => onChange({ ...draft, source: text });
-
+export function PageSettings({ draft, busy, dirty, children, onClose, onUpload, onChange }: Props) {
 	return (
 		<aside className={styles.settings}>
 			<header>
@@ -29,31 +27,7 @@ export function PageSettings({ draft, meta, busy, dirty, source, onClose, onUplo
 			</header>
 			<small>{draft.path}</small>
 			<Schedule page={draft} disabled={busy || dirty} />
-			{meta &&
-				Array.from(meta.fields, ([name, field]) => {
-					if (name === "title") return null;
-					return (
-						<label key={name}>
-							{name}
-							{typeof field.value === "boolean" ? (
-								<input
-									type="checkbox"
-									disabled={busy || source}
-									checked={field.value}
-									onChange={(event) => update(meta.change(field, event.target.checked))}
-								/>
-							) : (
-								<textarea
-									rows={field.value.length > 50 ? 4 : 1}
-									readOnly={busy || source}
-									value={field.value}
-									onChange={(event) => update(meta.change(field, event.target.value))}
-								/>
-							)}
-						</label>
-					);
-				})}
-			<small>Edit additional fields in Source.</small>
+			{children}
 			{/\/_?index\.md$/.test(draft.path) && (
 				<BundleResources
 					busy={busy}

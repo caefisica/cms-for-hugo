@@ -10,6 +10,13 @@ Use **Find page** or Ctrl/Command + K to open a page. **Save filter**
 remembers the current section, search, status and sort order in this
 browser. Select up to 20 pages to publish or unpublish in one export.
 
+**Page settings** shows a form for the page's front matter. Hugo has no schema
+for these fields, so the CMS learns them from published pages in the same
+section, at the same depth and with the same layout. Fields that most of them
+use come first. Rare fields, and fields with the same value everywhere, are
+under **More fields**. When similar pages have no body text, the form takes the
+place of the editor. An edit rewrites only its own field.
+
 **Blocks** edits Markdown sections. Use **Source** for nested front matter
 or complex shortcodes. **Media** inserts uploads into a page bundle
 (`index.md` or `_index.md`). The editor saves a draft after five seconds
@@ -76,6 +83,8 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
   `draft`. Existing sibling assets stay in place.
 - `GET /pages` lists paths and revision IDs. `GET /pages/:id` returns source,
   resources and history. Add `?revision=ID` to read an older version.
+- `GET /models` describes each kind of published page: its folders, fields,
+  field types and repeated values. A page's `model` names the kind it belongs to.
 - `POST /pages` creates a draft from `path` and `source`. Include the
   `content/` prefix and full filename, such as `content/blog/item/index.md`.
 - `POST /resources` takes a multipart `file`. Include its ID in the list of

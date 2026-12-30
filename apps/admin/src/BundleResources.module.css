@@ -1,0 +1,23 @@
+.files {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+	overflow-wrap: anywhere;
+}
+
+.label {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+	font-weight: 550;
+	font-size: 13px;
+}
+
+.file {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}

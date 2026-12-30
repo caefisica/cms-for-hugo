@@ -1,0 +1,27 @@
+.fields {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 24px;
+	max-width: 640px;
+}
+
+.fields summary {
+	padding: 12px 0;
+	font-weight: 550;
+	color: var(--accent);
+	cursor: pointer;
+}
+
+.fields details > .fields {
+	padding-top: 12px;
+}
+
+.structure {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	font-weight: 550;
+	font-size: 13px;
+}

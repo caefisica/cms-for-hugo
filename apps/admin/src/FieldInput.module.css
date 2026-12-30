@@ -1,0 +1,69 @@
+.field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+	overflow-wrap: anywhere;
+}
+
+.label {
+	padding: 0;
+	font-weight: 550;
+	font-size: 13px;
+}
+
+.hint {
+	color: var(--muted);
+}
+
+.control {
+	width: 100%;
+	min-height: 44px;
+	max-height: 320px;
+	padding: 10px 12px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+	field-sizing: content;
+	resize: vertical;
+}
+
+.list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.list > .label {
+	margin-bottom: 6px;
+}
+
+.toggle {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	font-weight: 550;
+	font-size: 13px;
+	cursor: pointer;
+}
+
+.checkbox {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+/* iOS zooms the page when an input with smaller text takes focus. */
+@media (pointer: coarse) {
+	.control {
+		font-size: 16px;
+	}
+}

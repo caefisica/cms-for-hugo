@@ -176,6 +176,26 @@ try {
 	await source.getByText("Local edits").waitFor();
 	await secondTab.close();
 
+	for (const [name, semester] of [
+		["first", "2025-1"],
+		["second", "2025-1"],
+		["third", "2025-2"],
+	]) {
+		const source = `---\ntitle: ${name}\nsemester: "${semester}"\ndate: 2025-04-01\nlayout: course\n---\n`;
+		store.create(`content/courses/${name}/index.md`, source, true);
+	}
+	const course = store.list().find((item) => item.path.includes("courses/third"))!;
+	await page.goto(origin + "/admin/pages/" + course.id);
+	await page.getByLabel("Semester").fill("2025-1");
+	await page.getByLabel("Date").fill("2026-08-15");
+	await click("Save draft");
+	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
+	assert.equal(
+		store.version(course.id, store.page(course.id)!.draft)!.source,
+		'---\ntitle: third\nsemester: "2025-1"\ndate: 2026-08-15\nlayout: course\n---\n',
+	);
+	assert.equal(await page.getByLabel("Article body").count(), 0);
+
 	const restoredPath = join(site, "restored.sqlite");
 	store.db.prepare("VACUUM INTO ?").run(restoredPath);
 	const restored = createNodeCmsStore(restoredPath);

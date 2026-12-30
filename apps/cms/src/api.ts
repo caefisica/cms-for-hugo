@@ -1,4 +1,5 @@
-import { metadata } from "./metadata.js";
+import { metadata, parameters } from "./metadata.js";
+import { modelId, pageModels } from "./models.js";
 import { publicationQueue } from "./schedule.js";
 import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
@@ -44,6 +45,14 @@ function apiError(code: string, message: string, status: number, details?: unkno
 	return Response.json({ error: { code, message, details } }, { status });
 }
 
+function pageModel(path: string, source: string) {
+	try {
+		return modelId(path, parameters(source));
+	} catch {
+		return null;
+	}
+}
+
 function document(store: CmsStore, page: Page, revision: Revision) {
 	const resources = revision.attachments.map((id) => ({ id, filename: store.resource(id)!.filename }));
 	return {
@@ -53,6 +62,7 @@ function document(store: CmsStore, page: Page, revision: Revision) {
 		autosave: revision.id === page.draft && store.isAutosave(page),
 		updated: revision.created,
 		source: revision.source,
+		model: pageModel(page.path, revision.source),
 		resources,
 		history: store.history(page.id),
 	};
@@ -132,6 +142,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.get("/pages", () => data({ pages: store.summaries(), canImport: Boolean(runtime.importHugo) }));
+	api.get("/models", () => data(pageModels(store.publishedHeaders())));
 	api.get("/pages/:id/conflict", (c) => {
 		const page = store.page(c.req.param("id"));
 		const review = page && store.conflict(page.id);

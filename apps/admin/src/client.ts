@@ -17,9 +17,34 @@ export interface Resource {
 export interface Document extends Page {
 	autosave?: boolean;
 	source: string;
+	/** The id of the page model this page belongs to. Null when its front matter is invalid. */
+	model: string | null;
 	resources: Resource[];
 	history: { id: string; created: string }[];
 }
+
+export interface ModelField {
+	name: string;
+	type: "text" | "long" | "number" | "boolean" | "date" | "list" | "structure";
+	pages: number;
+	constant: boolean;
+	suggestions: string[];
+}
+
+/** What published pages of one kind have in common. */
+export interface PageModel {
+	id: string;
+	section: string;
+	layout: string | null;
+	list: boolean;
+	bundle: boolean;
+	hasBody: boolean;
+	pages: number;
+	folders: string[];
+	defaults: Record<string, unknown>;
+	fields: ModelField[];
+}
+
 export interface Library {
 	pages: Page[];
 	canImport: boolean;

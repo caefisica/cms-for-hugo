@@ -8,8 +8,11 @@ import CodeMirror from "@uiw/react-codemirror";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
 import { Button } from "./Button";
-import { status, title, type Document } from "./client";
+import { status, type Document } from "./client";
+import { useQuery } from "@tanstack/react-query";
+import { modelsQuery } from "./queries";
 
+import { PageFields } from "./PageFields";
 import { PageSettings } from "./PageSettings";
 import { PublishBar, type PublishProps } from "./PublishBar";
 import styles from "./Editor.module.css";
@@ -39,10 +42,19 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 	const [blocks, setBlocks] = useState(false);
 	const [sourceMode, setSourceMode] = useState(false);
 	const [settings, setSettings] = useState(() => window.matchMedia("(min-width: 821px)").matches);
+	const [writing, setWriting] = useState(false);
+	const models = useQuery(modelsQuery);
+
 	const meta = frontMatter(draft.source);
-	const heading = meta?.fields.get("title");
+	const model = models.data?.find(({ id }) => id === draft.model);
 	const source = sourceMode || !meta;
 	const update = (text: string) => onChange({ ...draft, source: text });
+
+	// Pages like this one hold only fields, so the form takes the place of the body.
+	const formOnly = !source && !writing && model?.hasBody === false && !meta.body.trim();
+	const fields = !source && (
+		<PageFields meta={meta} model={model} busy={busy} onChange={update} onSource={() => setSourceMode(true)} />
+	);
 
 	return (
 		<article aria-busy={pending} className={styles.editor}>
@@ -66,12 +78,12 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 									<Code size={17} />
 									{source ? "Write" : "Source"}
 								</Button>
-								{!source && (
+								{!source && !formOnly && (
 									<Button aria-pressed={blocks} onClick={() => transition(() => setBlocks(!blocks))}>
 										{blocks ? "Write" : "Blocks"}
 									</Button>
 								)}
-								{!source && /\/_?index\.md$/.test(draft.path) && (
+								{!source && !formOnly && /\/_?index\.md$/.test(draft.path) && (
 									<Button disabled={busy} aria-expanded={media} onClick={() => setMedia(!media)}>Insert media</Button>
 								)}
 								<Button aria-expanded={settings} onClick={() => setSettings(!settings)}>
@@ -116,19 +128,22 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 									</>
 								) : (
 									<>
-										{heading && typeof heading.value === "string" ? (
-											<input
-												aria-label="Page title"
-												className={styles.title}
-												placeholder="Add title"
-												readOnly={busy}
-												value={heading.value}
-												onChange={(event) => update(meta.change(heading, event.target.value))}
-											/>
-										) : (
-											<h1>{title(page)}</h1>
-										)}
-										{blocks ? (
+										<textarea
+											aria-label="Page title"
+											className={styles.title}
+											rows={1}
+											onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+											placeholder="Add title"
+											readOnly={busy}
+											value={String(meta.fields.get("title")?.value ?? "")}
+											onChange={(event) => update(meta.set("title", event.target.value, "text"))}
+										/>
+										{formOnly ? (
+											<>
+												{fields}
+												<Button onClick={() => setWriting(true)}>Add body text</Button>
+											</>
+										) : blocks ? (
 											<Blocks
 												body={meta.body.replaceAll("\r\n", "\n")}
 												busy={busy}
@@ -147,13 +162,13 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 					<PageSettings
 						dirty={dirty}
 						draft={draft}
-						meta={meta}
 						busy={busy}
-						source={source}
 						onClose={() => setSettings(false)}
 						onUpload={onUpload}
 						onChange={onChange}
-					/>
+					>
+						{!formOnly && fields}
+					</PageSettings>
 				)}
 			</div>
 		</article>
