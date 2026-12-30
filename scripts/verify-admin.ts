@@ -196,6 +196,18 @@ try {
 	);
 	assert.equal(await page.getByLabel("Article body").count(), 0);
 
+	await click("← Pages");
+	await click("New page");
+	await page.getByLabel("Kind").selectOption({ label: "Course in courses" });
+	await page.getByLabel("Title", { exact: true }).fill("Física IV");
+	await click("Create draft");
+	await page.getByLabel("Semester").waitFor();
+	const created = store.list().find((item) => item.path === "content/courses/fisica-iv/index.md")!;
+	assert.match(
+		store.version(created.id, created.draft)!.source,
+		/^---\ntitle: "Física IV"\ndate: \d{4}-\d\d-\d\d\nlayout: "course"\n---\n\n$/,
+	);
+
 	const restoredPath = join(site, "restored.sqlite");
 	store.db.prepare("VACUUM INTO ?").run(restoredPath);
 	const restored = createNodeCmsStore(restoredPath);

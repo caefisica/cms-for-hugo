@@ -19,6 +19,8 @@ export interface PageModel {
 	bundle: boolean;
 	hasBody: boolean;
 	pages: number;
+	/** The title of one page of this kind. */
+	example: string | null;
 	folders: string[];
 	defaults: Record<string, unknown>;
 	fields: ModelField[];
@@ -101,6 +103,8 @@ function describeModel(id: string, members: Member[]): PageModel {
 	const fields = [...names].map((name) => describeField(name, members)).sort((a, b) => b.pages - a.pages);
 
 	const constants = fields.filter((field) => field.constant).map(({ name }) => [name, members[0].params[name]]);
+	const layoutKey = members[0].params.layout === layout ? "layout" : "type";
+	const titles = members.map(({ params }) => params.title);
 	const locations = members.map(({ path }) => location(path));
 	const share = (matching: unknown[]) => matching.length / members.length;
 
@@ -112,8 +116,9 @@ function describeModel(id: string, members: Member[]): PageModel {
 		bundle: share(locations.filter(({ bundle }) => bundle)) >= 0.5,
 		hasBody: share(members.filter(({ hasBody }) => hasBody)) >= 0.2,
 		pages: members.length,
+		example: titles.find((title) => typeof title === "string") ?? null,
 		folders: ranked(locations.map(({ folders }) => folders.slice(0, -1).join("/"))),
-		defaults: { ...(layout && { layout }), ...Object.fromEntries(constants) },
+		defaults: { ...(layout && { [layoutKey]: layout }), ...Object.fromEntries(constants) },
 		fields,
 	};
 }

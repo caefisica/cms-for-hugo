@@ -40,6 +40,8 @@ export interface PageModel {
 	bundle: boolean;
 	hasBody: boolean;
 	pages: number;
+	/** The title of one page of this kind. */
+	example: string | null;
 	folders: string[];
 	defaults: Record<string, unknown>;
 	fields: ModelField[];
