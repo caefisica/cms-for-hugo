@@ -18,6 +18,8 @@ export interface Page {
 	list: boolean;
 	/** An index page, which has a folder of its own. */
 	bundle: boolean;
+	/** Whose work the current draft holds. Absent on a single document. */
+	editors?: string[];
 }
 
 /** Where Hugo reads the pages of one language. */
@@ -41,7 +43,7 @@ export interface Document extends Page {
 	resources: Resource[];
 	/** Files that the site already has in this page's folder. */
 	siteFiles: string[];
-	history: { id: string; created: string }[];
+	history: { id: string; created: string; editors: string[] }[];
 }
 
 export interface ModelField {
@@ -113,6 +115,7 @@ export interface Publication {
 	id: string;
 	created: number;
 	subject: string;
+	authors: string[];
 	/** Unknown: the site's CI never reported a result. */
 	status: "building" | "live" | "failed" | "unknown";
 	/** The address of the CI run that reported the status. */
@@ -120,6 +123,17 @@ export interface Publication {
 	pages: { id: string; path: string }[];
 	undone: boolean;
 	canUndo: boolean;
+}
+
+/** How commits name the person who is signed in. */
+export interface Profile {
+	id: string;
+	name: string;
+	/** The GitHub account that commits link to. */
+	login: string | null;
+	github: number | null;
+	/** Whether the site is on GitHub. */
+	canLink: boolean;
 }
 
 export function title(page: Page) {

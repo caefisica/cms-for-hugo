@@ -1,4 +1,5 @@
 import type { CmsRuntime } from "./api.js";
+import { creditAuthors, creditedNames } from "./authors.js";
 import { SiteChangedError, type GitHubSite } from "./github-api.js";
 import { metadata } from "./metadata.js";
 import { publicationPlan, type LiveChange } from "./publication-plan.js";
@@ -63,7 +64,8 @@ export class Publications {
 		`);
 	}
 
-	async publish(changes: LiveChange[], stage: string | null = null) {
+	/** Credits the editors of the published text, or the person acting where a change holds no edits. */
+	async publish(changes: LiveChange[], stage: string | null = null, by?: string) {
 		this.assertReadable(changes);
 		if (!this.runtime.github) return this.publishLocally(changes);
 
@@ -73,13 +75,13 @@ export class Publications {
 		const site = this.runtime.github();
 		const parent = await this.syncedCommit(site);
 		const pages = this.publishedPages(changes);
-		const message = publishMessage(pages);
+		const message = creditAuthors(publishMessage(pages), this.contributors(changes, by));
 		const result = await site.commit({ parent, message, files, upload: (id) => this.upload(id) });
 		this.record({ site, parent, ...result, changes, pages, message, stage, undoes: null });
 	}
 
 	/** Restores the files as they were before the publication, in a commit of its own. The drafts stay. */
-	async undo(id: string) {
+	async undo(id: string, by?: string) {
 		const row = this.row(id);
 		if (!row || row.undoes || this.undone(id)) throw new PublicationConflict("This publication cannot be undone.");
 
@@ -100,9 +102,23 @@ export class Publications {
 			after: page.before,
 		}));
 		const changes = pages.map((page) => ({ page: page.id, live: page.after }));
-		const message = `Undo "${subject(row.message)}"\n\nThis reverts commit ${row.commit_sha}.`;
+		const reverted = `Undo "${subject(row.message)}"\n\nThis reverts commit ${row.commit_sha}.`;
+		const message = creditAuthors(reverted, this.person(by));
 		const result = await site.commit({ parent: head, message, files, upload: (upload) => this.upload(upload) });
 		this.record({ site, parent: head, ...result, changes, pages, message, stage: null, undoes: id });
+	}
+
+	private person(id?: string) {
+		const author = id && this.store.authors.get(id);
+		return author ? [author] : [];
+	}
+
+	private contributors(changes: LiveChange[], by?: string) {
+		const everyone = changes.flatMap(({ live }) => {
+			const editors = live ? this.store.editors(live) : [];
+			return editors.length ? editors : this.person(by);
+		});
+		return [...new Map(everyone.map((author) => [author.id, author])).values()];
 	}
 
 	/** A deploy also puts every earlier publication on the site, even one whose own deploy failed or was skipped. */
@@ -127,6 +143,7 @@ export class Publications {
 			created: row.created,
 			updated: row.updated,
 			subject: subject(row.message),
+			authors: creditedNames(row.message),
 			status: row.status === "building" && row.created < Date.now() - BUILD_LIMIT ? ("unknown" as const) : row.status,
 			run: row.run,
 			pages: (JSON.parse(row.pages) as PublishedPage[]).map(({ id, path }) => ({ id, path })),

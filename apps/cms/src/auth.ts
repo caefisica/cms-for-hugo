@@ -20,7 +20,10 @@ function hash(value: string) {
 	return createHash("sha256").update(value).digest();
 }
 
-export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSecret?: string) {
+/** What the API learns about a request that passed the sign-in check. */
+export type Signed = { Bindings: { member?: string } };
+
+export function protectAdmin(api: Hono<Signed>,db: SqlDatabase, origin: string, setupSecret?: string) {
 	const app = new Hono();
 	const rpID = new URL(origin).hostname;
 	const secure = origin.startsWith("https:");
@@ -202,6 +205,9 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 		return c.json({ data: true });
 	});
 
-	app.all("*", (c) => (signedIn(c) ? api.fetch(c.req.raw) : denied()));
+	app.all("*", (c) => {
+		const member = team.current(token(c));
+		return member ? api.fetch(c.req.raw, { member }) : denied();
+	});
 	return app;
 }

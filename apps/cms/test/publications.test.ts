@@ -58,6 +58,7 @@ function repository(first: Files) {
 			return { commit, files: new Map(texts.map(([path, text]) => [path, text === null ? null : store(text)])) };
 		},
 		startStage: async () => {},
+		user: async (login) => (login.toLowerCase() === "ana-gh" ? { id: 42, login: "Ana-GH" } : undefined),
 	};
 	return { site, push, commits, files: () => commits.at(-1)!.files };
 }
@@ -302,6 +303,49 @@ test("unpublishing keeps an upload that another page uses and a file that was re
 	expect(names).toContain("content/replaced.pdf");
 	expect(names).not.toContain("content/own.pdf");
 	expect(names).not.toContain("content/first.md");
+});
+
+test("a commit credits everyone who worked on the published text, and whoever takes it back", async () => {
+	const { repo, store, api, page } = await fixture();
+	const [ana, beto] = ["ana-id", "beto-id"];
+	store.authors.add(ana, "Ana");
+	store.authors.add(beto, "Beto");
+
+	async function call(member: string, method: string, path: string, body: object) {
+		const init = { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+		return (await api.request("/admin/api/" + path, init, { member })).status;
+	}
+	async function write(member: string, source: string, autosave: boolean) {
+		const { id, draft } = page(EXAM);
+		return call(member, "PUT", "pages/" + id, { source, draft, attachments: [], autosave });
+	}
+	const credits = () => repo.commits.at(-1)!.message.match(/^Co-authored-by: .*$/gm);
+	const anaCredit = "Co-authored-by: Ana Ruiz <42+Ana-GH@users.noreply.github.com>";
+	const betoCredit = `Co-authored-by: Beto <${beto}@cms-for-hugo.invalid>`;
+
+	expect(await call(ana, "PUT", "profile", { name: "Ana Ruiz", login: "nobody" })).toBe(400);
+	expect(await call(ana, "PUT", "profile", { name: "Ana Ruiz", login: "@ana-gh" })).toBe(200);
+
+	await write(ana, "Ana's draft\n", true);
+	await write(beto, "Ana and Beto's draft\n", true);
+	const { id, draft, live } = page(EXAM);
+	expect(await call("admin", "POST", `pages/${id}/publish`, { draft, live })).toBe(200);
+	expect(credits()).toEqual([anaCredit, betoCredit]);
+
+	const { publications } = (await (await api.request("/admin/api/publications")).json()).data;
+	expect(publications[0].authors).toEqual(["Ana Ruiz", "Beto"]);
+	expect(await call(ana, "POST", `publications/${publications[0].id}/undo`, {})).toBe(200);
+	expect(credits()).toEqual([anaCredit]);
+
+	await call(ana, "PUT", "profile", { name: "Ana Ruiz", login: null });
+	const unlinkedCredit = `Co-authored-by: Ana Ruiz <${ana}@cms-for-hugo.invalid>`;
+	await write(ana, "Built on the draft that the undo kept\n", false);
+	await call("admin", "POST", `pages/${id}/publish`, page(EXAM));
+	expect(credits()).toEqual([unlinkedCredit, betoCredit]);
+
+	await write(ana, "Built on the published text\n", false);
+	await call("admin", "POST", `pages/${id}/publish`, page(EXAM));
+	expect(credits()).toEqual([unlinkedCredit]);
 });
 
 test("a page with broken settings cannot stop the whole site from building", async () => {

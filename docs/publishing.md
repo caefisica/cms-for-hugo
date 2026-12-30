@@ -68,6 +68,21 @@ back the files that a publication changed, in a new commit. It is refused if one
 of them has changed since. Your drafts stay as they are. The live status needs
 the [publishing workflow](staging.md#show-when-a-change-is-live).
 
+### Who a commit names
+
+The CMS is the author of each commit. Set
+[`CMS_FOR_HUGO_COMMIT_AUTHOR`](cloudflare.md#settings) to use a bot account.
+Everyone whose edits the commit holds is a co-author. A commit without edits,
+such as an undo, names the person who made it.
+
+Under **Team**, each person sets the name that commits show and can add a
+GitHub username. GitHub then links the commit to that profile. The CMS checks
+that the account exists, not who owns it. A person without a username is named
+without a link. No commit holds an email address that someone reads. Names stay
+in Git after a person leaves the team.
+
+### Deleting and scheduling
+
 **Delete draft** removes a page that is not on the site, with its history. This
 cannot be undone. Files uploaded to the page stay available. Unpublish a page
 before you delete it. After that, its earlier publications cannot be undone.

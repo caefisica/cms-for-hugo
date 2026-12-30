@@ -6,5 +6,7 @@ GITHUB_TOKEN=
 CMS_FOR_HUGO_GITHUB_REPO=
 # Example: published-content
 CMS_FOR_HUGO_GITHUB_BRANCH=
+# Optional author of the CMS's commits. Example: Site bot <bot@example.com>
+CMS_FOR_HUGO_COMMIT_AUTHOR=
 # Setup code for the first passkey. The public site stays open; /admin is private.
 CMS_ADMIN_PASSWORD=

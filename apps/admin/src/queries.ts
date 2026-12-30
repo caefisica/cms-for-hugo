@@ -4,6 +4,7 @@ import {
 	type Document,
 	type Library,
 	type PageModel,
+	type Profile,
 	type Publication,
 	type ShortcodeModel,
 	type Stage,
@@ -22,6 +23,12 @@ export const stagesQuery = queryOptions({
 	staleTime: 0,
 	refetchInterval: ({ state }) =>
 		state.data?.stages.some(({ status }) => status === "queued" || status === "building") ? 5000 : false,
+});
+
+export const profileQuery = queryOptions({
+	queryKey: ["profile"],
+	queryFn: () => request<Profile | null>("profile"),
+	refetchOnWindowFocus: false,
 });
 
 export const libraryQuery = queryOptions({
