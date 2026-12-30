@@ -7,7 +7,7 @@ CMS_FOR_HUGO_GITHUB_REPO=
 # Example: published-content
 CMS_FOR_HUGO_GITHUB_BRANCH=
 # Optional author of the CMS's commits. Example: Site bot <bot@example.com>
-CMS_FOR_HUGO_COMMIT_AUTHOR=
+CMS_FOR_HUGO_COMMITTER=
 # Optional address of the published site, for the "View site" link. Example: https://example.com/
 CMS_FOR_HUGO_SITE_URL=
 # Setup code for the first passkey. The public site stays open; /admin is private.

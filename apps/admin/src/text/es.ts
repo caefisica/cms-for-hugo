@@ -80,7 +80,7 @@ export const es: Text = {
 		setupHeading: "Crea tu llave de acceso",
 		signInHeading: "Ingresa a tu espacio de trabajo",
 		registerHelp:
-			"Pega tu código de invitación o de recuperación y acepta el aviso de tu dispositivo. Al recuperar tu cuenta, se borran tus llaves de acceso anteriores.",
+			"Pega tu código de invitación o de recuperación y acepta el aviso de tu dispositivo. ¿No tienes uno? Pide una invitación a quien administra este CMS. Al recuperar tu cuenta, se borran tus llaves de acceso anteriores.",
 		setupHelp:
 			"Escribe el código de instalación y acepta el aviso de tu dispositivo. Después, entra a Equipo y guarda un código de recuperación.",
 		signInHelp: "Usa tu huella, tu rostro, el PIN de tu dispositivo o una llave de seguridad.",

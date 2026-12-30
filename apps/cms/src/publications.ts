@@ -1,6 +1,6 @@
 import type { CmsRuntime } from "./api.js";
-import { creditAuthors, creditedNames } from "./authors.js";
-import { SiteChangedError, type GitHubSite } from "./github-api.js";
+import { coAuthorNames, creditAuthors } from "./authors.js";
+import { SiteChangedError, type GitHubSite, type Signature } from "./github-api.js";
 import { metadata } from "./metadata.js";
 import { publicationPlan, type LiveChange } from "./publication-plan.js";
 import type { CmsStore } from "./store.js";
@@ -39,6 +39,8 @@ interface PublicationRow {
 	run: string | null;
 	created: number;
 	updated: number;
+	/** The name of the commit's author. Null in rows made when the CMS was the author. */
+	author: string | null;
 }
 
 export interface DeployReport {
@@ -71,9 +73,18 @@ export class Publications {
 			CREATE TABLE IF NOT EXISTS publications (
 				id TEXT PRIMARY KEY, parent TEXT NOT NULL, commit_sha TEXT NOT NULL, message TEXT NOT NULL,
 				pages TEXT NOT NULL, files TEXT NOT NULL, stage TEXT, undoes TEXT,
-				status TEXT NOT NULL, run TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL
+				status TEXT NOT NULL, run TEXT, created INTEGER NOT NULL, updated INTEGER NOT NULL,
+				author TEXT
 			)
 		`);
+		this.addAuthorColumn();
+	}
+
+	/** A store from before commits had people as authors lacks the column. */
+	private addAuthorColumn() {
+		const { db } = this.store;
+		const columns = db.prepare("SELECT name FROM pragma_table_info('publications')").all() as { name: string }[];
+		if (!columns.some(({ name }) => name === "author")) db.exec("ALTER TABLE publications ADD COLUMN author TEXT");
 	}
 
 	/** Credits the editors of the published text, or the person acting where a change holds no edits. */
@@ -88,9 +99,9 @@ export class Publications {
 		const parent = await this.syncedCommit(site);
 		const pages = this.publishedPages(changes);
 		const summary = [note, publishMessage(pages)].filter(Boolean).join("\n\n");
-		const message = creditAuthors(summary, this.contributors(changes, by));
-		const result = await site.commit({ parent, message, files, upload: (id) => this.upload(id) });
-		this.record({ site, parent, ...result, changes, pages, message, stage, undoes: null });
+		const { author, message } = creditAuthors(summary, this.contributors(changes, by));
+		const result = await site.commit({ parent, message, author, files, upload: (id) => this.upload(id) });
+		this.record({ site, parent, ...result, changes, pages, message, author, stage, undoes: null });
 	}
 
 	/** Restores the files as they were before the publication, in a commit of its own. The drafts stay. */
@@ -123,9 +134,9 @@ export class Publications {
 		}));
 		const changes = pages.map((page) => ({ page: page.id, live: page.after }));
 		const reverted = `Undo "${subject(row.message)}"\n\nThis reverts commit ${row.commit_sha}.`;
-		const message = creditAuthors(reverted, this.person(by));
-		const result = await site.commit({ parent: head, message, files, upload: (upload) => this.upload(upload) });
-		this.record({ site, parent: head, ...result, changes, pages, message, stage: null, undoes: id });
+		const { author, message } = creditAuthors(reverted, this.person(by));
+		const result = await site.commit({ parent: head, message, author, files, upload: (upload) => this.upload(upload) });
+		this.record({ site, parent: head, ...result, changes, pages, message, author, stage: null, undoes: id });
 	}
 
 	private person(id?: string) {
@@ -166,7 +177,7 @@ export class Publications {
 				updated: row.updated,
 				action: row.undoes ? ("undo" as const) : publishAction(pages),
 				note: this.note(row, pages),
-				authors: creditedNames(row.message),
+				authors: [...(row.author ? [row.author] : []), ...coAuthorNames(row.message)],
 				status: row.status === "building" && row.created < Date.now() - BUILD_LIMIT ? ("unknown" as const) : row.status,
 				run: row.run,
 				pages: pages.map(({ id, path }) => ({ id, path })),
@@ -246,16 +257,17 @@ export class Publications {
 		changes: LiveChange[];
 		pages: PublishedPage[];
 		message: string;
+		author?: Signature;
 		stage: string | null;
 		undoes: string | null;
 	}) {
 		const now = Date.now();
-		const { site, parent, commit, files, message, stage, undoes } = done;
+		const { site, parent, commit, files, message, author, stage, undoes } = done;
 		this.store.db.transaction(() => {
 			this.setLive(done.changes);
 			this.store.advance(site.target, commit, files);
 			this.store.db
-				.prepare("INSERT INTO publications VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'building', NULL, ?, ?)")
+				.prepare("INSERT INTO publications VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'building', NULL, ?, ?, ?)")
 				.run(
 					crypto.randomUUID(),
 					parent,
@@ -267,6 +279,7 @@ export class Publications {
 					undoes,
 					now,
 					now,
+					author?.name ?? null,
 				);
 		});
 	}

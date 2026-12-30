@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { request, type Document } from "./client";
 import { frontMatter } from "./frontMatter";
@@ -21,13 +21,13 @@ export function textFields(source: string) {
 
 /** The page as the site shows it. Null if the site has none that a person could edit. */
 export function useSitePage(page: Document, wanted: boolean) {
-	// A later draft does not replace the page under a person who is writing in it.
-	const [draft, setDraft] = useState(page.draft);
-	const { data, isPending, isPlaceholderData } = useQuery({
-		queryKey: ["site", page.id, page.live, draft],
+	// A new page takes away the one that a person is writing in, and what they type meanwhile is lost.
+	// So a save or a publication does not bring one, and the old page does not stay in view while one loads.
+	const [{ live, draft }, setShown] = useState(page);
+	const { data, isPending } = useQuery({
+		queryKey: ["site", page.id, live, draft],
 		queryFn: () => request<LivePage | null>("pages/" + page.id + "/site").catch(() => null),
 		enabled: wanted,
-		placeholderData: keepPreviousData,
 		staleTime: Infinity,
 		gcTime: 0,
 	});
@@ -40,8 +40,7 @@ export function useSitePage(page: Document, wanted: boolean) {
 		return { site: data.own ? site : { ...site, blocks: [] }, base: data.base, own: data.own };
 	}, [data]);
 
-	const loading = wanted && (isPending || (isPlaceholderData && !data));
-	return { view, live: data ?? null, loading, refresh: () => setDraft(page.draft) };
+	return { view, live: data ?? null, loading: wanted && isPending, refresh: () => setShown(page) };
 }
 
 export type SiteView = NonNullable<ReturnType<typeof useSitePage>["view"]>;

@@ -5,7 +5,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime } from "./api.js";
 import { ciRoutes } from "./ci.js";
-import { githubSite, parseCommitAuthor } from "./github-api.js";
+import { githubSite, parseSignature } from "./github-api.js";
 import { readLivePage } from "./live-page.js";
 import { Publications } from "./publications.js";
 import { Stages } from "./stages.js";
@@ -21,7 +21,7 @@ interface Env {
 	GITHUB_TOKEN?: string;
 	CMS_FOR_HUGO_GITHUB_REPO?: string;
 	CMS_FOR_HUGO_GITHUB_BRANCH?: string;
-	CMS_FOR_HUGO_COMMIT_AUTHOR?: string;
+	CMS_FOR_HUGO_COMMITTER?: string;
 	CMS_FOR_HUGO_SITE_URL?: string;
 }
 
@@ -67,8 +67,8 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 		if (!env.GITHUB_TOKEN) throw new RuntimeUnavailableError("The GITHUB_TOKEN secret is required");
 		if (!repo || !branch)
 			throw new RuntimeUnavailableError("CMS_FOR_HUGO_GITHUB_REPO and CMS_FOR_HUGO_GITHUB_BRANCH are required");
-		const author = env.CMS_FOR_HUGO_COMMIT_AUTHOR;
-		return { repo, branch, token: env.GITHUB_TOKEN, author: author ? parseCommitAuthor(author) : undefined };
+		const committer = env.CMS_FOR_HUGO_COMMITTER;
+		return { repo, branch, token: env.GITHUB_TOKEN, committer: committer ? parseSignature(committer) : undefined };
 	}
 
 	const siteUrl = env.CMS_FOR_HUGO_SITE_URL || undefined;
