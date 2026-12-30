@@ -33,10 +33,11 @@ func (in *input) content(expand bool) (string, error) {
 		if expand && node.Kind() == ast.KindParagraph {
 			line := strings.TrimSpace(string(node.Lines().Value(source)))
 			if strings.Contains(line, "{{<") || strings.Contains(line, "{{%") {
-				html, err := in.shortcode(line)
+				html, last, err := in.shortcode(line, node, source)
 				if err != nil {
 					return "", err
 				}
+				node = last
 				if _, err := out.Write([]byte(html)); err != nil {
 					return "", err
 				}
