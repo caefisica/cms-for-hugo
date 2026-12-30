@@ -6,51 +6,41 @@ must still build with the pinned Hugo binary after removing the CMS. The hosted
 path uses Workers, Durable Object SQLite and Git. It needs no running server
 or container.
 
-## 1. Prove the renderer
+## 1. Preview from Hugo's own output
 
-Use the same Markdown and layouts in Hugo and workerd. Compare the resulting
-HTML for a page, a list and a shortcode. Change the draft title and terms
-between renders. Check that navigation and taxonomy membership change without
-rewriting other pages. Reject unsupported templates with an explicit fallback.
-Keep this comparison in CI on every Hugo upgrade.
+Keep the HTML of the last site build and change only the edited block. Render
+that block with Goldmark. Reuse the HTML Hugo already produced for its formulas,
+links, images and shortcodes. This replaces running the site's layouts in the
+Worker, so do not extend the template engine further.
 
-## 2. Qualify an existing site
+Find the blocks with a second build that marks where each one starts. Keep the
+markers out of the published build, because a layout can match text in
+`.Content` and change its output.
 
-Run a read-only inventory against the intended site and group its pages by
-layout, language, output format, shortcode and resource use. Record the first
-unsupported construct for each group. Add a small fixture for each distinct
-failure before extending the renderer. Prioritize templates used by the most
-pages. Track base templates, partials, render hooks, nested shortcodes, image
-processing, multilingual URLs and generated pages separately.
+Trust a block only when its unedited source reproduces Hugo's HTML exactly.
+Otherwise offer the exact preview. Show a placeholder for a formula or
+shortcode that is new to the page.
 
-Exit when every editable page has a verified preview or a named limitation
-that the editor can see. Compare against a clean Hugo build, including links,
-images and CSS at desktop and mobile widths. Never label a partial preview
-as an exact site render.
+A prototype on `caefisica/web` reproduced 98% of 22,808 blocks. In 320 edits
+compared with a real Hugo build, no predicted block was wrong. It ran outside
+a Worker, on one theme. A heading edit left the table of contents stale.
 
-### Compatibility baseline
+Exit when the same edits pass in the browser or the Worker and the template
+engine is removed.
+
+## 2. Build the exact preview
+
+Build the draft branch with the pinned Hugo binary in the site's own CI. Use it
+for new formulas and shortcodes, layout changes and pages without body text.
+Show whether the build is waiting, failed or ready, and link to the result.
+Never label an instant preview as an exact site render.
+
+### Template engine baseline
 
 The read-only scan of `caefisica/web` at `69761ab0c98c` indexed 675
 Markdown pages and 319 layouts. All 675 previews fell back to Markdown.
-Each row counts the first error on a page. Fixing it can expose another.
-
-| First blocker | Pages |
-| --- | ---: |
-| Missing global `page` in the stylesheet partial | 281 |
-| Missing `strings` namespace in the SVG shortcode | 145 |
-| Non-standalone shortcode | 62 |
-| Nested or unmatched details block | 59 |
-| Missing `emojify` in the section and blog templates | 66 |
-| Invalid shortcode argument | 29 |
-| Other template and syntax errors | 33 |
-
-Start with one ordinary article and its shared base template. Trace its
-partials, functions and assets until the result matches Hugo. Then cover
-shortcode argument syntax, SVG resources and section lists. Re-run the
-inventory after each change. A successful render still needs comparison
-with Hugo before it counts as a match.
-
-Run from the repository root with a clean checkout of the site.
+Until the template engine is removed, repeat the scan from the repository root
+with a clean checkout of the site.
 
 ```sh
 HUGO_SITE_DIR=/path/to/site bun run build:cloudflare
