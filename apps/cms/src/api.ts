@@ -1,6 +1,7 @@
 import { metadata, parameters } from "./metadata.js";
 import { modelId, pageModels } from "./models.js";
 import { publicationQueue } from "./schedule.js";
+import { shortcodeModels } from "./shortcodes.js";
 import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
 import { ExternalEditConflict, validName, validPagePath } from "./export-plan.js";
@@ -143,6 +144,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 
 	api.get("/pages", () => data({ pages: store.summaries(), canImport: Boolean(runtime.importHugo) }));
 	api.get("/models", () => data(pageModels(store.publishedHeaders())));
+	api.get("/shortcodes", () => data(shortcodeModels(store.publishedSources())));
 	api.get("/pages/:id/conflict", (c) => {
 		const page = store.page(c.req.param("id"));
 		const review = page && store.conflict(page.id);

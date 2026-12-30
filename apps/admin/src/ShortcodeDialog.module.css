@@ -1,0 +1,65 @@
+.dialog {
+	width: min(520px, 94vw);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	padding: 28px;
+	overflow-wrap: anywhere;
+}
+
+.dialog::backdrop {
+	background: #11283066;
+}
+
+.heading {
+	margin: 0 0 18px;
+}
+
+.form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 18px;
+}
+
+.choices {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+	gap: 8px;
+	margin: 0 0 18px;
+	padding: 0;
+	list-style: none;
+}
+
+.choice {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	align-content: center;
+	gap: 2px;
+	width: 100%;
+	height: 100%;
+	min-height: 56px;
+	padding: 8px 12px;
+	border: 1px solid var(--line);
+	border-radius: 7px;
+	background: var(--surface);
+	font-weight: 550;
+	text-align: start;
+}
+
+.choice:hover {
+	background: var(--tint);
+}
+
+.example {
+	overflow: hidden;
+	color: var(--muted);
+	font-weight: 400;
+	font-size: 13px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}

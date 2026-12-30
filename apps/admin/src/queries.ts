@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { request, type Document, type Library, type PageModel } from "./client";
+import { request, type Document, type Library, type PageModel, type ShortcodeModel } from "./client";
 
 export const libraryQuery = queryOptions({
 	queryKey: ["pages"],
@@ -9,6 +9,12 @@ export const libraryQuery = queryOptions({
 export const modelsQuery = queryOptions({
 	queryKey: ["models"],
 	queryFn: () => request<PageModel[]>("models"),
+	refetchOnWindowFocus: false,
+});
+
+export const shortcodesQuery = queryOptions({
+	queryKey: ["shortcodes"],
+	queryFn: () => request<ShortcodeModel[]>("shortcodes"),
 	refetchOnWindowFocus: false,
 });
 

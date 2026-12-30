@@ -1,10 +1,33 @@
-import { useRef } from "react";
-import CodeMirror, { type ReactCodeMirrorRef } from "@uiw/react-codemirror";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useQuery } from "@tanstack/react-query";
+import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
 import { markdown } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import { Decoration, EditorView, ViewPlugin } from "@codemirror/view";
 import type { Range } from "@codemirror/state";
-import { TextB, TextItalic, TextHTwo, LinkSimple, ListBullets, Quotes, Code } from "@phosphor-icons/react";
+import {
+	TextB,
+	TextItalic,
+	TextHTwo,
+	LinkSimple,
+	ListBullets,
+	Quotes,
+	Code,
+	PencilSimple,
+	Plus,
+} from "@phosphor-icons/react";
+import {
+	shortcodeTags,
+	writeShortcode,
+	type PlacedShortcodeTag,
+	type ShortcodeTag,
+} from "@cms-for-hugo/hugo/shortcode";
+import { Button } from "./Button";
+import type { ShortcodeModel } from "./client";
+import { fieldLabel } from "./fieldNames";
+import { shortcodesQuery } from "./queries";
+import { ShortcodeDialog } from "./ShortcodeDialog";
+import { placeBlock } from "./shortcodeForm";
 import styles from "./WritingCanvas.module.css";
 
 function renderMarks(view: EditorView) {
@@ -30,6 +53,10 @@ function renderMarks(view: EditorView) {
 				}
 			},
 		});
+
+		for (const { start, end } of shortcodeTags(state.sliceDoc(range.from, range.to))) {
+			marks.push(Decoration.mark({ class: styles.shortcode }).range(range.from + start, range.from + end));
+		}
 	}
 	return Decoration.set(marks, true);
 }
@@ -63,14 +90,42 @@ const tools = [
 	{ label: "Code", Icon: Code, start: "`", end: "`" },
 ];
 
+export interface CanvasHandle {
+	/** Where the cursor is, or the end of the text if nobody has placed it yet. */
+	cursor(): number;
+}
+
 interface Props {
+	ref?: Ref<CanvasHandle>;
 	body: string;
+	/** The names of the files attached to the page. */
+	files: string[];
 	busy: boolean;
 	onChange(text: string): void;
 }
 
-export function WritingCanvas({ body, busy, onChange }: Props) {
+export function WritingCanvas({ ref, body, files, busy, onChange }: Props) {
 	const editor = useRef<ReactCodeMirrorRef>(null);
+	const placed = useRef(false);
+	const [tagAtCursor, setTagAtCursor] = useState<PlacedShortcodeTag>();
+	const [dialog, setDialog] = useState<{ tag?: PlacedShortcodeTag; selected: string }>();
+	const shortcodes = useQuery(shortcodesQuery).data ?? [];
+
+	function selection() {
+		const view = editor.current?.view;
+		if (!view) return { from: body.length, to: body.length };
+		return placed.current ? view.state.selection.main : { from: view.state.doc.length, to: view.state.doc.length };
+	}
+
+	useImperativeHandle(ref, () => ({ cursor: () => selection().to }));
+
+	function trackCursor({ state, docChanged, selectionSet }: ViewUpdate) {
+		if (!docChanged && !selectionSet) return;
+		if (selectionSet) placed.current = true;
+		const { head } = state.selection.main;
+		const tags = shortcodeTags(state.doc.toString());
+		setTagAtCursor(tags.find(({ closing, start, end }) => !closing && start <= head && head <= end));
+	}
 
 	function format(start: string, end?: string) {
 		const view = editor.current?.view;
@@ -86,12 +141,39 @@ export function WritingCanvas({ body, busy, onChange }: Props) {
 		view.focus();
 	}
 
+	function openInsert() {
+		const { from, to } = selection();
+		setDialog({ selected: editor.current?.view?.state.sliceDoc(from, to) ?? "" });
+	}
+
+	function writeTag(tag: ShortcodeTag, model?: ShortcodeModel, inner?: string) {
+		const view = editor.current?.view;
+		if (!view) return;
+
+		const text = writeShortcode(tag, inner, model?.inline ? "" : "\n");
+		const { from, to } = selection();
+		// A shortcode that wraps text takes the place of the selection. Others go after it.
+		const start = inner === undefined ? to : from;
+		const changes = dialog?.tag
+			? { from: dialog.tag.start, to: dialog.tag.end, insert: text }
+			: model?.inline
+				? { from: start, to, insert: text }
+				: placeBlock(view.state.doc.toString(), start, to, text);
+
+		view.dispatch({
+			changes,
+			selection: { anchor: changes.from + changes.insert.trimEnd().length },
+			scrollIntoView: true,
+		});
+	}
+
 	return (
 		<section className={styles.canvas}>
 			<div className={styles.tools} role="group" aria-label="Text formatting">
 				{tools.map(({ label, Icon, start, end }) => (
 					<button
 						key={label}
+						className={styles.tool}
 						aria-label={label}
 						title={label}
 						disabled={busy}
@@ -101,6 +183,18 @@ export function WritingCanvas({ body, busy, onChange }: Props) {
 						<Icon size={19} />
 					</button>
 				))}
+				{shortcodes.length > 0 && (
+					<Button disabled={busy} onClick={openInsert}>
+						<Plus size={17} />
+						Insert block
+					</Button>
+				)}
+				{tagAtCursor && (
+					<Button disabled={busy} onClick={() => setDialog({ tag: tagAtCursor, selected: "" })}>
+						<PencilSimple size={17} />
+						Edit {fieldLabel(tagAtCursor.name).toLowerCase()}
+					</Button>
+				)}
 			</div>
 			<CodeMirror
 				ref={editor}
@@ -115,9 +209,24 @@ export function WritingCanvas({ body, busy, onChange }: Props) {
 				value={body.replaceAll("\r\n", "\n")}
 				readOnly={busy}
 				onChange={onChange}
+				onUpdate={trackCursor}
 				minHeight="48dvh"
 				placeholder="Start writing…"
 			/>
+			{dialog && (
+				<ShortcodeDialog
+					models={shortcodes}
+					tag={dialog.tag}
+					selected={dialog.selected}
+					files={files}
+					busy={busy}
+					onSubmit={writeTag}
+					onClose={() => {
+						setDialog(undefined);
+						editor.current?.view?.focus();
+					}}
+				/>
+			)}
 		</section>
 	);
 }
