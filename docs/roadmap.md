@@ -7,7 +7,8 @@ path uses Workers, Durable Object SQLite and Git. It needs no running server
 or container.
 
 Work goes in this order: editing (4), staging (1), publishing (5), a second
-site, then release (6). The instant preview (2) is optional.
+site, then release (6). Editors write on the published page, so an exact preview
+while writing (2) is optional.
 
 ## 1. Stage drafts with a real Hugo build
 

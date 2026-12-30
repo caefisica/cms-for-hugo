@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import type { Catalog } from "../apps/cms/src/catalog";
 import type { Inventory } from "../apps/cms/src/engine";
 
+/** The address that the engine gives the site. A page with another one is not part of it. */
+const ENGINE_ORIGIN = "https://preview.invalid";
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const siteDist = `${root}/apps/site/dist`;
 const adminDist = `${root}/apps/admin/dist`;
@@ -26,7 +29,14 @@ function buildCatalog(site: string): Catalog {
 		maxBuffer: 24 * 1024 * 1024,
 	});
 	const { languages, pages } = JSON.parse(inventory) as Inventory;
-	return { commit, languages, data: gzipSync(JSON.stringify(pages)).toString("base64") };
+	const addresses = Object.fromEntries(
+		pages.flatMap(({ path, permalink }) => {
+			const url = permalink && new URL(permalink);
+			return url && url.origin === ENGINE_ORIGIN ? [[path, url.pathname.slice(1)]] : [];
+		}),
+	);
+	const sources = pages.map(({ path, source }) => ({ path, source }));
+	return { commit, languages, addresses, data: gzipSync(JSON.stringify(sources)).toString("base64") };
 }
 
 const site = process.env.HUGO_SITE_DIR;

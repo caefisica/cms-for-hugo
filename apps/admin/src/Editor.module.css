@@ -119,6 +119,22 @@
 	padding: 32px 24px 64px;
 }
 
+/* The site's page takes all the space, since it has margins of its own. */
+.sheet[data-page] {
+	max-width: none;
+	padding: 0;
+}
+
+.head {
+	padding: 16px 16px 0;
+}
+
+.missing {
+	margin-bottom: 16px;
+	color: var(--muted);
+	font-size: 13px;
+}
+
 .title {
 	width: 100%;
 	margin-bottom: 12px;

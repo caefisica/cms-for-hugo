@@ -1,0 +1,59 @@
+/* Goes inside the site's page, so each rule names something that only the editor puts there. */
+[data-cms-body] > :not([data-cms-slot]):hover,
+[data-cms-field]:hover {
+	border-radius: 2px;
+	outline: 2px solid #8fb0ff;
+	outline-offset: 6px;
+	cursor: text;
+}
+
+[data-cms-field]:focus,
+[data-cms-slot] {
+	border-radius: 2px;
+	outline: 2px solid #2355c4;
+	outline-offset: 6px;
+}
+
+[data-cms-field]:empty::before {
+	content: attr(aria-label);
+	opacity: 0.5;
+}
+
+[data-cms-empty] {
+	opacity: 0.6;
+}
+
+[data-cms-shortcode] {
+	display: inline-block;
+	padding: 0.25em 0.75em;
+	border: 1px dashed currentcolor;
+	border-radius: 6px;
+	font-size: 0.875em;
+}
+
+[data-cms-slot] .cm-editor.cm-focused {
+	outline: none;
+}
+
+[data-cms-slot] .cm-scroller {
+	overflow: visible;
+	font: inherit;
+	line-height: inherit;
+}
+
+[data-cms-slot] .cm-content,
+[data-cms-slot] .cm-line {
+	padding: 0;
+}
+
+[data-cms-slot] .cm-content {
+	min-height: 0;
+	caret-color: currentcolor;
+}
+
+/* The slot is a heading already, so its line does not grow again. */
+:is(h2, h3, h4, h5, h6)[data-cms-slot] .cm-line {
+	font-size: inherit;
+	font-weight: inherit;
+	letter-spacing: inherit;
+}

@@ -19,7 +19,6 @@ export const en = {
 	loading: "Loading…",
 	loadingPages: "Loading pages…",
 	home: "Home",
-	image: "Image",
 	like: (example: string) => `Like “${example}”`,
 	requestFailed: "Request failed",
 	unreachable: "Could not reach the CMS. Check your connection and try again.",
@@ -172,10 +171,9 @@ export const en = {
 
 	editor: {
 		view: "View",
-		write: "Write",
-		blocks: "Blocks",
+		page: "Page",
+		write: "Text",
 		source: "Source",
-		preview: "Preview",
 		working: "Working…",
 		unsaved: "Unsaved changes",
 		saved: "Draft saved",
@@ -246,34 +244,19 @@ export const en = {
 		insert: "Insert",
 	},
 
-	blocks: {
-		label: (number: number) => "Block " + number,
-		add: "Add block",
-		addPlaceholder: "Add block…",
+	pageView: {
+		frame: "Page on the site",
+		loading: "Loading the page from the site…",
+		borrowed: "This page is not on the site yet. The parts around the text are from a similar page.",
+		missing: "The site has no page to show for this text yet, so edit it here.",
+		empty: "Click here to write",
+		add: "Add text at the end",
+		addBelow: "Add below",
 		up: "Move up",
 		down: "Move down",
-		duplicate: "Duplicate block",
-		remove: "Remove block",
-		confirmRemove: "Remove this block?",
-		shortcode: "Shortcode",
-		/** Markdown's own names. An unlisted one is shown as it is. */
-		kinds: {} as Record<string, string>,
-		examples: {
-			Paragraph: "Text",
-			Heading: "## Heading",
-			Quote: "> Quote",
-			List: "- Item",
-			Code: "```\nCode\n```",
-			Image: "![Description](image.jpg)",
-			Shortcode: '{{< figure src="image.jpg" >}}',
-		} as Record<string, string>,
-	},
-
-	preview: {
-		frame: "Hugo preview",
-		failed: "Hugo could not render this draft, so this shows only its text.",
-		textOnly:
-			"This shows only the text. To see the page as it will look on the site, save it and choose it under Staging.",
+		duplicate: "Duplicate",
+		remove: "Remove",
+		undo: "Undo remove",
 	},
 
 	settings: {

@@ -65,6 +65,7 @@ try {
 	await page.getByLabel("Path inside").fill("posts/test/index.md");
 	await click("Create draft");
 
+	await click("Text");
 	await page.getByLabel("Page title").fill("My article revised");
 	await page.getByLabel("Article body").click();
 	await page.keyboard.press("Control+End");
@@ -72,15 +73,19 @@ try {
 	await page.keyboard.press("Control+a");
 	await click("Bold");
 	await click("Source");
-	await page.getByLabel("Markdown source").getByText("**Hello Hugo**", { exact: false }).first().waitFor();
+	await page.getByLabel("Markdown source").getByText("**Hello Hugo**", { exact: true }).first().waitFor();
 	await click("Save draft");
 	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
 
-	await click("Write");
-	await click("Blocks");
-	await page.getByLabel("Add block").selectOption({ label: "Heading" });
-	await page.getByLabel("Block 2").fill("## A heading");
-	await click("Write");
+	const sitePage = page.frameLocator(`iframe[title="Page on the site"]`);
+	await click("Page");
+	await sitePage.locator("strong", { hasText: "Hello Hugo" }).waitFor();
+	await click("Add text at the end");
+	await sitePage.locator(".cm-focused").waitFor();
+	await page.keyboard.type("## A heading");
+	await page.keyboard.press("Escape");
+	await sitePage.getByRole("heading", { name: "A heading" }).waitFor();
+	await click("Text");
 	await page.getByLabel("Article body").click();
 	await page.keyboard.press("Control+End");
 	await page.keyboard.insertText("\n\n");
@@ -96,12 +101,23 @@ try {
 	await click("Insert");
 
 	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor({ timeout: 12000 });
-	await click("Preview");
-	await page
-		.frameLocator('iframe[title="Hugo preview"]')
-		.locator("blockquote", { hasText: /^\s*A quote\s*$/ })
-		.waitFor();
-	await click("Write");
+	await click("Page");
+	await sitePage.locator("blockquote", { hasText: /^\s*A quote\s*$/ }).click();
+	await page.keyboard.press("End");
+	await page.keyboard.type(" from the page");
+	await sitePage.getByRole("textbox", { name: "Title" }).click();
+	await page.keyboard.press("End");
+	await page.keyboard.type(" twice");
+	await click("Save draft");
+	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
+	await click("Source");
+	await page.getByLabel("Markdown source").waitFor();
+	const lines = await page.getByLabel("Markdown source").locator(".cm-line").allInnerTexts();
+	const onPage = lines.map((line) => line.trim()).join("\n");
+	assert.match(onPage, /title: "?My article revised twice"?\n/);
+	assert.match(onPage, /\n\*\*Hello Hugo\*\*\n\n## A heading\n\n> A quote from the page\n\n\[note\]\(note\.txt\)/);
+
+	await click("Text");
 	await page.reload();
 	await page.getByLabel("Article body").waitFor();
 

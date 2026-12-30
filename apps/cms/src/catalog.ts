@@ -9,6 +9,8 @@ export interface Catalog {
 	languages: ContentLanguage[];
 	/** The site's pages as gzipped JSON in Base64. */
 	data: string;
+	/** Where the site shows each page, by the page's path and without the first slash. */
+	addresses: Record<string, string>;
 }
 
 function snapshot(catalog: Catalog) {

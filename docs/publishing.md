@@ -42,7 +42,23 @@ so a shortcode that no page uses yet is not listed. Selected text goes inside a
 shortcode that wraps text. Put the cursor in a shortcode's opening tag to edit
 its values in the same form.
 
-**Blocks** edits Markdown sections. Use **Source** for nested front matter.
+The editor has three views and remembers your choice:
+
+- **Page** shows the page as the site does. Click a text or the title to edit it
+  there. Arrow keys go on to the next text, and Escape closes it. The tools move,
+  duplicate and remove a text. Lists, menus and other parts of the site do not
+  change until you publish.
+- **Text** shows only the title and the body. Pages that the site does not show
+  open here.
+- **Source** shows the whole file, for nested front matter.
+
+**Page** reads the page that visitors see. New text shows as plain Markdown in
+the style of the site, and a new shortcode or formula shows its name or source,
+because only Hugo can build them. A page that is not published yet appears
+inside a published page of the same kind. The CMS blocks the scripts of the site
+there, so parts that need them can look different. [Staging](staging.md) shows
+the exact result.
+
 **Insert media** links a file after the line with the cursor. Choose an upload or
 a file that the site already has in the page's folder. It works on pages named
 `index.md` or `_index.md`, because Hugo only resolves such links there.
@@ -56,10 +72,6 @@ publish it and remove it later, the site has neither file; Git keeps both.
 
 The editor saves a draft after five seconds of inactivity. Reloading the tab offers to recover unsaved changes.
 Review recovered text before saving if the stored revision has changed.
-
-**Preview** runs Hugo on a temporary local copy. The sandbox blocks scripts
-and external assets. The [Worker preview](cloudflare.md#hugo-discovery-and-markdown-preview)
-shows the reason when a layout falls back to Markdown.
 
 **Staging** builds a private copy of the whole site with up to 20 unpublished
 pages that you choose. Lists, menus and search include them. The build takes a

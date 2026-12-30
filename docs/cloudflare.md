@@ -11,7 +11,7 @@ and API under `/admin`. A SQLite-backed Durable Object holds the editorial
 state. Publishing writes the Hugo files directly to a GitHub branch through
 the GitHub REST API.
 
-## Import and preview
+## Import and page view
 
 The deployment workflow checks out the configured publishing branch and
 runs Hugo during the build. For a manual deployment, set `HUGO_SITE_DIR`
@@ -31,8 +31,8 @@ Choose **Keep draft** or **Use Git version**. A deletion keeps the old
 draft unpublished. A rename imports the new path and preserves the old
 path for review. Resolving a conflict leaves Git untouched.
 
-**Preview** shows only a page's text, because a Worker cannot run Hugo.
-[Set up staging](staging.md) to see drafts in the real site.
+**Page** shows drafts inside the page that the site publishes, at `CMS_FOR_HUGO_SITE_URL`.
+[Set up staging](staging.md) to see them built by Hugo.
 
 ## Settings
 

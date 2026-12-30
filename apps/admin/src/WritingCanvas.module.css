@@ -15,6 +15,17 @@
 	border-block: 1px solid var(--line);
 }
 
+/* Opening a text adds tools, and a second line of them would push the page down. */
+.tools[data-one-line] {
+	flex-wrap: nowrap;
+	overflow-x: auto;
+	border-top: 0;
+}
+
+.tools[data-one-line] > * {
+	flex-shrink: 0;
+}
+
 /* Under the editor's bar, which is this tall while it fits on one line. */
 @container (min-width: 1001px) {
 	.tools {

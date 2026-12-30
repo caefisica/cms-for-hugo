@@ -1,0 +1,25 @@
+.view {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.controls {
+	z-index: 2;
+	padding-inline: 16px;
+	background: var(--surface);
+}
+
+.note {
+	padding: 8px 0;
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.frame {
+	display: block;
+	width: 100%;
+	height: calc(100dvh - 116px);
+	min-height: 420px;
+	border: 0;
+	background: #fff;
+}

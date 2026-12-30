@@ -4,7 +4,7 @@ import { ArrowLeft, DotsThree, EyeSlash, SlidersHorizontal, Trash } from "@phosp
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import CodeMirror from "@uiw/react-codemirror";
-import { lazy, Suspense, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "./Button";
 import { status, type Document, type Resource } from "./client";
 import { frontMatter } from "./frontMatter";
@@ -13,6 +13,9 @@ import { Media } from "./Media";
 import { Menu, MenuItem } from "./Menu";
 import { PageFields } from "./PageFields";
 import { PageSettings } from "./PageSettings";
+import { PageView } from "./PageView";
+import { FIELD } from "./sitePage";
+import { textFields, useSitePage } from "./sitePageQuery";
 import { modelsQuery } from "./queries";
 import { Segments } from "./Segments";
 import { placeBlock } from "./shortcodeForm";
@@ -23,9 +26,6 @@ import { WritingCanvas, type CanvasHandle } from "./WritingCanvas";
 import { ui } from "./interfaceText";
 import styles from "./Editor.module.css";
 
-const Preview = lazy(() => import("./Preview").then(({ Preview }) => ({ default: Preview })));
-const Blocks = lazy(() => import("./Blocks").then(({ Blocks }) => ({ default: Blocks })));
-
 const extensions = [
 	markdown(),
 	EditorView.lineWrapping,
@@ -33,7 +33,13 @@ const extensions = [
 ];
 
 export type Action = "save" | "publish" | "unpublish" | "delete";
-type Mode = "write" | "blocks" | "source" | "preview";
+const modes = ["page", "write", "source"] as const;
+type Mode = (typeof modes)[number];
+
+/** Each person keeps the view that they chose last. */
+function lastMode(): Mode {
+	return modes.find((mode) => mode === localStorage.getItem("editor-view")) ?? "page";
+}
 
 /** The latest result. A saved draft is a quiet word in the bar, and the rest takes a line of its own. */
 export interface Notice {
@@ -57,7 +63,7 @@ interface Props {
 
 export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, onCompare, onUpload }: Props) {
 	const [pending, transition] = useTransition();
-	const [chosenMode, setMode] = useState<Mode>("write");
+	const [chosenMode, setMode] = useState(lastMode);
 	const [media, setMedia] = useState(false);
 	const [settings, setSettings] = useState(() => window.matchMedia("(min-width: 1100px)").matches);
 	const [writing, setWriting] = useState(false);
@@ -72,8 +78,17 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 
 	// Pages like this one hold only fields, so the form takes the place of the body.
 	const formOnly = !!meta && !writing && model?.hasBody === false && !meta.body.trim();
-	const usable = formOnly && chosenMode === "blocks" ? "write" : chosenMode;
-	const mode = meta || usable === "preview" ? usable : "source";
+	const { view, loading, refresh } = useSitePage(page, !!meta && !formOnly && chosenMode === "page");
+	const missing = chosenMode === "page" && !loading && !view;
+	const usable = chosenMode === "page" && (formOnly || missing) ? "write" : chosenMode;
+	const mode = meta ? usable : "source";
+	const shownFields = useMemo(() => textFields(draft.source), [draft.source]);
+
+	function chooseMode(next: Mode) {
+		localStorage.setItem("editor-view", next);
+		if (next === "page") refresh();
+		transition(() => setMode(next));
+	}
 
 	/** Link a file after the cursor's line. An upload is attached to the page as well. */
 	function insertFile(filename: string, upload?: Resource) {
@@ -106,6 +121,19 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 		<PageFields meta={meta} model={model} busy={busy} onChange={update} onSource={() => setMode("source")} />
 	);
 
+	const title = meta && (
+		<textarea
+			aria-label={ui.editor.title}
+			className={styles.title}
+			rows={1}
+			onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+			placeholder={ui.editor.titlePlaceholder}
+			readOnly={busy}
+			value={String(meta.fields.get("title")?.value ?? "")}
+			onChange={(event) => update(meta.set("title", event.target.value, "text"))}
+		/>
+	);
+
 	return (
 		<article aria-busy={pending} className={styles.editor}>
 			<header className={styles.bar}>
@@ -115,13 +143,12 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 					<Segments
 						label={ui.editor.view}
 						options={[
+							...(formOnly ? [] : [{ value: "page" as const, label: ui.editor.page, disabled: !meta }]),
 							{ value: "write", label: ui.editor.write, disabled: !meta },
-							...(formOnly ? [] : [{ value: "blocks" as const, label: ui.editor.blocks, disabled: !meta }]),
 							{ value: "source", label: ui.editor.source },
-							{ value: "preview", label: ui.editor.preview },
 						]}
 						value={mode}
-						onChange={(next) => transition(() => setMode(next))}
+						onChange={chooseMode}
 					/>
 					<span className={styles.state} role="status">
 						{busy ? ui.editor.working : dirty ? ui.editor.unsaved : notice?.kind === "saved" ? notice.text : ""}
@@ -177,64 +204,68 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 			</div>
 
 			<div className={styles.layout} data-settings={settings || undefined}>
-				<section className={styles.sheet}>
-					<Suspense fallback={null}>
-						{mode === "preview" && <Preview draft={draft} />}
-						{mode === "source" && (
-							<div className={styles.source}>
-								{!meta && <p>{ui.editor.sourceOnly}</p>}
-								<CodeMirror
-									theme={dark ? "dark" : "light"}
-									extensions={extensions}
-									minHeight="60dvh"
-									readOnly={busy}
-									value={draft.source.replaceAll("\r\n", "\n")}
-									onChange={(text) => update(draft.source.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text)}
-								/>
-							</div>
-						)}
-						{meta && (mode === "write" || mode === "blocks") && (
-							<>
-								<textarea
-									aria-label={ui.editor.title}
-									className={styles.title}
-									rows={1}
-									onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
-									placeholder={ui.editor.titlePlaceholder}
-									readOnly={busy}
-									value={String(meta.fields.get("title")?.value ?? "")}
-									onChange={(event) => update(meta.set("title", event.target.value, "text"))}
-								/>
-								{formOnly && (
-									<div className={styles.form}>
-										{fields}
-										<Button onClick={() => setWriting(true)}>{ui.editor.addBody}</Button>
-									</div>
-								)}
-								{mode === "blocks" && (
-									<Blocks
-										body={meta.body.replaceAll("\r\n", "\n")}
-										busy={busy}
-										onChange={(text) => update(meta.writeBody(text))}
-									/>
-								)}
-								{mode === "write" && !formOnly && (
-									<WritingCanvas
-										ref={canvas}
-										body={meta.body}
-										files={files}
-										busy={busy}
-										mediaOpen={media}
-										onMedia={draft.bundle ? () => setMedia(!media) : undefined}
-										onUpload={onUpload}
-										onChange={(text) => update(meta.writeBody(text))}
-									>
-										{media && <Media siteFiles={draft.siteFiles} insert={insertFile} />}
-									</WritingCanvas>
-								)}
-							</>
-						)}
-					</Suspense>
+				<section className={styles.sheet} data-page={(mode === "page" && !!view) || undefined}>
+					{mode === "page" && !view && <p role="status">{ui.pageView.loading}</p>}
+					{mode === "page" && meta && view && (
+						<>
+							{!view.site.html.includes(`${FIELD}="title"`) && <div className={styles.head}>{title}</div>}
+							<PageView
+								ref={canvas}
+								view={view}
+								body={meta.body}
+								fields={shownFields}
+								resources={draft.resources}
+								files={files}
+								busy={busy}
+								mediaOpen={media}
+								onMedia={draft.bundle ? () => setMedia(!media) : undefined}
+								onUpload={onUpload}
+								onChange={(text) => update(meta.writeBody(text))}
+								onField={(name, value) => update(meta.set(name, value, "text"))}
+							>
+								{media && <Media siteFiles={draft.siteFiles} insert={insertFile} />}
+							</PageView>
+						</>
+					)}
+					{mode === "source" && (
+						<div className={styles.source}>
+							{!meta && <p>{ui.editor.sourceOnly}</p>}
+							<CodeMirror
+								theme={dark ? "dark" : "light"}
+								extensions={extensions}
+								minHeight="60dvh"
+								readOnly={busy}
+								value={draft.source.replaceAll("\r\n", "\n")}
+								onChange={(text) => update(draft.source.includes("\r\n") ? text.replaceAll("\n", "\r\n") : text)}
+							/>
+						</div>
+					)}
+					{meta && mode === "write" && (
+						<>
+							{missing && !formOnly && <p className={styles.missing}>{ui.pageView.missing}</p>}
+							{title}
+							{formOnly && (
+								<div className={styles.form}>
+									{fields}
+									<Button onClick={() => setWriting(true)}>{ui.editor.addBody}</Button>
+								</div>
+							)}
+							{!formOnly && (
+								<WritingCanvas
+									ref={canvas}
+									body={meta.body}
+									files={files}
+									busy={busy}
+									mediaOpen={media}
+									onMedia={draft.bundle ? () => setMedia(!media) : undefined}
+									onUpload={onUpload}
+									onChange={(text) => update(meta.writeBody(text))}
+								>
+									{media && <Media siteFiles={draft.siteFiles} insert={insertFile} />}
+								</WritingCanvas>
+							)}
+						</>
+					)}
 				</section>
 				{settings && (
 					<PageSettings
