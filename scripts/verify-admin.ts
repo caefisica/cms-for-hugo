@@ -16,7 +16,7 @@ const server = Bun.serve({
 });
 const origin = "http://localhost:" + server.port;
 const databasePath = join(site, "editor.sqlite");
-const app = createCmsApp({
+let app = createCmsApp({
 	databasePath,
 	hugoSiteDir: site,
 	access: { origin, secret },
@@ -24,7 +24,8 @@ const app = createCmsApp({
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
 try {
-	const page = await browser.newPage();
+	const context = await browser.newContext();
+	const page = await context.newPage();
 	page.setDefaultTimeout(6000);
 	const client = await page.context().newCDPSession(page);
 	await client.send("WebAuthn.enable");
@@ -151,6 +152,14 @@ try {
 	const path = "content/incoming.md";
 	const original = store.create(path, "Original", true);
 	store.save(original, "Local", []);
+	const secondTab = await context.newPage();
+	secondTab.setDefaultTimeout(6000);
+	await secondTab.goto(origin + "/admin/pages/" + original.id);
+	const source = secondTab.getByLabel("Markdown source");
+	await source.getByText("Local").waitFor();
+	await source.click();
+	await secondTab.keyboard.press("Control+End");
+	await secondTab.keyboard.insertText(" edits");
 	store.sync("fixture", undefined, "incoming", new Map([[path, "Incoming " + "x".repeat(500)]]));
 	await page.goto(origin + "/admin/pages/" + original.id);
 	await page.setViewportSize({ width: 320, height: 740 });
@@ -162,6 +171,26 @@ try {
 	await click("Use Git version");
 	await review.waitFor({ state: "hidden" });
 	assert.equal(store.page(original.id)?.live, store.page(original.id)?.draft);
+	await secondTab.getByRole("button", { name: "Save draft" }).click();
+	await secondTab.getByText("Draft changed. Reload before saving.").waitFor();
+	await source.getByText("Local edits").waitFor();
+	await secondTab.close();
+
+	const restoredPath = join(site, "restored.sqlite");
+	store.db.prepare("VACUUM INTO ?").run(restoredPath);
+	const restored = createNodeCmsStore(restoredPath);
+	assert.deepEqual(restored.list(), store.list());
+	assert.deepEqual(restored.history(original.id), store.history(original.id));
+	const upload = store.db.prepare("SELECT id FROM uploads LIMIT 1").get() as { id: string };
+	assert.deepEqual(restored.resource(upload.id), store.resource(upload.id));
+	restored.db.exec("DELETE FROM sessions; DELETE FROM logins; DELETE FROM challenges; DELETE FROM registrations;");
+	app = createCmsApp({ databasePath: restoredPath, hugoSiteDir: site, access: { origin, secret } });
+	assert.equal((await pages()).status(), 401);
+	await page.goto(origin + "/admin/");
+	await click("Sign in with a passkey");
+	await page.getByRole("link", { name: /My article revised/ }).waitFor();
+	assert.equal((await pages()).status(), 200);
+	console.log("Stale-tab protection, isolated SQLite restore, media and restored passkey login passed");
 	console.log("Editorial workflows, passkeys, invitation, recovery and mobile layout passed");
 } finally {
 	await browser.close();

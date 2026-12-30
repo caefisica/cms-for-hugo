@@ -123,7 +123,7 @@ async function verifyPublication(workDir: string) {
 	const draft = await api(app, endpoint, jsonInit({ draft: page.draft, source, attachments: [media.id] }, "PUT"));
 	await api(app, "/pages", jsonInit({ path: "content/posts/draft-post.md", source }), 201);
 	assert.equal(existsSync(join(siteDir, path)), false);
-	const published = await api(app, endpoint + "/publish", jsonInit(draft));
+	let published = await api(app, endpoint + "/publish", jsonInit(draft));
 	assert.equal(readFileSync(join(siteDir, path), "utf8"), source);
 	assert.equal(readFileSync(join(siteDir, "content/posts/published-post/note.pdf"), "utf8"), "%PDF-");
 	assert.equal(existsSync(join(siteDir, "content/posts/draft-post.md")), false);
@@ -134,6 +134,32 @@ async function verifyPublication(workDir: string) {
 	assert.match(readFileSync(html, "utf8"), /Published PDF/);
 	assert.equal(existsSync(join(siteDir, "public/posts/draft-post/index.html")), false);
 	assert.ok(existsSync(join(siteDir, "public/posts/imported/index.html")));
+
+	const broken = await api(app, endpoint, jsonInit({
+		draft: published.draft,
+		source: source + "\n{{< nonexistent >}}\n",
+		attachments: [media.id],
+	}, "PUT"));
+	const pushed = await api(app, endpoint + "/publish", jsonInit(broken));
+	const failed = spawnSync("hugo", ["--source", siteDir, "--destination", join(workDir, "candidate")], {
+		encoding: "utf8",
+	});
+	assert.notEqual(failed.status, 0);
+	assert.match(failed.stdout + failed.stderr, /nonexistent/);
+	assert.match(readFileSync(html, "utf8"), /Published PDF/);
+
+	const previous = await api(app, endpoint + "?revision=" + published.live);
+	const restored = await api(app, endpoint, jsonInit({
+		draft: pushed.draft,
+		source: previous.source,
+		attachments: previous.resources.map((resource: { id: string }) => resource.id),
+	}, "PUT"));
+	published = await api(app, endpoint + "/publish", jsonInit(restored));
+	runHugo(siteDir);
+	assert.equal(readFileSync(join(siteDir, path), "utf8"), source);
+	assert.equal(readFileSync(join(siteDir, "content/posts/published-post/note.pdf"), "utf8"), "%PDF-");
+	assert.deepEqual(readFileSync(importedPath), original);
+	assert.match(readFileSync(html, "utf8"), /Published PDF/);
 
 	writeFileSync(importedPath, "external edit");
 	const conflict = await callApi(app, "/export", jsonInit({}));
