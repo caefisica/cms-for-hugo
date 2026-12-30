@@ -1,4 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
+import { Authors } from "./authors.js";
 import type { SqlDatabase } from "./store.js";
 
 function digest(value: string) {
@@ -16,6 +17,10 @@ export function accounts(db: SqlDatabase) {
 		INSERT OR IGNORE INTO member_keys SELECT id,'admin' FROM passkeys;
 	`);
 
+	const authors = new Authors(db);
+	const members = db.prepare("SELECT id,name FROM members").all() as { id: string; name: string }[];
+	for (const { id, name } of members) authors.add(id, name);
+
 	function owner(credential: string) {
 		return (
 			db.prepare("SELECT member FROM member_keys WHERE credential=?").get(credential) as { member: string } | undefined
@@ -32,6 +37,7 @@ export function accounts(db: SqlDatabase) {
 	function invite(name: string) {
 		const id = crypto.randomUUID();
 		db.prepare("INSERT INTO members VALUES (?,?)").run(id, name);
+		authors.add(id, name);
 		return id;
 	}
 

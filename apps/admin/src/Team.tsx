@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Button } from "./Button";
 import { request } from "./client";
+import { Credit } from "./Credit";
 import styles from "./Team.module.css";
 
 interface Membership {
@@ -40,6 +41,7 @@ export function Team() {
 
 	return (
 		<section className={styles.panel}>
+			<Credit />
 			<h2>Account recovery</h2>
 			<p>
 				Store the one-time code privately. It expires in a year. Generating a new code replaces your previous one. Using

@@ -5,6 +5,13 @@ export interface GitHubApiOptions {
 	repo: string;
 	branch: string;
 	token: string;
+	author?: CommitAuthor;
+}
+
+/** Whom the site's Git history names for the commits that the CMS makes. */
+export interface CommitAuthor {
+	name: string;
+	email: string;
 }
 
 /** The connected repository, on the branch that the site deploys from. */
@@ -20,6 +27,8 @@ export interface GitHubSite {
 	commit(input: CommitInput): Promise<{ commit: string; files: Map<string, string | null> }>;
 	/** Starts the site's staging workflow. */
 	startStage(stage: string): Promise<void>;
+	/** Finds a person's account. Undefined for an unknown name, an organization or a bot. */
+	user(login: string): Promise<{ id: number; login: string } | undefined>;
 }
 
 export interface CommitInput {
@@ -38,7 +47,14 @@ export class SiteChangedError extends Error {
 	}
 }
 
-const AUTHOR = { name: "CMS for Hugo", email: "cms-for-hugo@localhost" };
+const DEFAULT_AUTHOR: CommitAuthor = { name: "CMS for Hugo", email: "cms-for-hugo@localhost" };
+
+/** Reads "Name <email>", the form that Git uses. */
+export function parseCommitAuthor(value: string): CommitAuthor {
+	const [, name, email] = /^([^<>\p{Cc}]+) <([^<>\s@]+@[^<>\s@]+)>$/u.exec(value.trim()) ?? [];
+	if (!name) throw new Error('Write the commit author as "Name <email>".');
+	return { name, email };
+}
 
 export function githubSite(options: GitHubApiOptions): GitHubSite {
 	validateTarget(options);
@@ -49,6 +65,7 @@ export function githubSite(options: GitHubApiOptions): GitHubSite {
 		includes: (commit, ancestor) => includesCommit(options, commit, ancestor),
 		commit: (input) => commitFiles(options, input),
 		startStage: (stage) => startStageBuild(options, stage),
+		user: (login) => findUser(options, login),
 	};
 }
 
@@ -62,11 +79,24 @@ function validateTarget({ repo, branch }: GitHubApiOptions) {
 }
 
 function githubResponse(options: GitHubApiOptions, path: string, init?: RequestInit) {
-	return fetch("https://api.github.com/repos/" + options.repo + path, {
+	return request(options.token, "/repos/" + options.repo + path, init);
+}
+
+async function findUser({ token }: GitHubApiOptions, login: string) {
+	if (!/^[a-z\d][a-z\d-]{0,38}$/i.test(login)) return;
+	const response = await request(token, "/users/" + login);
+	if (response.status === 404) return;
+	if (!response.ok) throw new Error(`GitHub could not look up ${login}: ${response.status}`);
+	const user = (await response.json()) as { id: number; login: string; type: string };
+	return user.type === "User" ? { id: user.id, login: user.login } : undefined;
+}
+
+function request(token: string, path: string, init?: RequestInit) {
+	return fetch("https://api.github.com" + path, {
 		...init,
 		headers: {
 			accept: "application/vnd.github+json",
-			authorization: "Bearer " + options.token,
+			authorization: "Bearer " + token,
 			"user-agent": "cms-for-hugo",
 			"x-github-api-version": "2022-11-28",
 			...init?.headers,
@@ -185,7 +215,7 @@ async function commitFiles(options: GitHubApiOptions, { parent, message, files, 
 		message,
 		tree: tree.sha,
 		parents: [parent],
-		author: AUTHOR,
+		author: options.author ?? DEFAULT_AUTHOR,
 	});
 	await moveBranch(options, commit.sha);
 	return { commit: commit.sha, files: written };

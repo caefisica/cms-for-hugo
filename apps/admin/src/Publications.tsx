@@ -76,7 +76,7 @@ interface ItemProps {
 }
 
 function PublicationItem({ publication, pages, undoing, onUndo }: ItemProps) {
-	const { status, subject, run, created, undone, canUndo } = publication;
+	const { status, subject, authors, run, created, undone, canUndo } = publication;
 	const time = new Date(created).toLocaleString();
 	const names = publication.pages.map(({ id, path }) => {
 		const page = pages.find((candidate) => candidate.id === id);
@@ -89,7 +89,10 @@ function PublicationItem({ publication, pages, undoing, onUndo }: ItemProps) {
 				<strong role="status" className={styles.status} data-status={status}>
 					{STATUS[status]}
 				</strong>
-				<time>{time}</time>
+				<span>
+					{authors.length > 0 && authors.join(", ") + " · "}
+					<time>{time}</time>
+				</span>
 			</header>
 			<p>
 				<span className={styles.subject}>{subject}</span>

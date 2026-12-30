@@ -1,3 +1,4 @@
+import type { Signed } from "./auth.js";
 import { metadata, parameters } from "./metadata.js";
 import { locatePage, type ContentLanguage } from "./languages.js";
 import { modelId, pageModels } from "./models.js";
@@ -9,7 +10,7 @@ import { requestFields } from "./request-fields.js";
 import { publicationQueue } from "./schedule.js";
 import { shortcodeModels } from "./shortcodes.js";
 import { Stages } from "./stages.js";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
 import { ExternalEditConflict, validFilePath, validName, validPagePath } from "./export-plan.js";
 import type { ImportedHugoEntry } from "./engine.js";
@@ -74,22 +75,27 @@ function document(store: CmsStore, page: Page, revision: Revision) {
 	};
 }
 
+/** Absent when the API runs without sign-in. */
+function memberOf(c: Context<Signed>) {
+	return c.env?.member;
+}
+
 function isIdList(ids: unknown): ids is string[] {
 	return Array.isArray(ids) && ids.every((id) => typeof id === "string");
 }
 
 export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
-	const app = new Hono();
-	const api = new Hono();
+	const app = new Hono<Signed>();
+	const api = new Hono<Signed>();
 
 	const publications = new Publications(store, runtime);
 	const queue = publicationQueue(store, runtime, publications);
 	const stages = new Stages(store);
 	let pending = Promise.resolve();
 
-	async function publish(changes: LiveChange[], stage?: string) {
+	async function publish(changes: LiveChange[], by?: string, stage?: string) {
 		await runtime.assertPublishReady?.();
-		await publications.publish(changes, stage);
+		await publications.publish(changes, stage, by);
 		for (const { page } of changes) queue.cancel(page);
 	}
 
@@ -185,7 +191,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			return apiError("VALIDATION", "Use a Markdown path under content/.", 400);
 		}
 		if (store.list().some((page) => page.path === path)) return apiError("CONFLICT", "Page already exists", 409);
-		const page = store.create(path, source);
+		const page = store.create(path, source, false, memberOf(c));
 		return data(document(store, page, store.version(page.id, page.draft)!), 201);
 	});
 
@@ -207,7 +213,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		}
 		const problem = attachmentProblem(store, page, attachments);
 		if (problem) return apiError("VALIDATION", problem, 400);
-		const saved = store.save(page, source, attachments, autosave === true);
+		const saved = store.save(page, source, attachments, autosave === true, memberOf(c));
 		queue.cancel(page.id);
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
 	});
@@ -277,7 +283,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		const approved = stages.approved(id);
 		if (!approved)
 			return apiError("STALE", "This version is not ready, or something changed since. Stage the pages again.", 409);
-		await publish(approved, id);
+		await publish(approved, memberOf(c), id);
 		return data(true);
 	});
 
@@ -285,7 +291,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 
 	api.post("/publications/:id/undo", async (c) => {
 		if (!runtime.github) return apiError("UNAVAILABLE", "Undo needs a site connected to GitHub.", 503);
-		await publications.undo(c.req.param("id"));
+		await publications.undo(c.req.param("id"), memberOf(c));
 		return data(true);
 	});
 
@@ -308,7 +314,8 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			current.push(page);
 		}
 
-		await publish(current.map(({ id, draft }) => ({ page: id, live: action === "publish" ? draft : null })));
+		const changes = current.map(({ id, draft }) => ({ page: id, live: action === "publish" ? draft : null }));
+		await publish(changes, memberOf(c));
 		return data(true);
 	});
 
@@ -320,10 +327,40 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			if (draft !== page.draft || live !== page.live) return apiError("STALE", "Page changed. Reload first.", 409);
 			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
 
-			await publish([{ page: page.id, live: action === "publish" ? page.draft : null }]);
+			await publish([{ page: page.id, live: action === "publish" ? page.draft : null }], memberOf(c));
 			return data(document(store, store.page(page.id)!, store.version(page.id, page.draft)!));
 		});
 	}
+
+	function profile(member?: string) {
+		const author = member && store.authors.get(member);
+		return author ? { ...author, canLink: Boolean(runtime.github) } : null;
+	}
+
+	api.get("/profile", (c) => data(profile(memberOf(c))));
+
+	api.put("/profile", async (c) => {
+		const author = store.authors.get(memberOf(c) ?? "");
+		if (!author) return apiError("NOT_FOUND", "Sign in to set how you are credited.", 404);
+		const { name, login } = await requestFields(c);
+		if (typeof name !== "string" || !name.trim() || name.length > 80 || /[<>\p{Cc}]/u.test(name))
+			return apiError("VALIDATION", "Use a name of up to 80 characters, without < or >.", 400);
+
+		let account = null;
+		if (login) {
+			if (!runtime.github || typeof login !== "string")
+				return apiError("VALIDATION", "GitHub accounts need a site connected to GitHub.", 400);
+			account = await runtime.github().user(login.trim().replace(/^@/, ""));
+			if (!account) return apiError("VALIDATION", "GitHub has no person with that username.", 400);
+		}
+		store.authors.update({
+			id: author.id,
+			name: name.trim(),
+			login: account?.login ?? null,
+			github: account?.id ?? null,
+		});
+		return data(profile(author.id));
+	});
 
 	api.get("/resources", () =>
 		data(store.db.prepare("SELECT id, filename, length(data) AS bytes FROM uploads ORDER BY rowid DESC").all()),

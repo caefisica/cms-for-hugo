@@ -62,6 +62,7 @@ jobs:
       CMS_GITHUB_REPO: ${{ vars.CMS_FOR_HUGO_GITHUB_REPO }}
       CMS_GITHUB_BRANCH: ${{ vars.CMS_FOR_HUGO_GITHUB_BRANCH }}
       CMS_ADMIN_PASSWORD: ${{ secrets.CMS_FOR_HUGO_ADMIN_PASSWORD }}
+      CMS_COMMIT_AUTHOR: ${{ vars.CMS_FOR_HUGO_COMMIT_AUTHOR }}
 
     steps:
       - name: Require the deployment settings
@@ -103,6 +104,7 @@ jobs:
             printf 'CMS_FOR_HUGO_GITHUB_REPO=%s\n' "$CMS_GITHUB_REPO"
             printf 'CMS_FOR_HUGO_GITHUB_BRANCH=%s\n' "$CMS_GITHUB_BRANCH"
             printf 'CMS_ADMIN_PASSWORD=%s\n' "$CMS_ADMIN_PASSWORD"
+            printf 'CMS_FOR_HUGO_COMMIT_AUTHOR=%s\n' "$CMS_COMMIT_AUTHOR"
           } > .dev.vars
 
       - run: bun run deploy:cloudflare

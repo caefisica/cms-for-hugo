@@ -1,3 +1,4 @@
+import { Authors, type Author } from "./authors.js";
 import { validFilePath } from "./export-plan.js";
 import { locatePage, type ContentLanguage } from "./languages.js";
 import { metadata } from "./metadata.js";
@@ -29,8 +30,21 @@ export interface Revision {
 	created: string;
 }
 
+/** The names of a version's editors, one per line. Names cannot hold a line break. */
+const EDITOR_NAMES = `
+	(SELECT group_concat(authors.name, char(10)) FROM version_authors
+	JOIN authors ON authors.id = version_authors.author WHERE version_authors.version = versions.id)
+`;
+
+function nameList(names: string | null) {
+	return names ? names.split("\n") : [];
+}
+
 export class CmsStore {
+	readonly authors: Authors;
+
 	constructor(readonly db: SqlDatabase) {
+		this.authors = new Authors(db);
 		db.exec(`
 			CREATE TABLE IF NOT EXISTS pages (
 				id TEXT PRIMARY KEY, path TEXT NOT NULL UNIQUE, draft TEXT NOT NULL, live TEXT
@@ -42,6 +56,9 @@ export class CmsStore {
 			CREATE INDEX IF NOT EXISTS page_history ON versions(page, created DESC);
 			CREATE TABLE IF NOT EXISTS autosaves (
 				page TEXT PRIMARY KEY REFERENCES pages(id), revision TEXT NOT NULL REFERENCES versions(id)
+			);
+			CREATE TABLE IF NOT EXISTS version_authors (
+				version TEXT NOT NULL, author TEXT NOT NULL, PRIMARY KEY (version, author)
 			);
 			CREATE TABLE IF NOT EXISTS uploads (
 				id TEXT PRIMARY KEY, filename TEXT NOT NULL, data BLOB NOT NULL
@@ -63,15 +80,17 @@ export class CmsStore {
 			.prepare(
 				`
 			SELECT pages.*, substr(versions.source, 1, 16384) AS header, versions.created AS updated,
+				${EDITOR_NAMES} AS editors,
 				EXISTS(SELECT 1 FROM git_conflicts WHERE page = pages.id) AS conflict
 			FROM pages JOIN versions ON versions.id = pages.draft
 			ORDER BY versions.created DESC, pages.path
 		`,
 			)
-			.all() as (Page & { header: string; updated: string })[];
+			.all() as (Page & { header: string; updated: string; editors: string | null })[];
 		const languages = this.languages();
-		return rows.map(({ header, ...page }) => ({
+		return rows.map(({ header, editors, ...page }) => ({
 			...page,
+			editors: nameList(editors),
 			...locatePage(page.path, languages),
 			...metadata(header),
 		}));
@@ -126,9 +145,24 @@ export class CmsStore {
 	}
 
 	history(page: string) {
+		const rows = this.db
+			.prepare(
+				`SELECT id, created, ${EDITOR_NAMES} AS editors FROM versions WHERE page = ? ORDER BY created DESC, rowid DESC`,
+			)
+			.all(page) as { id: string; created: string; editors: string | null }[];
+		return rows.map((row) => ({ ...row, editors: nameList(row.editors) }));
+	}
+
+	/** Everyone whose unpublished work a version holds, in the order they joined it. */
+	editors(version: string) {
 		return this.db
-			.prepare("SELECT id, created FROM versions WHERE page = ? ORDER BY created DESC, rowid DESC")
-			.all(page);
+			.prepare(
+				`
+			SELECT authors.* FROM version_authors JOIN authors ON authors.id = version_authors.author
+			WHERE version_authors.version = ? ORDER BY version_authors.rowid
+		`,
+			)
+			.all(version) as Author[];
 	}
 
 	version(page: string, id: string): Revision | undefined {
@@ -220,8 +254,17 @@ export class CmsStore {
 		this.setLive(page.id, live);
 	}
 
-	create(path: string, source: string, published = false): Page {
-		return this.db.transaction(() => this.insertPage(path, source, published));
+	create(path: string, source: string, published = false, author?: string): Page {
+		return this.db.transaction(() => {
+			const page = this.insertPage(path, source, published);
+			if (author) this.credit(page.draft, [author]);
+			return page;
+		});
+	}
+
+	private credit(version: string, authors: string[]) {
+		const insert = this.db.prepare("INSERT OR IGNORE INTO version_authors VALUES (?, ?)");
+		for (const author of authors) insert.run(version, author);
 	}
 
 	private insertPage(path: string, source: string, published: boolean): Page {
@@ -243,14 +286,20 @@ export class CmsStore {
 		return Boolean(this.db.prepare("SELECT 1 FROM autosaves WHERE page = ? AND revision = ?").get(page.id, page.draft));
 	}
 
-	save(page: Page, source: string, attachments: string[], autosave = false) {
+	/** A draft keeps the editors of the unpublished draft that it builds on. */
+	save(page: Page, source: string, attachments: string[], autosave = false, author?: string) {
 		const id = crypto.randomUUID();
 		this.db.transaction(() => {
-			const replace = page.live !== page.draft && this.isAutosave(page);
+			const unpublished = page.live !== page.draft;
+			const replace = unpublished && this.isAutosave(page);
+			const earlier = unpublished ? this.editors(page.draft).map((editor) => editor.id) : [];
+
 			this.insertVersion(page.id, id, source, attachments);
+			this.credit(id, author ? [...earlier, author] : earlier);
 			this.db.prepare("UPDATE pages SET draft = ? WHERE id = ?").run(id, page.id);
 			if (replace) {
 				this.db.prepare("DELETE FROM autosaves WHERE page = ?").run(page.id);
+				this.db.prepare("DELETE FROM version_authors WHERE version = ?").run(page.draft);
 				this.db.prepare("DELETE FROM versions WHERE id = ?").run(page.draft);
 			}
 			if (autosave) this.db.prepare("INSERT INTO autosaves VALUES (?, ?)").run(page.id, id);
@@ -262,6 +311,9 @@ export class CmsStore {
 	remove(page: Page) {
 		this.db.transaction(() => {
 			this.db.prepare("DELETE FROM autosaves WHERE page = ?").run(page.id);
+			this.db
+				.prepare("DELETE FROM version_authors WHERE version IN (SELECT id FROM versions WHERE page = ?)")
+				.run(page.id);
 			this.db.prepare("DELETE FROM versions WHERE page = ?").run(page.id);
 			this.db.prepare("DELETE FROM pages WHERE id = ?").run(page.id);
 		});
