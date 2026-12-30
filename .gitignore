@@ -2,6 +2,7 @@ node_modules/
 dist/
 .cms-for-hugo/
 public/
+!apps/*/public/
 resources/
 .hugo_build.lock
 *.tsbuildinfo

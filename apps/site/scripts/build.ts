@@ -13,5 +13,7 @@ copyFileSync(`${app}/src/index.html`, `${output}/index.html`);
 for (const sheet of ["base.css", "hero.css", "sections.css"]) copyFileSync(`${app}/src/${sheet}`, `${output}/${sheet}`);
 copyFileSync(font, `${output}/assets/bitter-latin-wght-normal.woff2`);
 cpSync(`${app}/assets`, `${output}/assets`, { recursive: true });
+cpSync(`${app}/public`, output, { recursive: true });
+copyFileSync(`${app}/../admin/public/favicon.svg`, `${output}/favicon.svg`);
 
 console.log(`built the public site in ${output}`);
