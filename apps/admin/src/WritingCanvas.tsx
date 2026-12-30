@@ -1,10 +1,10 @@
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
-import { markdown } from "@codemirror/lang-markdown";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
-import { Decoration, EditorView, ViewPlugin } from "@codemirror/view";
-import type { Range } from "@codemirror/state";
+import { Decoration, EditorView, keymap, ViewPlugin } from "@codemirror/view";
+import { Prec, type Range } from "@codemirror/state";
 import {
 	TextB,
 	TextItalic,
@@ -28,6 +28,7 @@ import { fieldLabel } from "./fieldNames";
 import { shortcodesQuery } from "./queries";
 import { ShortcodeDialog } from "./ShortcodeDialog";
 import { placeBlock } from "./shortcodeForm";
+import { joinWrappedLines, startParagraph } from "./wrappedLines";
 import styles from "./WritingCanvas.module.css";
 
 function renderMarks(view: EditorView) {
@@ -75,8 +76,11 @@ const liveFormatting = ViewPlugin.fromClass(
 );
 
 const extensions = [
-	markdown(),
+	// Its own Enter key goes first, since it continues lists and quotes.
+	markdown({ base: markdownLanguage }),
+	Prec.high(keymap.of([{ key: "Enter", run: startParagraph }])),
 	EditorView.lineWrapping,
+	joinWrappedLines,
 	liveFormatting,
 	EditorView.contentAttributes.of({ "aria-label": "Article body" }),
 ];

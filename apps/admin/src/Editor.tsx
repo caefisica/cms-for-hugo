@@ -61,7 +61,12 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 		const replaces = upload && attached?.id !== upload.id && files.includes(filename);
 		if (replaces && !confirm(`This page already has ${filename}. Replace it?`)) return;
 
-		const link = /\.(png|jpe?g|gif|webp|avif)$/i.test(filename) ? "![Image]" : "[Download]";
+		// Visitors read this text, so it comes from the file and not from the language of the editor.
+		const label = filename
+			.replace(/^.*\//, "")
+			.replace(/\.[^.]+$/, "")
+			.replace(/[[\]\\]/g, "\\$&");
+		const link = (/\.(png|jpe?g|gif|webp|avif)$/i.test(filename) ? "![" : "[") + label + "]";
 		const encoded = filename.split("/").map(encodeURIComponent).join("/");
 		const path = encoded.replaceAll(")", "%29").replaceAll("(", "%28");
 		const text = meta.body.replaceAll("\r\n", "\n");
