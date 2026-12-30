@@ -6,6 +6,6 @@
     "build": "bun scripts/build.ts"
   },
   "devDependencies": {
-    "@fontsource-variable/bitter": "5.3.1"
+    "@fontsource-variable/bitter": "6.0.2"
   }
 }

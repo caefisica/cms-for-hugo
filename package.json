@@ -21,11 +21,11 @@
     "check": "bun run --cwd apps/admin check:styles && bun run typecheck && bun run test && bun run build && bun run verify"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261217.1",
+    "@cloudflare/workers-types": "5.20261227.1",
     "@types/bun": "1.5.0",
-    "@types/node": "24.10.13",
+    "@types/node": "26.6.12",
     "playwright-core": "^1.66.1",
-    "tsx": "4.21.0",
-    "typescript": "5.9.3"
+    "tsx": "4.23.18",
+    "typescript": "7.1.2"
   }
 }

@@ -7,7 +7,10 @@ import {
 	generateRegistrationOptions,
 	verifyAuthenticationResponse,
 	verifyRegistrationResponse,
+	type AuthenticationResponseJSON,
+	type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { requestFields } from "./request-fields.js";
 import type { SqlDatabase } from "./store.js";
 
 type Key = { id: string; public_key: string; counter: number };
@@ -79,7 +82,7 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 	});
 
 	app.post("/admin/api/team", async (c) => {
-		const { action, name, id } = await c.req.json();
+		const { action, name, id } = await requestFields(c);
 		const member = team.current(token(c));
 		if (!member) return denied();
 		if (action === "recovery") return c.json({ data: team.issue(member, 365 * 86400000) });
@@ -104,7 +107,7 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 	});
 
 	app.post("/admin/api/options", async (c) => {
-		const { action, secret } = await c.req.json();
+		const { action, secret } = await requestFields(c);
 		const first = !hasKey();
 		const code = !first && typeof secret === "string" && secret ? secret : undefined;
 		const member = first ? "admin" : code ? team.resolve(code) : team.current(token(c));
@@ -141,7 +144,8 @@ export function protectAdmin(api: Hono, db: SqlDatabase, origin: string, setupSe
 	});
 
 	app.post("/admin/api/verify", async (c) => {
-		const response = await c.req.json();
+		// The library checks the shape when it verifies the response.
+		const response = await c.req.json<RegistrationResponseJSON & AuthenticationResponseJSON>();
 		const id = getCookie(c, ceremony) ?? "";
 		const ticket = db.prepare("SELECT * FROM challenges WHERE token = ? AND expires > ?").get(id, Date.now()) as
 			Ticket | undefined;

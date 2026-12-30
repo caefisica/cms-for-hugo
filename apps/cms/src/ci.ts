@@ -1,6 +1,7 @@
 import { Hono, type Context, type Next } from "hono";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import type { Publications } from "./publications.js";
+import { requestFields } from "./request-fields.js";
 import type { StageReport, Stages } from "./stages.js";
 
 const ISSUER = "https://token.actions.githubusercontent.com";
@@ -80,7 +81,7 @@ export function ciRoutes(stages: Stages, publications: Publications, { origin, r
 	});
 
 	app.post("/deployments", async (c) => {
-		const status = (await c.req.json().catch(() => undefined))?.status;
+		const status = (await requestFields(c).catch(() => undefined))?.status;
 		if (status !== "live" && status !== "failed") return c.text("Invalid report", 400);
 
 		// The commit and the run come from the signed token, so a workflow can only report on itself.
