@@ -4,6 +4,7 @@
  * The site's repository can be public, and so can this log. Print no path, no draft text and no
  * output of a command that reads them. The CMS gets the output of a failed step instead.
  */
+import { createHmac } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import type { WorkerFirst } from "./gate";
@@ -37,6 +38,8 @@ class StageError extends Error {
 const WRANGLER = "wrangler@4.176.0";
 const CONFIG_FILE = ".cms-stage.json";
 const ENTRY_FILE = ".cms-stage.ts";
+const SAMPLED_PAGES = 20;
+const PAGES_TIMEOUT = 5 * 60 * 1000;
 
 const site = process.cwd();
 const cms = setting("STAGE_CMS").replace(/\/$/, "");
@@ -175,6 +178,49 @@ async function assertPrivate(url: string) {
 	throw new StageError("The staging site did not start.");
 }
 
+/** The addresses of a few built pages, spread over the whole site. */
+async function samplePages(url: string, config: SiteConfig) {
+	const output = join(site, config.assets?.directory ?? "public");
+	const files = await Array.fromAsync(new Bun.Glob("**/index.html").scan(output));
+	const step = Math.max(1, Math.floor(files.length / SAMPLED_PAGES));
+	return files
+		.sort()
+		.filter((_, index) => index % step === 0)
+		.map((file) => new URL(file.slice(0, -"index.html".length), url).href);
+}
+
+/** The gate's cookie, valid for as long as this job can run. */
+function stageCookie(key: string) {
+	const expires = String(Date.now() + 60 * 60 * 1000);
+	return `__Host-cms-stage=${expires}.${createHmac("sha256", key).update(expires).digest("hex")}`;
+}
+
+/**
+ * Cloudflare answers 404 for some new files for a few minutes after a deploy, and a page can come and go
+ * meanwhile. Wait until every sampled page answers several times in a row.
+ */
+async function waitForPages(pages: string[], key: string) {
+	const headers = { Cookie: stageCookie(key) };
+	const isServed = async (page: string) => {
+		const response = await fetch(page, { headers, redirect: "manual" }).catch(() => undefined);
+		await response?.body?.cancel();
+		return response !== undefined && response.status !== 404 && response.status < 500;
+	};
+
+	const started = Date.now();
+	let completeRounds = 0;
+	while (Date.now() - started < PAGES_TIMEOUT) {
+		const served = await Promise.all(pages.map(isServed));
+		completeRounds = served.every(Boolean) ? completeRounds + 1 : 0;
+		if (completeRounds === 3) {
+			console.log(`Every sampled page answers after ${Math.round((Date.now() - started) / 1000)} s`);
+			return;
+		}
+		await Bun.sleep(3000);
+	}
+	console.log("::warning::Some pages of the stage still do not answer.");
+}
+
 async function deletePreview(id: string) {
 	const options = ["--config", CONFIG_FILE, "--name", previewName(id), "--skip-confirmation"];
 	await run("Deleting a stage", ["bunx", WRANGLER, "preview", "delete", ...options]);
@@ -214,8 +260,9 @@ async function buildStage() {
 		await deletePreview(stage);
 		throw error;
 	}
-	await askCms("", { status: "ready", url });
 	console.log("Deployed the stage");
+	await waitForPages(await samplePages(url, config), plan.key);
+	await askCms("", { status: "ready", url });
 
 	await deleteExpired(plan.expired);
 }
