@@ -1,0 +1,32 @@
+.notice {
+	padding: 8px 16px;
+	border-bottom: 1px solid var(--line);
+}
+
+.review {
+	width: min(1100px, 96vw);
+	padding: 24px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+
+.review::backdrop {
+	background: #1d232766;
+}
+
+.review button {
+	margin: 4px;
+}
+
+.columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: 16px;
+}
+
+.columns pre {
+	max-height: 48dvh;
+	overflow: auto;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

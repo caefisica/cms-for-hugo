@@ -1,4 +1,5 @@
 export interface Page {
+	conflict?: boolean;
 	title?: string;
 	updated?: string;
 	hidden?: boolean;
@@ -32,6 +33,7 @@ export function title(page: Page) {
 }
 
 export function status(page: Page) {
+	if (page.conflict) return "Review Git changes";
 	if (page.invalid) return "Check source";
 	if (page.live === page.draft && page.hidden) return "Hugo draft";
 	if (!page.live) return "Draft";

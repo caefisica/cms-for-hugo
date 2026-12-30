@@ -1,4 +1,5 @@
-import { metadata } from "./metadata.js";
+import { hashContent } from "@cms-for-hugo/hugo";
+import { metadata, parameters } from "./metadata.js";
 import { migratePages } from "./migration.js";
 
 export interface SqlStatement {
@@ -44,13 +45,17 @@ export class CmsStore {
 			CREATE TABLE IF NOT EXISTS uploads (
 				id TEXT PRIMARY KEY, filename TEXT NOT NULL, data BLOB NOT NULL
 			);
+			CREATE TABLE IF NOT EXISTS git_head (target TEXT PRIMARY KEY, sha TEXT NOT NULL);
+			CREATE TABLE IF NOT EXISTS git_pages (path TEXT PRIMARY KEY, hash TEXT, params TEXT);
+			CREATE TABLE IF NOT EXISTS git_conflicts (page TEXT PRIMARY KEY, base TEXT);
 		`);
 		migratePages(db);
 	}
 
 	summaries() {
 		const rows = this.db.prepare(`
-			SELECT pages.*, substr(versions.source, 1, 16384) AS header, versions.created AS updated
+			SELECT pages.*, substr(versions.source, 1, 16384) AS header, versions.created AS updated,
+				EXISTS(SELECT 1 FROM git_conflicts WHERE page = pages.id) AS conflict
 			FROM pages JOIN versions ON versions.id = pages.draft
 			ORDER BY versions.created DESC, pages.path
 		`).all() as (Page & { header: string; updated: string })[];
@@ -80,6 +85,62 @@ export class CmsStore {
 		this.db.transaction(() => {
 			for (const [path, source] of entries) this.insertPage(path, source, true);
 		});
+	}
+
+	head(target: string) {
+		const row = this.db.prepare("SELECT target, sha FROM git_head").get() as { target: string; sha: string } | undefined;
+		if (row && row.target !== target) throw new Error("This workspace is linked to another Git branch.");
+		return row?.sha;
+	}
+
+	conflict(id: string) {
+		return this.db.prepare("SELECT base FROM git_conflicts WHERE page = ?").get(id) as { base: string | null } | undefined;
+	}
+
+	sync(target: string, before: string | undefined, sha: string, changes: Map<string, string | null>) {
+		this.db.transaction(() => {
+			if (this.head(target) !== before) throw new Error("Sync changed. Refresh the library.");
+			for (const [path, source] of changes) {
+				this.applyRemote(path, source);
+				const hash = source === null ? null : hashContent(source);
+				const params = source === null ? null : JSON.stringify(parameters(source));
+				this.db.prepare("INSERT OR REPLACE INTO git_pages VALUES (?, ?, ?)").run(path, hash, params);
+			}
+			this.db.prepare("INSERT OR REPLACE INTO git_head VALUES (?, ?)").run(target, sha);
+		});
+	}
+
+	gitPages() {
+		return this.db.prepare("SELECT * FROM git_pages").all() as {
+			path: string;
+			hash: string | null;
+			params: string | null;
+		}[];
+	}
+
+	gitRevision() {
+		const head = this.db.prepare("SELECT sha FROM git_head").get() as { sha: string } | undefined;
+		return head?.sha;
+	}
+
+	private applyRemote(path: string, source: string | null) {
+		const page = this.db.prepare("SELECT * FROM pages WHERE path = ?").get(path) as Page | undefined;
+		if (!page) {
+			if (source !== null) this.insertPage(path, source, true);
+			return;
+		}
+
+		const base = page.live ? this.version(page.id, page.live) : undefined;
+		if ((base?.source ?? null) === source) return;
+		const live = source === null ? null : crypto.randomUUID();
+		if (source !== null && live) this.insertVersion(page.id, live, source, base?.attachments ?? []);
+
+		if (page.draft !== page.live || !live) {
+			this.db.prepare("INSERT OR IGNORE INTO git_conflicts VALUES (?, ?)").run(page.id, page.live);
+		} else {
+			this.db.prepare("UPDATE pages SET draft = ? WHERE id = ?").run(live, page.id);
+		}
+		this.setLive(page.id, live);
 	}
 
 	create(path: string, source: string, published = false): Page {

@@ -49,6 +49,7 @@ function document(store: CmsStore, page: Page, revision: Revision) {
 	return {
 		...page,
 		...metadata(revision.source),
+		conflict: Boolean(store.conflict(page.id)),
 		autosave: revision.id === page.draft && store.isAutosave(page),
 		updated: revision.created,
 		source: revision.source,
@@ -101,6 +102,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		if (!page || page.draft !== draft) return apiError("STALE", "Reload the latest draft", 409);
 		if (due === null) queue.cancel(page.id);
 		else {
+			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
 			if (!Number.isSafeInteger(due) || due <= Date.now()) return apiError("VALIDATION", "Select a future date", 400);
 			await runtime.assertPublishReady?.();
 			await queue.schedule(page.id, draft, due);
@@ -130,6 +132,32 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.get("/pages", () => data({ pages: store.summaries(), canImport: Boolean(runtime.importHugo) }));
+	api.get("/pages/:id/conflict", (c) => {
+		const page = store.page(c.req.param("id"));
+		const review = page && store.conflict(page.id);
+		if (!page || !review) return apiError("STALE", "Refresh the page before reviewing.", 409);
+		const source = (id: string | null) => id ? store.version(page.id, id)!.source : null;
+		return data({ draft: page.draft, live: page.live, base: source(review.base), remote: source(page.live) });
+	});
+
+	api.post("/pages/:id/resolve", async (c) => {
+		const { draft, live, choice } = await c.req.json();
+		const page = store.page(c.req.param("id"));
+		if (!page || !store.conflict(page.id) || page.draft !== draft || page.live !== live)
+			return apiError("STALE", "The review changed. Reload before resolving.", 409);
+		if (choice !== "draft" && !(choice === "remote" && live))
+			return apiError("VALIDATION", "Select a revision to keep.", 400);
+		store.db.transaction(() => {
+			if (choice === "remote") {
+				store.db.prepare("DELETE FROM autosaves WHERE page = ?").run(page.id);
+				store.db.prepare("UPDATE pages SET draft = live WHERE id = ?").run(page.id);
+			}
+			store.db.prepare("DELETE FROM git_conflicts WHERE page = ?").run(page.id);
+			queue.cancel(page.id);
+		});
+		const updated = store.page(page.id)!;
+		return data(document(store, updated, store.version(page.id, updated.draft)!));
+	});
 	api.post("/pages", async (c) => {
 		const { path, source } = await c.req.json();
 		if (typeof path !== "string" || !validPagePath(path) || typeof source !== "string") {
@@ -171,6 +199,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			const page = store.page(input.id);
 			if (!page || input.draft !== page.draft || input.live !== page.live)
 				return apiError("STALE", "Selection changed. Refresh the library.", 409);
+			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
 			current.push(page);
 		}
 
@@ -196,6 +225,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 			const page = store.page(c.req.param("id")!);
 			if (!page) return apiError("NOT_FOUND", "Page not found", 404);
 			if (draft !== page.draft || live !== page.live) return apiError("STALE", "Page changed. Reload first.", 409);
+			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
 
 			await runtime.assertPublishReady?.();
 			store.setLive(page.id, action === "publish" ? page.draft : null);

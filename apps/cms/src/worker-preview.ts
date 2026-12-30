@@ -3,23 +3,43 @@ import { catalog } from "../../cloudflare/dist/catalog.js";
 import { File, OpenFile, WASI } from "@bjorn3/browser_wasi_shim";
 import module from "../../cloudflare/dist/markdown.wasm";
 import type { CmsRuntime } from "./api.js";
+import type { CmsStore } from "./store.js";
 import { markdownBody, parameters } from "./metadata.js";
 
-let theme: object | undefined;
+interface Theme {
+	pages: { path: string; params: Record<string, unknown> }[];
+}
 
-function themeIndex() {
+let theme: Theme | undefined;
+const snapshots = new WeakMap<CmsStore, { sha: string; theme: Theme }>();
+
+function themeIndex(store?: CmsStore) {
 	if (!catalog) return {};
 	if (!theme) {
 		const bytes = gunzipSync(Buffer.from(catalog.theme, "base64"), { maxOutputLength: 12 * 1024 * 1024 });
-		theme = JSON.parse(bytes.toString("utf8"));
+		theme = JSON.parse(bytes.toString("utf8")) as Theme;
 	}
-	return theme;
+	if (!store) return theme;
+	const sha = store.gitRevision();
+	if (!sha) return theme;
+	const cached = snapshots.get(store);
+	if (cached?.sha === sha) return cached.theme;
+	const updates = store.gitPages();
+	if (!updates.length) return theme;
+	const pages = new Map(theme.pages.map((page) => [page.path, page]));
+	for (const { path, params } of updates) {
+		if (params === null) pages.delete(path);
+		else pages.set(path, { ...pages.get(path), path, params: JSON.parse(params) });
+	}
+	const updated = { ...theme, pages: [...pages.values()] };
+	snapshots.set(store, { sha, theme: updated });
+	return updated;
 }
 
-function render(path: string, source: string) {
+function render(path: string, source: string, store?: CmsStore) {
 	if (Buffer.byteLength(source) > 1024 * 1024) throw new Error("Preview exceeds 1 MiB");
 	const draft = { path, params: parameters(source) };
-	const message = JSON.stringify({ ...themeIndex(), draft, body: markdownBody(source) });
+	const message = JSON.stringify({ ...themeIndex(store), draft, body: markdownBody(source) });
 	const input = new TextEncoder().encode(message);
 
 	const output = new File([]);
@@ -39,8 +59,13 @@ const images = new Map([
 	["gif", "image/gif"],
 ]);
 
-export const workerPreview: NonNullable<CmsRuntime["preview"]> = async (path, source, files) => {
-	const { html, themed, reason } = render(path, source);
+export async function workerPreview(
+	path: string,
+	source: string,
+	files: Parameters<NonNullable<CmsRuntime["preview"]>>[2],
+	store?: CmsStore,
+) {
+	const { html, themed, reason } = render(path, source, store);
 	const page = new HTMLRewriter()
 		.on("img", {
 			element(element) {
@@ -54,4 +79,4 @@ export const workerPreview: NonNullable<CmsRuntime["preview"]> = async (path, so
 		})
 		.transform(new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } }));
 	return { html: await page.text(), themed, reason };
-};
+}

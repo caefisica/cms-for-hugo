@@ -156,7 +156,7 @@ function Shell() {
 					run(async () => {
 						const result = await request<{ count: number }>("import", "POST");
 						await refresh();
-						setMessage(result.count + " Markdown files found");
+						setMessage(result.count + " Markdown paths synced");
 					})
 				}
 			>

@@ -31,7 +31,7 @@ export function publicationQueue(store: CmsStore, runtime: CmsRuntime) {
 		const jobs = db.prepare("SELECT * FROM publication_queue WHERE due<=? AND error IS NULL").all(Date.now()) as Job[];
 		for (const job of jobs) {
 			const page = store.page(job.page);
-			if (!page || page.draft !== job.revision) {
+			if (!page || page.draft !== job.revision || store.conflict(page.id)) {
 				cancel(job.page);
 				continue;
 			}
