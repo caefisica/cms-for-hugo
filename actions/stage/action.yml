@@ -1,0 +1,41 @@
+name: Stage CMS drafts
+description: Build the drafts that an editor chose and deploy them as a private Cloudflare Worker Preview.
+
+inputs:
+  cms:
+    description: The address of the CMS, such as https://cms.example.workers.dev
+    required: true
+  stage:
+    description: The stage's ID, from github.event.client_payload.stage
+    required: true
+  build:
+    description: The command that builds the site
+    required: true
+  config:
+    description: The site's Wrangler configuration file
+    default: wrangler.toml
+  cloudflare-api-token:
+    description: A token with Workers Scripts Write
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # A Bun that the site pinned must stay first on the path, because its build can use it.
+    - id: bun
+      shell: bash
+      run: command -v bun > /dev/null || echo "missing=true" >> "$GITHUB_OUTPUT"
+
+    - if: steps.bun.outputs.missing
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        no-cache: true
+
+    - shell: bash
+      run: bun "$GITHUB_ACTION_PATH/stage.ts"
+      env:
+        STAGE_CMS: ${{ inputs.cms }}
+        STAGE_ID: ${{ inputs.stage }}
+        STAGE_BUILD: ${{ inputs.build }}
+        STAGE_CONFIG: ${{ inputs.config }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-api-token }}

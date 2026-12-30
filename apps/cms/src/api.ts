@@ -3,6 +3,7 @@ import { modelId, pageModels } from "./models.js";
 import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js";
 import { publicationQueue } from "./schedule.js";
 import { shortcodeModels } from "./shortcodes.js";
+import { Stages } from "./stages.js";
 import { Hono } from "hono";
 import type { OutputFile } from "@cms-for-hugo/hugo";
 import { ExternalEditConflict, validFilePath, validName, validPagePath } from "./export-plan.js";
@@ -28,6 +29,11 @@ export interface CmsRuntime {
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;
 	publishGitHub(store: CmsStore, input: GitHubTargetRequest): GitHubPublishResult | Promise<GitHubPublishResult>;
 	githubTarget(): { repo?: string; branch?: string };
+	/** Absent where no CI can build a stage, such as a local site. */
+	staging?: {
+		currentCommit(): Promise<string | undefined>;
+		build(stage: string): Promise<void>;
+	};
 }
 
 export class RuntimeUnavailableError extends Error {
@@ -80,6 +86,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	const api = new Hono();
 
 	const queue = publicationQueue(store, runtime);
+	const stages = new Stages(store);
 	let pending = Promise.resolve();
 
 	async function wake() {
@@ -143,7 +150,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		const page = store.page(c.req.param("id"));
 		const review = page && store.conflict(page.id);
 		if (!page || !review) return apiError("STALE", "Refresh the page before reviewing.", 409);
-		const source = (id: string | null) => id ? store.version(page.id, id)!.source : null;
+		const source = (id: string | null) => (id ? store.version(page.id, id)!.source : null);
 		return data({ draft: page.draft, live: page.live, base: source(review.base), remote: source(page.live) });
 	});
 
@@ -196,6 +203,50 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		const saved = store.save(page, source, attachments, autosave === true);
 		queue.cancel(page.id);
 		return data(document(store, saved, store.version(saved.id, saved.draft)!));
+	});
+
+	api.get("/stages", () => data({ stages: stages.list(), canStage: Boolean(runtime.staging) }));
+
+	api.post("/stages", async (c) => {
+		const { pages } = await c.req.json();
+		if (!runtime.staging) return apiError("UNAVAILABLE", "Staging needs a site connected to GitHub.", 503);
+		if (!Array.isArray(pages) || !pages.length || pages.length > 20)
+			return apiError("VALIDATION", "Choose up to 20 pages", 400);
+
+		const chosen: Page[] = [];
+		for (const input of pages) {
+			const page = store.page(input.id);
+			if (!page || input.draft !== page.draft) return apiError("STALE", "Selection changed. Refresh the library.", 409);
+			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
+			if (page.draft === page.live) return apiError("VALIDATION", page.path + " has no changes to stage.", 400);
+			chosen.push(page);
+		}
+
+		const base = await runtime.staging.currentCommit();
+		if (!base || base !== store.gitRevision())
+			return apiError("STALE", "The site changed on GitHub. Sync Git changes, then stage again.", 409);
+
+		const id = stages.create(chosen, base);
+		try {
+			await runtime.staging.build(id);
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : "GitHub did not start the staging build.";
+			stages.report(id, { status: "failed", error: reason });
+		}
+		return data(
+			stages.list().find((stage) => stage.id === id),
+			201,
+		);
+	});
+
+	api.get("/stages/:id/open", (c) => {
+		const link = stages.link(c.req.param("id"));
+		return link ? c.redirect(link.url) : c.text("This stage is not ready to open.", 404);
+	});
+
+	api.post("/stages/:id/link", (c) => {
+		const link = stages.link(c.req.param("id"));
+		return link ? data(link) : apiError("NOT_FOUND", "This stage is not ready to open.", 404);
 	});
 
 	api.post("/bulk", async (c) => {

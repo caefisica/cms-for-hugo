@@ -48,7 +48,7 @@ export function Preview({ draft }: { draft: Document }) {
 		<>
 			{worker &&
 				(html.themed ? (
-					<p>Theme preview · Scripts and external assets are disabled.</p>
+					<p>Approximate preview · Stage the page to see it as the site will show it.</p>
 				) : (
 					<details>
 						<summary>Markdown preview · Theme unavailable</summary>

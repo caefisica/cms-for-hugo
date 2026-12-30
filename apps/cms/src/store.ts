@@ -215,6 +215,11 @@ export class CmsStore {
 		this.db.prepare("UPDATE pages SET live = ? WHERE id = ?").run(revision, page);
 	}
 
+	/** Keeps the current draft as a version of its own, so that a later autosave does not replace it. */
+	keepDraft(page: Page) {
+		this.db.prepare("DELETE FROM autosaves WHERE page = ? AND revision = ?").run(page.id, page.draft);
+	}
+
 	upload(filename: string, data: Uint8Array) {
 		const id = crypto.randomUUID();
 		this.db.prepare("INSERT INTO uploads VALUES (?, ?, ?)").run(id, filename, data);
