@@ -1,17 +1,15 @@
-import { afterEach, expect, mock, spyOn, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createCmsApi } from "../src/api";
 import { createNodeRuntime } from "../src/app";
-import { publishFilesToGitHub } from "../src/github-api";
 import { createNodeCmsStore } from "../src/node-store";
 import type { Page } from "../src/store";
 
 const sites: string[] = [];
 
 afterEach(() => {
-	mock.restore();
 	for (const site of sites.splice(0)) rmSync(site, { recursive: true, force: true });
 });
 
@@ -129,40 +127,4 @@ test("publishing replaces a file on the site only if it has not changed since th
 	await attach(page, exam, answers);
 	expect((await publish(page)).status).toBe(409);
 	expect(read("content/exam/answers.pdf")).toBe("edited outside the CMS");
-});
-
-test("a GitHub publication replaces a listed file and records its new Git ID", async () => {
-	const store = createNodeCmsStore(":memory:");
-	const path = "content/exam/index.md";
-	const pdf = "content/exam/exam.pdf";
-	store.sync("owner/site:main", undefined, "synced", new Map([[path, "Exam\n"]]));
-	store.setGitFiles(new Map([[pdf, "old-id"]]));
-
-	const [page] = store.list();
-	const { id } = store.upload("exam.pdf", new TextEncoder().encode("new"));
-	const saved = store.save(page, "Exam\n", [id]);
-	store.setLive(saved.id, saved.draft);
-
-	const encoded = Buffer.from("new").toString("base64");
-	const written: { path: string; sha: string }[] = [];
-	spyOn(globalThis, "fetch").mockImplementation((async (input: string, init?: RequestInit) => {
-		const route = (init?.method ?? "GET") + " " + input.replace("https://api.github.com/repos/owner/site", "");
-		const body = init?.body ? JSON.parse(String(init.body)) : {};
-		if (route === "GET /git/ref/heads/main") return Response.json({ object: { sha: "synced" } });
-		if (route.startsWith("GET /contents/.cms-for-hugo/")) return new Response("", { status: 404 });
-		if (route === "POST /git/blobs") return Response.json({ sha: body.content === encoded ? "new-id" : "other-id" });
-		if (route === "GET /git/commits/synced") return Response.json({ sha: "synced", tree: { sha: "tree" } });
-		if (route === "POST /git/trees") {
-			written.push(...body.tree);
-			return Response.json({ sha: "next-tree" });
-		}
-		if (route === "POST /git/commits") return Response.json({ sha: "next", tree: { sha: "next-tree" } });
-		if (route === "PATCH /git/refs/heads/main") return Response.json({});
-		throw new Error(route);
-	}) as typeof fetch);
-
-	await publishFilesToGitHub(store, { repo: "owner/site", branch: "main", token: "fixture" });
-	expect(written).toContainEqual(expect.objectContaining({ path: pdf, sha: "new-id" }));
-	expect(store.gitFiles()).toEqual([{ path: pdf, sha: "new-id" }]);
-	expect(store.head("owner/site:main")).toBe("next");
 });

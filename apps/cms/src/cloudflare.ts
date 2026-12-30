@@ -3,9 +3,10 @@ import { importCatalog } from "./catalog.js";
 import { protectAdmin } from "./auth.js";
 import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
-import { createCmsApi, RuntimeUnavailableError, type CmsRuntime, type GitHubTargetRequest } from "./api.js";
-import { currentCommit, publishFilesToGitHub, startStageBuild } from "./github-api.js";
-import { stageCiRoutes } from "./stage-ci.js";
+import { createCmsApi, RuntimeUnavailableError, type CmsRuntime } from "./api.js";
+import { ciRoutes } from "./ci.js";
+import { githubSite } from "./github-api.js";
+import { Publications } from "./publications.js";
 import { Stages } from "./stages.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
 
@@ -56,17 +57,12 @@ class DurableSqlDatabase implements SqlDatabase {
 
 function createCloudflareRuntime(env: Env): CmsRuntime {
 	const catalog = inventory;
-	function target(input: GitHubTargetRequest = {}) {
-		const repo = input.repo ?? env.CMS_FOR_HUGO_GITHUB_REPO;
-		const branch = input.branch ?? env.CMS_FOR_HUGO_GITHUB_BRANCH;
+	function target() {
+		const { CMS_FOR_HUGO_GITHUB_REPO: repo, CMS_FOR_HUGO_GITHUB_BRANCH: branch } = env;
 		if (!env.GITHUB_TOKEN) throw new RuntimeUnavailableError("The GITHUB_TOKEN secret is required");
 		if (!repo || !branch)
 			throw new RuntimeUnavailableError("CMS_FOR_HUGO_GITHUB_REPO and CMS_FOR_HUGO_GITHUB_BRANCH are required");
 		return { repo, branch, token: env.GITHUB_TOKEN };
-	}
-
-	async function publish(store: CmsStore, input: GitHubTargetRequest = {}) {
-		return publishFilesToGitHub(store, { ...target(input), baseBranch: input.baseBranch });
 	}
 
 	return {
@@ -74,19 +70,13 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 		assertPublishReady: () => {
 			target();
 		},
-		exportPublished: async (store) => (await publish(store)).files.map((path) => ({ path })),
-		publishGitHub: (store, input) => publish(store, input),
-		staging: {
-			currentCommit: () => currentCommit(target()),
-			build: (stage) => startStageBuild(target(), stage),
-		},
-		githubTarget: () => ({ repo: env.CMS_FOR_HUGO_GITHUB_REPO, branch: env.CMS_FOR_HUGO_GITHUB_BRANCH }),
+		github: () => githubSite(target()),
 	};
 }
 
 export class CmsStoreDurableObject extends DurableObject<Env> {
 	private readonly app: Hono;
-	private readonly ci: Hono;
+	private readonly ci: ReturnType<typeof ciRoutes>;
 	private readonly wake: () => Promise<void>;
 
 	alarm() {
@@ -96,13 +86,14 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		const store = new CmsStore(new DurableSqlDatabase(ctx.storage));
-		const api = createCmsApi(store, { ...createCloudflareRuntime(env), setAlarm: (due) => ctx.storage.setAlarm(due) });
+		const runtime = createCloudflareRuntime(env);
+		const api = createCmsApi(store, { ...runtime, setAlarm: (due) => ctx.storage.setAlarm(due) });
 		this.wake = api.wake;
 		const origin = env.CMS_ADMIN_ORIGIN;
 		if (!origin) throw new Error("The CMS_ADMIN_ORIGIN secret is required");
 
 		this.app = protectAdmin(api, store.db, origin, env.CMS_ADMIN_PASSWORD);
-		this.ci = stageCiRoutes(new Stages(store), {
+		this.ci = ciRoutes(new Stages(store), new Publications(store, runtime), {
 			origin,
 			repo: env.CMS_FOR_HUGO_GITHUB_REPO,
 			branch: env.CMS_FOR_HUGO_GITHUB_BRANCH,

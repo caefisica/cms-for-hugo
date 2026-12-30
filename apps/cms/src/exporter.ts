@@ -1,8 +1,15 @@
 import { lstatSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { hashContent, parseExportManifest, type ExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
-import { ExternalEditConflict, assertKnownRemovals, assertManifestUnchanged, MANIFEST_PATH, materializeStore, staleOutputPaths } from "./export-plan.js";
-import { gitBlobSha } from "./site-files.js";
+import {
+	ExternalEditConflict,
+	assertKnownRemovals,
+	assertManifestUnchanged,
+	gitBlobSha,
+	MANIFEST_PATH,
+	materializeStore,
+	staleOutputPaths,
+} from "./export-plan.js";
 import type { CmsStore } from "./store.js";
 
 function readIfExists(path: string): Uint8Array | undefined {

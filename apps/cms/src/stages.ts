@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import type { LiveChange } from "./publication-plan.js";
 import type { CmsStore, Page } from "./store.js";
 
 export type StageStatus = "queued" | "building" | "ready" | "failed";
@@ -114,6 +115,13 @@ export class Stages {
 		return { url: url.href, expires };
 	}
 
+	/** The revisions someone could review, unless the site or a draft has changed since. */
+	approved(id: string): LiveChange[] | undefined {
+		const stage = this.active(id);
+		if (stage?.status !== "ready" || this.outdated(stage)) return;
+		return this.pages(stage).map(({ id: page, revision }) => ({ page, live: revision }));
+	}
+
 	/** Drops expired stages once CI has deleted their copies of the site. */
 	forget(ids: string[]) {
 		const remove = this.store.db.prepare("DELETE FROM stages WHERE id = ? AND created <= ?");
@@ -159,10 +167,15 @@ export class Stages {
 			status: stalled ? ("failed" as const) : stage.status,
 			error: stalled ? "The build stopped without a result. Stage the pages again." : stage.error,
 			pages: pages.map(({ id, path }) => ({ id, path })),
-			/** The site or a chosen draft is no longer what this stage shows. */
-			outdated:
-				stage.base !== this.store.gitRevision() ||
-				pages.some(({ id, revision }) => this.store.page(id)?.draft !== revision),
+			outdated: this.outdated(stage),
 		};
+	}
+
+	/** Whether the site or a chosen draft is no longer what this stage shows. */
+	private outdated(stage: StageRow) {
+		return (
+			stage.base !== this.store.gitRevision() ||
+			this.pages(stage).some(({ id, revision }) => this.store.page(id)?.draft !== revision)
+		);
 	}
 }

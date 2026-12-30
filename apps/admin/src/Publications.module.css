@@ -1,0 +1,60 @@
+.publications {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	max-width: 720px;
+	margin-top: 24px;
+}
+
+.publication {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 10px;
+	padding: 16px;
+	overflow-wrap: anywhere;
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+
+.summary {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 12px;
+}
+
+.status[data-status="failed"] {
+	color: var(--danger);
+}
+
+.subject {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.pages {
+	display: block;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.actions:empty {
+	display: none;
+}
+
+.action {
+	min-height: 44px;
+}
+
+.run {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding-inline: 4px;
+}

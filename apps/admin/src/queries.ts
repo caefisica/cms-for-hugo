@@ -1,5 +1,20 @@
-import { queryOptions } from "@tanstack/react-query";
-import { request, type Document, type Library, type PageModel, type ShortcodeModel, type Stage } from "./client";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import {
+	request,
+	type Document,
+	type Library,
+	type PageModel,
+	type Publication,
+	type ShortcodeModel,
+	type Stage,
+} from "./client";
+
+export const publicationsQuery = queryOptions({
+	queryKey: ["publications"],
+	queryFn: () => request<{ publications: Publication[]; hasLiveStatus: boolean }>("publications"),
+	staleTime: 0,
+	refetchInterval: ({ state }) => (state.data?.publications.some(({ status }) => status === "building") ? 5000 : false),
+});
 
 export const stagesQuery = queryOptions({
 	queryKey: ["stages"],
@@ -25,6 +40,12 @@ export const shortcodesQuery = queryOptions({
 	queryFn: () => request<ShortcodeModel[]>("shortcodes"),
 	refetchOnWindowFocus: false,
 });
+
+/** Reloads what a sync, a publication or an undo can change. */
+export async function refreshSite(client: QueryClient) {
+	const queries = [libraryQuery, modelsQuery, stagesQuery, publicationsQuery, { queryKey: ["content"] }];
+	await Promise.all(queries.map(({ queryKey }) => client.invalidateQueries({ queryKey })));
+}
 
 export function articleQuery(id: string) {
 	return queryOptions({

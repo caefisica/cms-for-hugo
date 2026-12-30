@@ -7,7 +7,6 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { createCmsApi, type CmsRuntime } from "./api.js";
 import { assertHugoTargetClean, exportStoreToHugo } from "./exporter.js";
-import { publishStoreToGitHub } from "./github.js";
 import { createNodeCmsStore } from "./node-store.js";
 import { readSiteFiles } from "./site-files.js";
 import type { CmsStore } from "./store.js";
@@ -38,12 +37,6 @@ export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
 			exportPublished(store);
 			return pages;
 		},
-		publishGitHub: (store, input) =>
-			publishStoreToGitHub(store, { repo: input.repo!, branch: input.branch!, baseBranch: input.baseBranch }),
-		githubTarget: () => ({
-			repo: process.env.CMS_FOR_HUGO_GITHUB_REPO,
-			branch: process.env.CMS_FOR_HUGO_GITHUB_BRANCH,
-		}),
 	};
 }
 

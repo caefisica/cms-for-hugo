@@ -1,6 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { validPagePath } from "./export-plan.js";
-import { currentCommit, readChanges, readSiteFiles, type GitHubApiPublishOptions } from "./github-api.js";
+import { currentCommit, readChanges, readSiteFiles, targetName, type GitHubApiOptions } from "./github-api.js";
 import type { CmsStore } from "./store.js";
 
 interface Catalog {
@@ -18,8 +18,8 @@ function snapshot(catalog: Catalog) {
 	return changes;
 }
 
-export async function importCatalog(store: CmsStore, catalog: Catalog, options: GitHubApiPublishOptions) {
-	const target = options.repo + ":" + options.branch;
+export async function importCatalog(store: CmsStore, catalog: Catalog, options: GitHubApiOptions) {
+	const target = targetName(options);
 	const before = store.head(target);
 	const head = await currentCommit(options);
 	if (!head) throw new Error("The GitHub branch is unavailable.");

@@ -4,6 +4,7 @@ import { Overview } from "./Overview";
 import { Media } from "./Media";
 import { Team } from "./Team";
 import { Staging } from "./Staging";
+import { Publications } from "./Publications";
 import { useEffect, useState } from "react";
 import { status, title, type Page, type Library } from "./client";
 import { Sidebar } from "./Sidebar";
@@ -129,6 +130,8 @@ export function PageBrowser({
 					<Team />
 				) : view === "Staging" ? (
 					<Staging pages={library?.pages ?? []} />
+				) : view === "Publications" ? (
+					<Publications pages={library?.pages ?? []} />
 				) : (
 					<>
 						{dashboard ? (

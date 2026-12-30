@@ -109,11 +109,10 @@ The Cloudflare runtime has no Hugo checkout and no git binary. These routes
 behave differently from the local filesystem runtime:
 
 - Saving content writes only to the Durable Object.
-- Publishing and unpublishing materialize every live revision and commit the
-  changed file set to the configured GitHub branch.
-- A repeated publication with the same live revisions creates no commit.
-- A newer branch head stops publication until you sync. The exporter
-  also checks managed resources against their recorded hashes.
+- Publishing, unpublishing and undo each make one commit on the configured GitHub
+  branch, with only the files that change.
+- A newer branch head stops publication until you sync. A file that is not what
+  the CMS last saw stops it too.
 
-The GitHub branch is the handoff point. A separate site deployment can build
-that branch with Hugo normally.
+The GitHub branch is the handoff point. The site's own workflow builds it with
+Hugo and can [tell the CMS when it is live](staging.md#show-when-a-change-is-live).

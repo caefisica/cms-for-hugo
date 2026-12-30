@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Library, Page } from "./client";
 import { Brand } from "./Brand";
-import { Eye, House, List, Images, Users, Files, Folder, Key, SignOut } from "@phosphor-icons/react";
+import { Eye, House, List, Images, Users, Files, Folder, Key, PaperPlaneTilt, SignOut } from "@phosphor-icons/react";
 import { Button } from "./Button";
 import styles from "./Sidebar.module.css";
 
@@ -50,6 +50,10 @@ export function Sidebar({
 				<button aria-current={view === "Staging"} onClick={() => navigate("Staging")}>
 					<Eye size={18} />
 					Staging
+				</button>
+				<button aria-current={view === "Publications"} onClick={() => navigate("Publications")}>
+					<PaperPlaneTilt size={18} />
+					Publications
 				</button>
 				<button aria-current={view === "Media"} onClick={() => navigate("Media")}>
 					<Images size={18} />

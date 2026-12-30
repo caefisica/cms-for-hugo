@@ -3,8 +3,6 @@ import { createCmsApi } from "../src/api";
 import { createNodeRuntime } from "../src/app";
 import { gzipSync } from "node:zlib";
 import { importCatalog } from "../src/catalog";
-import { publishFilesToGitHub } from "../src/github-api";
-import { hashContent } from "@cms-for-hugo/hugo";
 import { createNodeCmsStore } from "../src/node-store";
 
 const options = { repo: "owner/site", branch: "main", token: "fixture" };
@@ -91,17 +89,4 @@ test("a moving branch leaves the database untouched", async () => {
 	await expect(importCatalog(store, catalog, options)).rejects.toThrow("changed during sync");
 	expect(store.list()).toEqual([]);
 	expect(store.head("owner/site:main")).toBeUndefined();
-});
-
-test("a synced remote edit supersedes the old manifest only at its exact Git revision", async () => {
-	const store = createNodeCmsStore(":memory:");
-	store.sync("owner/site:main", undefined, "reviewed", new Map([[path, "Incoming"]]));
-	const manifest = { version: 1, mappingVersion: 1, files: { [path]: hashContent("Original") } };
-	const fetch = spyOn(globalThis, "fetch")
-		.mockResolvedValueOnce(Response.json({ object: { sha: "reviewed" } }))
-		.mockResolvedValueOnce(Response.json(manifest))
-		.mockResolvedValueOnce(Response.json({ object: { sha: "newer" } }));
-	expect((await publishFilesToGitHub(store, options)).changed).toBe(false);
-	await expect(publishFilesToGitHub(store, options)).rejects.toThrow("Sync Git changes");
-	expect(fetch).toHaveBeenCalledTimes(3);
 });

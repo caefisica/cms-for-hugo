@@ -10,7 +10,7 @@ import {
 	useNavigate,
 } from "@tanstack/react-router";
 import { request, type Document } from "./client";
-import { articleQuery, libraryQuery, modelsQuery } from "./queries";
+import { articleQuery, libraryQuery, modelsQuery, refreshSite } from "./queries";
 import { PageBrowser } from "./PageBrowser";
 import { NewPage } from "./NewPage";
 import type { NewPageDraft } from "./pageKinds";
@@ -108,14 +108,6 @@ function Shell() {
 		}
 	}
 
-	async function refresh() {
-		await Promise.all([
-			queryClient.invalidateQueries({ queryKey: ["content"] }),
-			queryClient.invalidateQueries(libraryQuery),
-			queryClient.invalidateQueries(modelsQuery),
-		]);
-	}
-
 	function open(id: string) {
 		return navigate({ to: "/pages/$id", params: { id } });
 	}
@@ -155,14 +147,14 @@ function Shell() {
 				onBulk={(pages, action) =>
 					run(async () => {
 						await request("bulk", "POST", { pages, action });
-						await refresh();
+						await refreshSite(queryClient);
 						setMessage("Updated " + pages.length + " pages");
 					})
 				}
 				onImport={() =>
 					run(async () => {
 						const result = await request<{ count: number }>("import", "POST");
-						await refresh();
+						await refreshSite(queryClient);
 						setMessage(result.count + " Markdown paths synced");
 					})
 				}

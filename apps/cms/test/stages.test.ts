@@ -1,51 +1,38 @@
-import { afterEach, beforeAll, expect, mock, setSystemTime, spyOn, test } from "bun:test";
-import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from "jose";
+import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import { gate } from "../../../actions/stage/gate";
 import { createCmsApi, type CmsRuntime } from "../src/api";
+import { ciRoutes } from "../src/ci";
 import { createNodeCmsStore } from "../src/node-store";
-import { stageCiRoutes } from "../src/stage-ci";
+import { Publications } from "../src/publications";
 import { Stages } from "../src/stages";
 import type { Page } from "../src/store";
+import { identity, ORIGIN, serveSigningKeys, useGitHubTokens } from "./siteCi";
 
-const ORIGIN = "https://cms.example.com";
-const SITE_CLAIMS = { repository: "school/site", event_name: "repository_dispatch", ref: "refs/heads/main" };
+const STAGING = { event_name: "repository_dispatch" };
 const DAY = 24 * 60 * 60 * 1000;
 
-let privateKey: CryptoKey;
-let publicKey: JWK;
-
-beforeAll(async () => {
-	const pair = await generateKeyPair("RS256");
-	privateKey = pair.privateKey;
-	publicKey = { ...(await exportJWK(pair.publicKey)), kid: "github", alg: "RS256" };
-});
-
+useGitHubTokens();
 afterEach(() => {
 	mock.restore();
 	setSystemTime();
 });
 
-function identity(claims: object = {}, audience = ORIGIN, issuer = "https://token.actions.githubusercontent.com") {
-	return new SignJWT({ ...SITE_CLAIMS, ...claims })
-		.setProtectedHeader({ alg: "RS256", kid: "github" })
-		.setIssuer(issuer)
-		.setAudience(audience)
-		.setIssuedAt()
-		.setExpirationTime("5m")
-		.sign(privateKey);
-}
-
 function fixture() {
-	spyOn(globalThis, "fetch").mockImplementation((async () => Response.json({ keys: [publicKey] })) as never);
+	serveSigningKeys();
 
 	const store = createNodeCmsStore(":memory:");
 	const site = { commit: "commit-1" };
 	store.sync("school/site:main", undefined, site.commit, new Map([["content/exam/index.md", "Old exam\n"]]));
 
 	const build = mock(async (_stage: string) => {});
-	const runtime = { staging: { currentCommit: async () => site.commit, build } } as unknown as CmsRuntime;
+	const github = () => ({ target: "school/site:main", head: async () => site.commit, startStage: build });
+	const runtime = { github } as unknown as CmsRuntime;
 	const api = createCmsApi(store, runtime);
-	const ci = stageCiRoutes(new Stages(store), { origin: ORIGIN, repo: "school/site", branch: "main" });
+	const ci = ciRoutes(new Stages(store), new Publications(store, runtime), {
+		origin: ORIGIN,
+		repo: "school/site",
+		branch: "main",
+	});
 
 	function post(path: string, body: object = {}) {
 		return api.request("/admin/api/" + path, {
@@ -63,7 +50,7 @@ function fixture() {
 	async function askAsCi(path: string, body?: object, token?: string) {
 		return ci.request("/admin/api/ci/stages/" + path, {
 			method: body ? "POST" : "GET",
-			headers: { Authorization: "Bearer " + (token ?? (await identity())) },
+			headers: { Authorization: "Bearer " + (token ?? (await identity(STAGING))) },
 			body: body && JSON.stringify(body),
 		});
 	}
@@ -107,11 +94,11 @@ test("only the site's own staging workflow may read drafts", async () => {
 	const { data } = await stage(exam());
 
 	const refused = {
-		"another repository": await identity({ repository: "stranger/site" }),
+		"another repository": await identity({ ...STAGING, repository: "stranger/site" }),
 		"a pull request": await identity({ event_name: "pull_request" }),
-		"another branch": await identity({ ref: "refs/heads/other" }),
-		"another audience": await identity({}, "https://other.example.com"),
-		"another issuer": await identity({}, ORIGIN, "https://issuer.example.com"),
+		"another branch": await identity({ ...STAGING, ref: "refs/heads/other" }),
+		"another audience": await identity(STAGING, "https://other.example.com"),
+		"another issuer": await identity(STAGING, ORIGIN, "https://issuer.example.com"),
 		"an unsigned token": "a.b.c",
 	};
 	for (const [name, token] of Object.entries(refused)) {
