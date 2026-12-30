@@ -8,6 +8,7 @@ import { publicationsQuery, refreshSite } from "./queries";
 import { BuildTag } from "./StatusTag";
 import { ViewHeader } from "./ViewHeader";
 import { useWorkspace } from "./workspaceContext";
+import { ui } from "./interfaceText";
 import styles from "./Publications.module.css";
 
 /** Follows each change to the site until visitors can see it, and takes it back. */
@@ -21,8 +22,7 @@ export function Publications() {
 
 	async function undo({ id, pages: changed }: Publication) {
 		if (undoing) return;
-		const names = changed.length === 1 ? "this page" : `these ${changed.length} pages`;
-		if (!confirm(`Return ${names} to how the site had them before? Your drafts stay as they are.`)) return;
+		if (!confirm(ui.publications.confirmUndo(changed.length))) return;
 
 		setUndoing(id);
 		setError("");
@@ -30,9 +30,9 @@ export function Publications() {
 		try {
 			await request("import", "POST");
 			await request("publications/" + id + "/undo", "POST");
-			setNotice("Undo sent. The earlier version returns when the site finishes building.");
+			setNotice(ui.publications.undoSent);
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "Request failed");
+			setError(cause instanceof Error ? cause.message : ui.requestFailed);
 		} finally {
 			await refreshSite(client);
 			setUndoing(undefined);
@@ -41,13 +41,13 @@ export function Publications() {
 
 	return (
 		<>
-			<ViewHeader title="Publications" />
+			<ViewHeader title={ui.views.publications} />
 			<section className={styles.publications}>
 				<p role="alert">{error || loadError?.message}</p>
 				<p role="status">{notice}</p>
-				{!data && !loadError && <p>Loading…</p>}
-				{data && !data.hasLiveStatus && <p>Publications are listed only for a site connected to GitHub.</p>}
-				{data?.hasLiveStatus && !data.publications.length && <p>Nothing has been published from here yet.</p>}
+				{!data && !loadError && <p>{ui.loading}</p>}
+				{data && !data.hasLiveStatus && <p>{ui.publications.needsGitHub}</p>}
+				{data?.hasLiveStatus && !data.publications.length && <p>{ui.nothingPublished}</p>}
 				{data?.publications.map((item) => (
 					<PublicationItem
 						key={item.id}
@@ -62,13 +62,6 @@ export function Publications() {
 	);
 }
 
-const EXPLANATION = {
-	building: "This usually takes a few minutes.",
-	live: undefined,
-	failed: "Visitors may still see the earlier version. Check the build log, then publish a fix or undo.",
-	unknown: "The site’s build did not say how it ended. Check the site itself.",
-};
-
 interface ItemProps {
 	publication: Publication;
 	pages: Page[];
@@ -81,7 +74,7 @@ function PublicationItem({ publication, pages, undoing, onUndo }: ItemProps) {
 	const { state, label } = publicationState(publication);
 	const time = fullTime(created);
 	const name = publicationName(publication, pages);
-	const explanation = undone ? undefined : EXPLANATION[status];
+	const explanation = undone ? undefined : ui.publications.explanation[status];
 
 	return (
 		<article className={styles.publication} aria-label={name + ", " + time}>
@@ -98,13 +91,19 @@ function PublicationItem({ publication, pages, undoing, onUndo }: ItemProps) {
 			</div>
 			<div className={styles.actions}>
 				{run && (
-					<a className={styles.run} href={run} target="_blank" rel="noreferrer" aria-label={"Build log of " + name}>
-						Build log
+					<a
+						className={styles.run}
+						href={run}
+						target="_blank"
+						rel="noreferrer"
+						aria-label={ui.publications.logOf(name)}
+					>
+						{ui.publications.log}
 					</a>
 				)}
 				{canUndo && (
-					<Button aria-busy={undoing} aria-label={`Undo ${name}, ${time}`} onClick={onUndo}>
-						{undoing ? "Undoing…" : "Undo"}
+					<Button aria-busy={undoing} aria-label={ui.publications.undoItem(name, time)} onClick={onUndo}>
+						{undoing ? ui.publications.undoing : ui.publications.undo}
 					</Button>
 				)}
 			</div>

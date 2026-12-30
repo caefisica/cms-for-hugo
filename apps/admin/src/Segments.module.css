@@ -11,7 +11,7 @@
 .segment {
 	flex: 1 0 auto;
 	min-height: calc(var(--control) - 4px);
-	padding: 2px 12px;
+	padding: 2px clamp(8px, 3vw, 12px);
 	border-radius: 6px;
 	color: var(--muted);
 	font-size: 13px;

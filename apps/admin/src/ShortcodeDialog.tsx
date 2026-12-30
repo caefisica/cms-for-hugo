@@ -6,6 +6,7 @@ import { FieldInput } from "./FieldInput";
 import { FileUpload } from "./FileUpload";
 import { fieldLabel } from "./fieldNames";
 import { shortcodeParams, shortcodeParamsFrom, shortcodeValues } from "./shortcodeForm";
+import { ui } from "./interfaceText";
 import styles from "./ShortcodeDialog.module.css";
 
 interface Props {
@@ -26,7 +27,8 @@ export function ShortcodeDialog({ models, tag, selected, files, busy, onUpload, 
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [picked, setPicked] = useState<ShortcodeModel>();
 	const name = tag?.name ?? picked?.name;
-	const heading = name ? (tag ? "Edit " : "Insert ") + fieldLabel(name).toLowerCase() : "Insert block";
+	const verb = tag ? ui.canvas.edit : ui.canvas.insert;
+	const heading = name ? verb(fieldLabel(name).toLowerCase()) : ui.canvas.insertBlock;
 
 	useEffect(() => dialog.current?.showModal(), []);
 
@@ -70,7 +72,7 @@ export function ShortcodeDialog({ models, tag, selected, files, busy, onUpload, 
 						))}
 					</ul>
 					<Button type="button" onClick={() => dialog.current?.close()}>
-						Cancel
+						{ui.cancel}
 					</Button>
 				</>
 			)}
@@ -81,7 +83,7 @@ export function ShortcodeDialog({ models, tag, selected, files, busy, onUpload, 
 /** Remind a person what the shortcode is for. "true" would not. */
 function Example({ params }: { params: ShortcodeParamModel[] }) {
 	const example = params.find(({ type, example }) => type !== "boolean" && /\p{L}/u.test(example))?.example;
-	return example && <span className={styles.example}>Like “{example}”</span>;
+	return example && <span className={styles.example}>{ui.like(example)}</span>;
 }
 
 interface FormProps extends Pick<Props, "tag" | "selected" | "files" | "busy" | "onUpload" | "onSubmit"> {
@@ -106,7 +108,7 @@ function ShortcodeForm({ name, model, tag, selected, files, busy, onUpload, onSu
 
 	function label(param: ShortcodeParamModel) {
 		if (!param.positional) return fieldLabel(param.name);
-		return params.length > 1 ? "Value " + (Number(param.name) + 1) : "Value";
+		return params.length > 1 ? ui.shortcode.value + " " + (Number(param.name) + 1) : ui.shortcode.value;
 	}
 
 	return (
@@ -120,7 +122,7 @@ function ShortcodeForm({ name, model, tag, selected, files, busy, onUpload, onSu
 						key={name}
 						name={name}
 						label={label(param)}
-						hint={type === "file" ? "The name of a file in this page’s folder." : undefined}
+						hint={type === "file" ? ui.shortcode.fileHint : undefined}
 						placeholder={example}
 						required={param.required}
 						busy={busy}
@@ -142,7 +144,7 @@ function ShortcodeForm({ name, model, tag, selected, files, busy, onUpload, onSu
 					<div key={name} className={styles.fileField}>
 						{field}
 						<FileUpload
-							label="Or upload a file to this page"
+							label={ui.shortcode.upload}
 							busy={busy}
 							onUpload={async (file) => {
 								const filename = await onUpload(file);
@@ -155,7 +157,7 @@ function ShortcodeForm({ name, model, tag, selected, files, busy, onUpload, onSu
 			{wraps && (
 				<FieldInput
 					name="inner"
-					label="Text inside"
+					label={ui.shortcode.inside}
 					busy={busy}
 					required
 					field={{ type: "text", value: inner }}
@@ -163,13 +165,13 @@ function ShortcodeForm({ name, model, tag, selected, files, busy, onUpload, onSu
 					onChange={(next) => setInner(String(next ?? ""))}
 				/>
 			)}
-			{!params.length && !wraps && <p>This block has no settings.</p>}
+			{!params.length && !wraps && <p>{ui.shortcode.noSettings}</p>}
 			<div className={styles.actions}>
 				<Button type="button" onClick={onCancel}>
-					Cancel
+					{ui.cancel}
 				</Button>
 				<Button primary disabled={busy}>
-					{tag ? "Update" : "Insert"}
+					{tag ? ui.shortcode.update : ui.shortcode.insert}
 				</Button>
 			</div>
 		</form>

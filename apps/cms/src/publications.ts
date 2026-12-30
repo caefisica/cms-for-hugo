@@ -7,7 +7,11 @@ import type { CmsStore } from "./store.js";
 
 /** The request is fine, but the pages are not in a state that can be published or undone. */
 export class PublicationConflict extends Error {
-	constructor(message: string) {
+	constructor(
+		readonly code: string,
+		message: string,
+		readonly details?: { path: string },
+	) {
 		super(message);
 		this.name = "PublicationConflict";
 	}
@@ -83,17 +87,24 @@ export class Publications {
 	/** Restores the files as they were before the publication, in a commit of its own. The drafts stay. */
 	async undo(id: string, by?: string) {
 		const row = this.row(id);
-		if (!row || row.undoes || this.undone(id)) throw new PublicationConflict("This publication cannot be undone.");
+		if (!row || row.undoes || this.undone(id))
+			throw new PublicationConflict("CANNOT_UNDO", "This publication cannot be undone.");
 
 		const deleted = this.deletedPage(row);
-		if (deleted) throw new PublicationConflict(deleted.path + " was deleted, so this publication cannot be undone.");
+		if (deleted) {
+			const message = deleted.path + " was deleted, so this publication cannot be undone.";
+			throw new PublicationConflict("UNDO_PAGE_DELETED", message, { path: deleted.path });
+		}
 
 		const site = this.runtime.github!();
 		const head = await this.syncedCommit(site);
 		const [before, after, now] = await Promise.all([row.parent, row.commit_sha, head].map((sha) => site.files(sha)));
 		const paths: string[] = JSON.parse(row.files);
 		const changed = paths.find((path) => now.get(path) !== after.get(path));
-		if (changed) throw new PublicationConflict(changed + " has changed since. Undo the later publication first.");
+		if (changed) {
+			const message = changed + " has changed since. Undo the later publication first.";
+			throw new PublicationConflict("UNDO_PAGE_CHANGED", message, { path: changed });
+		}
 
 		const files = paths.map((path) => ({ path, content: before.has(path) ? { sha: before.get(path)! } : null }));
 		const pages = (JSON.parse(row.pages) as PublishedPage[]).map((page) => ({
@@ -189,10 +200,11 @@ export class Publications {
 	/** One page with broken front matter stops Hugo from building the whole site. */
 	private assertReadable(changes: LiveChange[]) {
 		for (const { page, live } of changes) {
-			if (live && "invalid" in metadata(this.store.version(page, live)!.source))
-				throw new PublicationConflict(
-					this.store.page(page)!.path + " has settings that Hugo cannot read. Fix them first.",
-				);
+			if (!live || !("invalid" in metadata(this.store.version(page, live)!.source))) continue;
+			const { path } = this.store.page(page)!;
+			throw new PublicationConflict("UNREADABLE_PAGE", path + " has settings that Hugo cannot read. Fix them first.", {
+				path,
+			});
 		}
 	}
 

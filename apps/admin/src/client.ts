@@ -1,3 +1,5 @@
+import { ui } from "./interfaceText";
+
 export interface Page {
 	conflict?: boolean;
 	title?: string;
@@ -140,9 +142,10 @@ export interface Profile {
 
 export function title(page: Page) {
 	if (page.title) return page.title;
-	return page.bundle ? page.folder.split("/").at(-1) || "Home" : page.name;
+	return page.bundle ? page.folder.split("/").at(-1) || ui.home : page.name;
 }
 
+/** Also the names of the list's filters in its address. The interface shows ui.status instead. */
 export type PageStatus = "Published" | "Draft" | "Changes" | "Hidden" | "Check source" | "Review Git changes";
 
 /** Whether the draft holds work that the site does not have. */
@@ -159,13 +162,19 @@ export function status(page: Page): PageStatus {
 }
 
 export async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+	const unreachable = () => {
+		throw new Error(ui.unreachable);
+	};
 	const response = await fetch("/admin/api/" + path, {
 		method,
 		headers: body instanceof FormData ? {} : { "Content-Type": "application/json" },
 		body: body instanceof FormData ? body : JSON.stringify(body),
-	});
-	const result = await response.json();
-	if (!response.ok) throw new Error(result.error.message);
+	}).catch(unreachable);
+	const result = await response.json().catch(unreachable);
+	if (!response.ok) {
+		const { code, message, details = {} } = result.error;
+		throw new Error(ui.errors[code]?.(details) ?? message);
+	}
 	return result.data;
 }
 

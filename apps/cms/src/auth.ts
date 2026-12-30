@@ -23,7 +23,7 @@ function hash(value: string) {
 /** What the API learns about a request that passed the sign-in check. */
 export type Signed = { Bindings: { member?: string } };
 
-export function protectAdmin(api: Hono<Signed>,db: SqlDatabase, origin: string, setupSecret?: string) {
+export function protectAdmin(api: Hono<Signed>, db: SqlDatabase, origin: string, setupSecret?: string) {
 	const app = new Hono();
 	const rpID = new URL(origin).hostname;
 	const secure = origin.startsWith("https:");
@@ -31,7 +31,11 @@ export function protectAdmin(api: Hono<Signed>,db: SqlDatabase, origin: string, 
 	const session = prefix + "cms-session";
 	const ceremony = prefix + "cms-challenge";
 	const cookie = { httpOnly: true, secure, sameSite: "Strict" as const, path: "/" };
-	const denied = () => Response.json({ error: { message: "Sign in with a registered passkey." } }, { status: 401 });
+	const denied = () =>
+		Response.json(
+			{ error: { code: "UNAUTHENTICATED", message: "Sign in with a registered passkey." } },
+			{ status: 401 },
+		);
 
 	db.exec(`
 		CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, public_key TEXT, counter INTEGER);
@@ -92,7 +96,7 @@ export function protectAdmin(api: Hono<Signed>,db: SqlDatabase, origin: string, 
 		if (member !== "admin") return denied();
 		if (action === "invite" && typeof name === "string" && name.trim() && name.length <= 80) {
 			if (db.prepare("SELECT 1 FROM members WHERE name=?").get(name.trim()))
-				return c.json({ error: { message: "Name already in use" } }, 409);
+				return c.json({ error: { code: "NAME_TAKEN", message: "Name already in use" } }, 409);
 			const code = db.transaction(() => team.issue(team.invite(name.trim()), 86400000));
 			return c.json({ data: code });
 		}

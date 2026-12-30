@@ -36,6 +36,7 @@
 }
 
 .tools .insert {
+	padding-inline: 4px;
 	border-color: transparent;
 	background: none;
 	box-shadow: none;

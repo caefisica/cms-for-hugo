@@ -12,6 +12,7 @@ import {
 	type Icon,
 } from "@phosphor-icons/react";
 import type { PageStatus } from "./client";
+import { ui } from "./interfaceText";
 import styles from "./StatusTag.module.css";
 
 interface Look {
@@ -48,7 +49,7 @@ function Tag({ look: { Icon, tone }, children }: { look: Look; children: string 
 }
 
 export function StatusTag({ status }: { status: PageStatus }) {
-	return <Tag look={pageLooks[status]}>{status}</Tag>;
+	return <Tag look={pageLooks[status]}>{ui.status[status]}</Tag>;
 }
 
 /** How far a build of the site has come. */

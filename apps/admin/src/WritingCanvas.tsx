@@ -31,6 +31,7 @@ import { ShortcodeDialog } from "./ShortcodeDialog";
 import { placeBlock } from "./shortcodeForm";
 import { useDark } from "./theme";
 import { joinWrappedLines, startParagraph } from "./wrappedLines";
+import { ui } from "./interfaceText";
 import styles from "./WritingCanvas.module.css";
 
 function renderMarks(view: EditorView) {
@@ -84,19 +85,19 @@ const extensions = [
 	EditorView.lineWrapping,
 	joinWrappedLines,
 	liveFormatting,
-	EditorView.contentAttributes.of({ "aria-label": "Article body" }),
+	EditorView.contentAttributes.of({ "aria-label": ui.canvas.body }),
 ];
 /** Tells the editor to draw a light cursor and selection. The colours of the text are the page's own. */
 const darkExtensions = [...extensions, EditorView.theme({}, { dark: true })];
 
 const tools = [
-	{ label: "Heading", Icon: TextHTwo, start: "## " },
-	{ label: "Bold", Icon: TextB, start: "**", end: "**" },
-	{ label: "Italic", Icon: TextItalic, start: "*", end: "*" },
-	{ label: "Link", Icon: LinkSimple, start: "[", end: "](https://)" },
-	{ label: "Bulleted list", Icon: ListBullets, start: "- " },
-	{ label: "Quote", Icon: Quotes, start: "> " },
-	{ label: "Code", Icon: Code, start: "`", end: "`" },
+	{ label: ui.canvas.heading, Icon: TextHTwo, start: "## " },
+	{ label: ui.canvas.bold, Icon: TextB, start: "**", end: "**" },
+	{ label: ui.canvas.italic, Icon: TextItalic, start: "*", end: "*" },
+	{ label: ui.canvas.link, Icon: LinkSimple, start: "[", end: "](https://)" },
+	{ label: ui.canvas.list, Icon: ListBullets, start: "- " },
+	{ label: ui.canvas.quote, Icon: Quotes, start: "> " },
+	{ label: ui.canvas.code, Icon: Code, start: "`", end: "`" },
 ];
 
 export interface CanvasHandle {
@@ -120,17 +121,7 @@ interface Props {
 	children?: ReactNode;
 }
 
-export function WritingCanvas({
-	ref,
-	body,
-	files,
-	busy,
-	mediaOpen,
-	onMedia,
-	onUpload,
-	onChange,
-	children,
-}: Props) {
+export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUpload, onChange, children }: Props) {
 	const dark = useDark();
 	const editor = useRef<ReactCodeMirrorRef>(null);
 	const placed = useRef(false);
@@ -196,7 +187,7 @@ export function WritingCanvas({
 
 	return (
 		<section className={styles.canvas}>
-			<div className={styles.tools} role="group" aria-label="Text formatting">
+			<div className={styles.tools} role="group" aria-label={ui.canvas.formatting}>
 				{tools.map(({ label, Icon, start, end }) => (
 					<button
 						key={label}
@@ -213,13 +204,13 @@ export function WritingCanvas({
 				{onMedia && (
 					<Button className={styles.insert} disabled={busy} aria-expanded={mediaOpen} onClick={onMedia}>
 						<Image size={17} />
-						Insert media
+						{ui.canvas.insertMedia}
 					</Button>
 				)}
 				{shortcodes.length > 0 && (
 					<Button className={styles.insert} disabled={busy} onClick={openInsert}>
 						<Plus size={17} />
-						Insert block
+						{ui.canvas.insertBlock}
 					</Button>
 				)}
 				{tagAtCursor && (
@@ -229,7 +220,7 @@ export function WritingCanvas({
 						onClick={() => setDialog({ tag: tagAtCursor, selected: "" })}
 					>
 						<PencilSimple size={17} />
-						Edit {fieldLabel(tagAtCursor.name).toLowerCase()}
+						{ui.canvas.edit(fieldLabel(tagAtCursor.name).toLowerCase())}
 					</Button>
 				)}
 			</div>
@@ -250,7 +241,7 @@ export function WritingCanvas({
 				onChange={onChange}
 				onUpdate={trackCursor}
 				minHeight="48dvh"
-				placeholder="Start writing…"
+				placeholder={ui.canvas.placeholder}
 			/>
 			{dialog && (
 				<ShortcodeDialog

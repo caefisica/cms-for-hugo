@@ -4,6 +4,7 @@ import type { PageModel } from "./client";
 import { FieldInput } from "./FieldInput";
 import { fieldLabel } from "./fieldNames";
 import type { frontMatter } from "./frontMatter";
+import { ui } from "./interfaceText";
 import styles from "./PageFields.module.css";
 
 type FrontMatter = NonNullable<ReturnType<typeof frontMatter>>;
@@ -47,8 +48,8 @@ export function PageFields({ meta, model, busy, onChange, onSource }: Props) {
 			return (
 				<div key={name} className={styles.structure}>
 					<span>{fieldLabel(name)}</span>
-					<Button onClick={onSource} aria-label={"Edit " + fieldLabel(name) + " in Source"}>
-						Edit in Source
+					<Button onClick={onSource} aria-label={ui.settings.editFieldInSource(fieldLabel(name))}>
+						{ui.settings.editInSource}
 					</Button>
 				</div>
 			);
@@ -70,7 +71,7 @@ export function PageFields({ meta, model, busy, onChange, onSource }: Props) {
 			{[...main, ...restored].map(input)}
 			{more.length > 0 && (
 				<details>
-					<summary>More fields</summary>
+					<summary>{ui.settings.moreFields}</summary>
 					<div className={styles.fields}>{more.map(input)}</div>
 				</details>
 			)}

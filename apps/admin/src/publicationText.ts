@@ -1,4 +1,5 @@
 import { title, type Page, type Publication } from "./client";
+import { ui } from "./interfaceText";
 
 const NAMED = 3;
 
@@ -9,22 +10,19 @@ export function pageNames(changed: { id: string; path: string }[], pages: Page[]
 		return page ? title(page) : path.replace(/^content\//, "");
 	});
 	const others = changed.length - names.length;
-	return names.join(", ") + (others > 0 ? ` and ${others} more` : "");
+	const named = names.join(", ");
+	return others > 0 ? ui.publications.andMore(named, others) : named;
 }
 
 export function publicationName({ action, pages: changed }: Publication, pages: Page[]) {
 	const names = pageNames(changed, pages);
-	if (action === "undo") return "Undo: " + names;
-	return action === "unpublish" ? "Unpublish: " + names : names;
+	if (action === "undo") return ui.publications.undoOf(names);
+	return action === "unpublish" ? ui.publications.unpublishOf(names) : names;
 }
 
-const STATES = {
-	building: { state: "building", label: "Building the site" },
-	live: { state: "good", label: "Live" },
-	failed: { state: "failed", label: "Failed" },
-	unknown: { state: "unknown", label: "No result reported" },
-} as const;
+const TAGS = { building: "building", live: "good", failed: "failed", unknown: "unknown", undone: "undone" } as const;
 
 export function publicationState({ status, undone }: Publication) {
-	return undone ? ({ state: "undone", label: "Undone" } as const) : STATES[status];
+	const shown = undone ? "undone" : status;
+	return { state: TAGS[shown], label: ui.publications.status[shown] };
 }

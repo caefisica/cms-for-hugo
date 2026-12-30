@@ -3,13 +3,14 @@ import { request, uploadFile, type Resource } from "./client";
 import { Button } from "./Button";
 import { plain } from "./listSearch";
 import { ViewHeader } from "./ViewHeader";
+import { ui } from "./interfaceText";
 import styles from "./Media.module.css";
 
 /** Every upload, on a page of its own. */
 export function MediaView() {
 	return (
 		<>
-			<ViewHeader title="Media" />
+			<ViewHeader title={ui.views.media} />
 			<div className={styles.view}>
 				<Media />
 			</div>
@@ -40,7 +41,7 @@ export function Media({ siteFiles = [], insert }: Props) {
 			}
 			setFiles(await request("resources"));
 		} catch (cause) {
-			setError(cause instanceof Error ? cause.message : "The request failed. Try again.");
+			setError(cause instanceof Error ? cause.message : ui.requestFailed);
 		} finally {
 			setBusy(false);
 		}
@@ -55,8 +56,8 @@ export function Media({ siteFiles = [], insert }: Props) {
 		<section className={styles.library}>
 			<input
 				type="search"
-				aria-label="Search files"
-				placeholder="Search files…"
+				aria-label={ui.media.search}
+				placeholder={ui.media.searchPlaceholder}
 				value={query}
 				onChange={(event) => setQuery(event.target.value)}
 			/>
@@ -68,7 +69,7 @@ export function Media({ siteFiles = [], insert }: Props) {
 					if (!busy) void refresh(event.dataTransfer.files[0]);
 				}}
 			>
-				Drop a file or choose one to upload
+				{ui.media.drop}
 				<input
 					type="file"
 					disabled={busy}
@@ -79,14 +80,14 @@ export function Media({ siteFiles = [], insert }: Props) {
 				/>
 			</label>
 			<p role="alert">{error}</p>
-			{busy ? "Loading files…" : !files.length ? "No uploads yet" : null}
+			{busy ? ui.media.loading : !files.length ? ui.media.empty : null}
 			<div className={styles.grid}>
 				{siteFiles.filter(matches).map((name) => (
 					<article key={name}>
 						{name}
-						<small>Already in this page’s folder</small>
-						<Button aria-label={"Insert " + name + " from this page’s folder"} onClick={() => insert?.(name)}>
-							Insert
+						<small>{ui.media.inFolder}</small>
+						<Button aria-label={ui.media.insertFromFolder(name)} onClick={() => insert?.(name)}>
+							{ui.media.insert}
 						</Button>
 					</article>
 				))}
@@ -103,7 +104,7 @@ export function Media({ siteFiles = [], insert }: Props) {
 								<small>{Math.ceil(file.bytes / 1024)} KB</small>
 								{insert && (
 									<Button onClick={() => insert(file.filename, { id: file.id, filename: file.filename })}>
-										Insert
+										{ui.media.insert}
 									</Button>
 								)}
 							</article>

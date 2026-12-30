@@ -46,6 +46,12 @@ try {
 	};
 	const pages = () => page.request.get(origin + "/admin/api/pages");
 
+	const spanish = await browser.newContext({ locale: "es-PE" });
+	const spanishPage = await spanish.newPage();
+	await spanishPage.goto(origin + "/admin/");
+	await spanishPage.getByRole("heading", { name: "Crea tu llave de acceso" }).waitFor({ timeout: 6000 });
+	await spanish.close();
+
 	await page.goto(origin + "/admin/");
 	assert.equal((await pages()).status(), 401);
 	await page.getByLabel("Setup code").fill("wrong");
@@ -203,6 +209,17 @@ try {
 	assert.equal(await page.getByLabel("Article body").count(), 0);
 
 	await follow("Back to pages");
+	await chooseInAccount("Español");
+	await click("Nueva página");
+	await page.getByLabel("Tipo").selectOption({ label: "Otro" });
+	await page.getByLabel("Título", { exact: true }).fill("Repetida");
+	await page.getByLabel("Ruta dentro de").fill("incoming.md");
+	await click("Crear borrador");
+	await page.getByText("Ya existe una página con esa dirección.").waitFor();
+	await click("Cancelar");
+	await page.getByRole("button", { name: /^Cuenta: / }).click();
+	await click("English");
+
 	await click("New page");
 	await page.getByLabel("Kind").selectOption({ label: "Course in courses" });
 	await page.getByLabel("Title", { exact: true }).fill("Física IV");

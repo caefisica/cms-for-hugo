@@ -10,6 +10,7 @@ import { refreshSite, stagesQuery } from "./queries";
 import { StatusTag } from "./StatusTag";
 import { ViewHeader } from "./ViewHeader";
 import { useWorkspace } from "./workspaceContext";
+import { ui } from "./interfaceText";
 import styles from "./PageList.module.css";
 
 const PER_SCREEN = 50;
@@ -41,7 +42,7 @@ export function PageList() {
 
 	const languages = library?.languages ?? [];
 	const section = siteSections(all, search.language).find(({ folder }) => folder === search.folder);
-	const heading = search.folder === undefined ? "All pages" : (section?.label ?? search.folder);
+	const heading = search.folder === undefined ? ui.views.allPages : (section?.label ?? search.folder);
 
 	return (
 		<>
@@ -49,12 +50,17 @@ export function PageList() {
 
 			<div className={styles.filters}>
 				<SearchBox key={search.folder} value={search.q ?? ""} onChange={(q) => change({ q: q || undefined })} />
-				<div className={styles.statuses} role="group" aria-label="Status">
-					<StatusChoice label="All" count={scope.length} chosen={!search.status} onChoose={() => change({ status: undefined })} />
+				<div className={styles.statuses} role="group" aria-label={ui.list.status}>
+					<StatusChoice
+						label={ui.list.all}
+						count={scope.length}
+						chosen={!search.status}
+						onChoose={() => change({ status: undefined })}
+					/>
 					{statusCounts(scope, search.status).map(({ filter, count }) => (
 						<StatusChoice
 							key={filter}
-							label={filter}
+							label={ui.status[filter]}
 							count={count}
 							chosen={search.status === filter}
 							onChoose={() => change({ status: filter })}
@@ -63,11 +69,11 @@ export function PageList() {
 				</div>
 				{languages.length > 1 && (
 					<select
-						aria-label="Language"
+						aria-label={ui.list.language}
 						value={search.language ?? ""}
 						onChange={(event) => change({ language: event.target.value || undefined })}
 					>
-						<option value="">All languages</option>
+						<option value="">{ui.list.allLanguages}</option>
 						{languages.map(({ code, name }) => (
 							<option key={code} value={code}>
 								{name}
@@ -84,18 +90,24 @@ export function PageList() {
 							<label className={styles.check}>
 								<input
 									type="checkbox"
-									aria-label="Select the pages on this screen"
+									aria-label={ui.list.selectScreen}
 									disabled={!visible.length}
 									checked={visible.length > 0 && chosen.length === visible.length}
 									onChange={(event) => setSelected(event.target.checked ? visible.map(({ id }) => id) : [])}
 								/>
 							</label>
 						</th>
-						<SortHeader label="Title" sort="title" search={search} onSort={change} />
-						<SortHeader label="File" sort="path" search={search} onSort={change} className={styles.path} />
-						<th className={styles.status}>Status</th>
-						<th className={styles.editors}>Edited by</th>
-						<SortHeader label="Updated" sort={undefined} search={search} onSort={change} className={styles.updated} />
+						<SortHeader label={ui.list.title} sort="title" search={search} onSort={change} />
+						<SortHeader label={ui.list.file} sort="path" search={search} onSort={change} className={styles.path} />
+						<th className={styles.status}>{ui.list.status}</th>
+						<th className={styles.editors}>{ui.list.editedBy}</th>
+						<SortHeader
+							label={ui.list.updated}
+							sort={undefined}
+							search={search}
+							onSort={change}
+							className={styles.updated}
+						/>
 					</tr>
 				</thead>
 				<tbody>
@@ -109,12 +121,12 @@ export function PageList() {
 					))}
 				</tbody>
 			</table>
-			{!library && <p className={styles.empty}>Loading pages…</p>}
+			{!library && <p className={styles.empty}>{ui.loadingPages}</p>}
 			{library && !pages.length && (
 				<div className={styles.empty}>
-					<p>{all.length ? "No page matches these filters." : "This site has no pages yet."}</p>
+					<p>{all.length ? ui.list.noMatch : ui.noPages}</p>
 					{all.length > 0 && (
-						<Button onClick={() => void navigate({ to: "/pages", search: {} })}>Show all pages</Button>
+						<Button onClick={() => void navigate({ to: "/pages", search: {} })}>{ui.list.showAll}</Button>
 					)}
 				</div>
 			)}
@@ -122,14 +134,12 @@ export function PageList() {
 			{chosen.length > 0 && <Selection pages={chosen} onDone={() => setSelected([])} />}
 			{lastScreen > 1 && (
 				<footer className={styles.footer}>
-					<span>
-						{start + 1}–{start + visible.length} of {pages.length}
-					</span>
+					<span>{ui.list.range(start + 1, start + visible.length, pages.length)}</span>
 					<Button disabled={busy || screen === 1} onClick={() => change({ page: screen - 1 })}>
-						Previous
+						{ui.list.previous}
 					</Button>
 					<Button disabled={busy || screen === lastScreen} onClick={() => change({ page: screen + 1 })}>
-						Next
+						{ui.list.next}
 					</Button>
 				</footer>
 			)}
@@ -165,8 +175,8 @@ function SearchBox({ value, onChange }: { value: string; onChange(text: string):
 			<input
 				type="search"
 				className={styles.searchInput}
-				aria-label="Search by title or path"
-				placeholder="Search by title or path"
+				aria-label={ui.list.search}
+				placeholder={ui.list.search}
 				value={text}
 				onChange={(event) => type(event.target.value)}
 			/>
@@ -219,7 +229,7 @@ function PageRow({ page, selected, onSelect }: { page: Page; selected: boolean; 
 				<label className={styles.check}>
 					<input
 						type="checkbox"
-						aria-label={"Select " + title(page)}
+						aria-label={ui.list.select(title(page))}
 						checked={selected}
 						onChange={(event) => onSelect(event.target.checked)}
 					/>
@@ -246,35 +256,35 @@ function Selection({ pages, onDone }: { pages: Page[]; onDone(): void }) {
 	const navigate = useNavigate();
 	const { busy, run } = useWorkspace();
 	const { canStage = false } = useQuery(stagesQuery).data ?? {};
-	const count = pages.length === 1 ? "1 page" : pages.length + " pages";
+	const count = pages.length;
 
 	function change(action: "publish" | "unpublish") {
-		const question = action === "publish" ? `Publish ${count}?` : `Take ${count} off the site and keep the drafts?`;
+		const question = action === "publish" ? ui.list.confirmPublish(count) : ui.list.confirmUnpublish(count);
 		if (!confirm(question)) return;
 		run(async () => {
 			await request("bulk", "POST", { pages, action });
 			await refreshSite(client);
 			onDone();
-			return "Updated " + count;
+			return ui.list.done(count);
 		});
 	}
 
 	return (
-		<section className={styles.selection} aria-label="Selected pages">
-			<span className={styles.selected}>{pages.length} selected</span>
+		<section className={styles.selection} aria-label={ui.list.selection}>
+			<span className={styles.selected}>{ui.list.selected(count)}</span>
 			{canStage && (
 				<Button onClick={() => void navigate({ to: "/staging", search: { pages: pages.map(({ id }) => id) } })}>
 					<Eye size={16} />
-					Stage selected
+					{ui.list.stage}
 				</Button>
 			)}
 			<Button disabled={busy} onClick={() => change("publish")}>
-				Publish selected
+				{ui.list.publish}
 			</Button>
 			<Button disabled={busy} onClick={() => change("unpublish")}>
-				Unpublish selected
+				{ui.list.unpublish}
 			</Button>
-			<Button onClick={onDone}>Clear</Button>
+			<Button onClick={onDone}>{ui.list.clear}</Button>
 		</section>
 	);
 }

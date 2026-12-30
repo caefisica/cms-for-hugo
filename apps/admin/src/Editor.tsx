@@ -20,6 +20,7 @@ import { StatusTag } from "./StatusTag";
 import { useDark } from "./theme";
 import { useWorkspace } from "./workspaceContext";
 import { WritingCanvas, type CanvasHandle } from "./WritingCanvas";
+import { ui } from "./interfaceText";
 import styles from "./Editor.module.css";
 
 const Preview = lazy(() => import("./Preview").then(({ Preview }) => ({ default: Preview })));
@@ -28,7 +29,7 @@ const Blocks = lazy(() => import("./Blocks").then(({ Blocks }) => ({ default: Bl
 const extensions = [
 	markdown(),
 	EditorView.lineWrapping,
-	EditorView.contentAttributes.of({ "aria-label": "Markdown source" }),
+	EditorView.contentAttributes.of({ "aria-label": ui.editor.sourceLabel }),
 ];
 
 export type Action = "save" | "publish" | "unpublish" | "delete";
@@ -79,7 +80,7 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 		if (!meta) return;
 		const attached = draft.resources.find((item) => item.filename === filename);
 		const replaces = upload && attached?.id !== upload.id && files.includes(filename);
-		if (replaces && !confirm(`This page already has ${filename}. Replace it?`)) return;
+		if (replaces && !confirm(ui.editor.confirmReplace(filename))) return;
 
 		// Visitors read this text, so it comes from the file and not from the language of the editor.
 		const label = filename
@@ -112,18 +113,18 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 
 				<div className={styles.view}>
 					<Segments
-						label="View"
+						label={ui.editor.view}
 						options={[
-							{ value: "write", label: "Write", disabled: !meta },
-							...(formOnly ? [] : [{ value: "blocks" as const, label: "Blocks", disabled: !meta }]),
-							{ value: "source", label: "Source" },
-							{ value: "preview", label: "Preview" },
+							{ value: "write", label: ui.editor.write, disabled: !meta },
+							...(formOnly ? [] : [{ value: "blocks" as const, label: ui.editor.blocks, disabled: !meta }]),
+							{ value: "source", label: ui.editor.source },
+							{ value: "preview", label: ui.editor.preview },
 						]}
 						value={mode}
 						onChange={(next) => transition(() => setMode(next))}
 					/>
 					<span className={styles.state} role="status">
-						{busy ? "Working…" : dirty ? "Unsaved changes" : notice?.kind === "saved" ? notice.text : ""}
+						{busy ? ui.editor.working : dirty ? ui.editor.unsaved : notice?.kind === "saved" ? notice.text : ""}
 					</span>
 				</div>
 
@@ -133,29 +134,29 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 						disabled={busy || (!dirty && !page.autosave)}
 						onClick={() => onAction("save")}
 					>
-						Save draft
+						{ui.editor.save}
 					</Button>
 					<Button
 						primary
 						disabled={busy || page.conflict || (!dirty && page.live === page.draft)}
 						onClick={() => onAction("publish")}
 					>
-						Publish
+						{ui.editor.publish}
 					</Button>
-					<Button icon aria-label="Page settings" aria-expanded={settings} onClick={() => setSettings(!settings)}>
+					<Button icon aria-label={ui.editor.settings} aria-expanded={settings} onClick={() => setSettings(!settings)}>
 						<SlidersHorizontal size={18} />
 					</Button>
 					{!page.conflict && (
-						<Menu icon aria-label="More actions" disabled={busy} trigger={<DotsThree size={20} weight="bold" />}>
+						<Menu icon aria-label={ui.editor.more} disabled={busy} trigger={<DotsThree size={20} weight="bold" />}>
 							{page.live ? (
 								<MenuItem disabled={dirty} onClick={() => onAction("unpublish")}>
 									<EyeSlash size={17} />
-									Unpublish
+									{ui.editor.unpublish}
 								</MenuItem>
 							) : (
 								<MenuItem onClick={() => onAction("delete")}>
 									<Trash size={17} />
-									Delete draft
+									{ui.editor.deleteDraft}
 								</MenuItem>
 							)}
 						</Menu>
@@ -170,7 +171,7 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 				{notice?.kind === "error" && (
 					<>
 						<p>{notice.text}</p>
-						{dirty && !busy && <Button onClick={() => onAction("save")}>Try saving again</Button>}
+						{dirty && !busy && <Button onClick={() => onAction("save")}>{ui.editor.retry}</Button>}
 					</>
 				)}
 			</div>
@@ -181,7 +182,7 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 						{mode === "preview" && <Preview draft={draft} />}
 						{mode === "source" && (
 							<div className={styles.source}>
-								{!meta && <p>Editing source directly. Writing mode requires valid YAML or TOML front matter.</p>}
+								{!meta && <p>{ui.editor.sourceOnly}</p>}
 								<CodeMirror
 									theme={dark ? "dark" : "light"}
 									extensions={extensions}
@@ -195,11 +196,11 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 						{meta && (mode === "write" || mode === "blocks") && (
 							<>
 								<textarea
-									aria-label="Page title"
+									aria-label={ui.editor.title}
 									className={styles.title}
 									rows={1}
 									onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
-									placeholder="Add title"
+									placeholder={ui.editor.titlePlaceholder}
 									readOnly={busy}
 									value={String(meta.fields.get("title")?.value ?? "")}
 									onChange={(event) => update(meta.set("title", event.target.value, "text"))}
@@ -207,7 +208,7 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 								{formOnly && (
 									<div className={styles.form}>
 										{fields}
-										<Button onClick={() => setWriting(true)}>Add body text</Button>
+										<Button onClick={() => setWriting(true)}>{ui.editor.addBody}</Button>
 									</div>
 								)}
 								{mode === "blocks" && (
@@ -262,7 +263,13 @@ function Place({ page }: { page: Document }) {
 
 	return (
 		<div className={styles.place}>
-			<Link className={styles.back} to="/pages" search={lastList} aria-label="Back to pages" title="Back to pages">
+			<Link
+				className={styles.back}
+				to="/pages"
+				search={lastList}
+				aria-label={ui.shell.backToPages}
+				title={ui.shell.backToPages}
+			>
 				<ArrowLeft size={18} />
 			</Link>
 			{section && (
