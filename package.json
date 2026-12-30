@@ -13,7 +13,7 @@
     "build:cloudflare": "bun run build && bun scripts/build-cloudflare.ts",
     "dev:cloudflare": "bun run build:cloudflare && cd apps/cloudflare && bun run dev",
     "deploy:cloudflare": "bun run build:cloudflare && cd apps/cloudflare && bun run deploy",
-    "typecheck": "cd packages/hugo && bun run typecheck && cd ../../apps/cms && bun run typecheck && cd ../../apps/admin && bun run typecheck",
+    "typecheck": "cd packages/hugo && bun run typecheck && cd ../../apps/cms && bun run typecheck && cd ../../apps/admin && bun run typecheck && cd ../.. && tsc -p actions/stage",
     "test": "cd apps/engine && go test ./... && cd ../.. && bun test apps/admin/test apps/cms/test && cd packages/hugo && bun run test",
     "verify:admin": "bun scripts/verify-admin.ts",
     "verify": "bun scripts/verify-slice.ts",
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261217.1",
+    "@types/bun": "1.5.0",
     "@types/node": "24.10.13",
     "playwright-core": "^1.66.1",
     "tsx": "4.21.0",

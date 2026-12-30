@@ -76,6 +76,16 @@ export interface Library {
 	canImport: boolean;
 }
 
+/** A private copy of the site with the chosen drafts. */
+export interface Stage {
+	id: string;
+	created: number;
+	status: "queued" | "building" | "ready" | "failed";
+	error: string | null;
+	pages: { id: string; path: string }[];
+	outdated: boolean;
+}
+
 export function title(page: Page) {
 	if (page.title) return page.title;
 	const parts = page.path.slice(8).split("/");

@@ -95,6 +95,15 @@ export async function currentCommit(options: GitHubApiPublishOptions) {
 	return (await refForBranch(options, options.branch))?.object.sha;
 }
 
+/** Starts the site's staging workflow. Its log is public, so the payload holds only the stage's ID. */
+export async function startStageBuild(options: GitHubApiPublishOptions, stage: string) {
+	const response = await githubResponse(options, "/dispatches", {
+		method: "POST",
+		body: JSON.stringify({ event_type: "cms-stage", client_payload: { stage } }),
+	});
+	if (!response.ok) throw new Error("GitHub did not start the staging build (status " + response.status + ").");
+}
+
 interface ChangedFile {
 	filename: string;
 	previous_filename?: string;

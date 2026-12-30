@@ -47,6 +47,13 @@ Review recovered text before saving if the stored revision has changed.
 and external assets. The [Worker preview](cloudflare.md#hugo-discovery-and-markdown-preview)
 shows the reason when a layout falls back to Markdown.
 
+**Staging** builds a private copy of the whole site with up to 20 unpublished
+pages that you choose. Lists, menus and search include them. The build takes a
+few minutes. **Open** and **Copy link** appear when it is ready. Anyone with a
+copied link can see that version for up to seven days. Staged versions last 14
+days and keep the text they were staged with. Stage the pages again after an
+edit. The site's repository needs the [staging workflow](staging.md).
+
 **Schedule publication** queues the saved revision in your local time.
 A new save or manual publication cancels the schedule. Local servers pick
 up overdue work on restart. The Worker uses Durable Object alarms.

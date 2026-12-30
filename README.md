@@ -52,4 +52,5 @@ Clients must switch to the [page API](docs/publishing.md).
 - [Architecture](docs/architecture.md)
 - [Importing and publishing](docs/publishing.md)
 - [Cloudflare deployment](docs/cloudflare.md)
+- [Staging](docs/staging.md)
 - [Contributing](.github/CONTRIBUTING.md)

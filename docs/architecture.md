@@ -78,6 +78,21 @@ draft and records its previous live revision as the common base.
 The [review dialog](../apps/admin/src/GitReview.tsx) compares these with
 the incoming version. The API checks both revision IDs before resolving.
 
+## Staging
+
+1. [Stages](../apps/cms/src/stages.ts) stores the chosen draft revisions, the
+   synced commit and a random key. Later edits do not change a stage.
+2. The Worker sends the stage's ID to the site's repository as a repository
+   dispatch. The site's workflow runs [the action](../actions/stage/stage.ts).
+3. The action reads the drafts through [the CI routes](../apps/cms/src/stage-ci.ts),
+   which accept only GitHub's identity token for that workflow run. It adds the
+   drafts to the commit, runs the site's build and deploys a Worker Preview.
+4. [The gate](../actions/stage/gate.ts) wraps the site's Worker in that preview.
+   It checks each request for a ticket signed with the stage's key.
+5. The action reports the address, or the output of the step that failed.
+
+[The setup guide](staging.md) lists what the site needs.
+
 ## GitHub targets
 
 The Node runtime uses [apps/cms/src/github.ts](../apps/cms/src/github.ts). It

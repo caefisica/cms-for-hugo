@@ -3,6 +3,7 @@ import { PageFinder } from "./PageFinder";
 import { Overview } from "./Overview";
 import { Media } from "./Media";
 import { Team } from "./Team";
+import { Staging } from "./Staging";
 import { useEffect, useState } from "react";
 import { status, title, type Page, type Library } from "./client";
 import { Sidebar } from "./Sidebar";
@@ -126,6 +127,8 @@ export function PageBrowser({
 					<Media />
 				) : view === "Team" ? (
 					<Team />
+				) : view === "Staging" ? (
+					<Staging pages={library?.pages ?? []} />
 				) : (
 					<>
 						{dashboard ? (

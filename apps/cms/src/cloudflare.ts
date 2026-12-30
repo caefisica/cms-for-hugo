@@ -5,7 +5,9 @@ import { protectAdmin } from "./auth.js";
 import { DurableObject } from "cloudflare:workers";
 import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime, type GitHubTargetRequest } from "./api.js";
-import { publishFilesToGitHub } from "./github-api.js";
+import { currentCommit, publishFilesToGitHub, startStageBuild } from "./github-api.js";
+import { stageCiRoutes } from "./stage-ci.js";
+import { Stages } from "./stages.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
 
 interface Env {
@@ -76,12 +78,17 @@ function createCloudflareRuntime(env: Env, workspace: CmsStore): CmsRuntime {
 		},
 		exportPublished: async (store) => (await publish(store)).files.map((path) => ({ path })),
 		publishGitHub: (store, input) => publish(store, input),
+		staging: {
+			currentCommit: () => currentCommit(target()),
+			build: (stage) => startStageBuild(target(), stage),
+		},
 		githubTarget: () => ({ repo: env.CMS_FOR_HUGO_GITHUB_REPO, branch: env.CMS_FOR_HUGO_GITHUB_BRANCH }),
 	};
 }
 
 export class CmsStoreDurableObject extends DurableObject<Env> {
 	private readonly app: Hono;
+	private readonly ci: Hono;
 	private readonly wake: () => Promise<void>;
 
 	alarm() {
@@ -95,10 +102,17 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 		this.wake = api.wake;
 		const origin = env.CMS_ADMIN_ORIGIN ?? "https://cms-for-hugo.caefisica.workers.dev";
 		this.app = protectAdmin(api, store.db, origin, env.CMS_ADMIN_PASSWORD);
+		this.ci = stageCiRoutes(new Stages(store), {
+			origin,
+			repo: env.CMS_FOR_HUGO_GITHUB_REPO,
+			branch: env.CMS_FOR_HUGO_GITHUB_BRANCH,
+		});
 	}
 
 	fetch(request: Request): Promise<Response> | Response {
-		return this.app.fetch(request);
+		// CI has no passkey, so its routes check GitHub's signed token instead.
+		const fromCi = new URL(request.url).pathname.startsWith("/admin/api/ci/");
+		return (fromCi ? this.ci : this.app).fetch(request);
 	}
 }
 
