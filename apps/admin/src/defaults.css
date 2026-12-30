@@ -3,21 +3,47 @@
 }
 
 :root {
-	--canvas: #fcfcfc;
-	--surface: #fff;
-	--tint: #f0f0f1;
-	--line: #dedfe2;
-	--ink: #1d2327;
-	--muted: #626870;
-	--accent: #2355c4;
-	--active: #eaf0ff;
-	--danger: #aa3032;
+	color-scheme: light dark;
+
+	--canvas: light-dark(#f5f5f6, #17181a);
+	--surface: light-dark(#fff, #1e2022);
+	--float: light-dark(#fff, #282a2d);
+	--tint: light-dark(#f0f0f2, #2b2d31);
+	--line: light-dark(#e6e7ea, #303338);
+	--rim: light-dark(#cfd1d6, #474b52);
+	--ink: light-dark(#1d2327, #e9eaec);
+	--muted: light-dark(#626870, #a2a7af);
+	--accent: light-dark(#2355c4, #8fb0ff);
+	--fill: light-dark(#2355c4, #3767d6);
+	--fill-press: light-dark(#1743a0, #2c58bf);
+	--on-fill: #fff;
+	--active: light-dark(#eaf0ff, #26314b);
+	--danger: light-dark(#aa3032, #ff9c97);
+	--good: light-dark(#166642, #7fd3a7);
+	--warn: light-dark(#825206, #f0c274);
+	--added: light-dark(#d9fbe4, #1d4430);
+	--removed: light-dark(#ffe1df, #55292a);
+	--shade: light-dark(#1d232755, #0009);
+	--lift: 0 1px 2px light-dark(#1d23270a, #0003);
+	--shadow:
+		0 0 0 1px var(--line), 0 12px 32px -8px light-dark(#1d232740, #000a);
+
+	--control: 32px;
+	--bar: 48px;
+
 	font:
 		14px/1.5 "Noto Sans Variable",
 		system-ui,
 		sans-serif;
 	color: var(--ink);
 	background: var(--canvas);
+}
+
+@media (pointer: coarse) {
+	:root {
+		--control: 44px;
+		--bar: 56px;
+	}
 }
 
 body,
@@ -28,11 +54,15 @@ p {
 }
 
 h1 {
-	font-size: 24px;
+	font-size: 20px;
 	font-weight: 600;
 	line-height: 1.25;
-	letter-spacing: -0.035em;
+	letter-spacing: -0.02em;
 	overflow-wrap: anywhere;
+}
+
+a {
+	color: var(--accent);
 }
 
 button,
@@ -47,9 +77,50 @@ select {
 input,
 select {
 	border-radius: 7px;
-	border: 1px solid var(--line);
-	padding: 8px 12px;
+	border: 1px solid var(--rim);
+	padding: 5px 10px;
 	background: var(--surface);
+}
+
+/* iOS zooms the page when an input with smaller text takes focus. */
+@media (pointer: coarse) {
+	input,
+	select {
+		min-height: var(--control);
+		font-size: 16px;
+	}
+}
+
+::file-selector-button {
+	margin-right: 10px;
+	padding: 2px 10px;
+	border: 1px solid var(--rim);
+	border-radius: 5px;
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 550;
+	cursor: pointer;
+}
+
+::file-selector-button:hover {
+	background: var(--tint);
+}
+
+input[type="checkbox"] {
+	min-height: 0;
+	accent-color: var(--fill);
+}
+
+::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+
+dialog {
+	background: var(--float);
+	color: var(--ink);
 }
 
 button {

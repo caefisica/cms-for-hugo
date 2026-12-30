@@ -1,7 +1,21 @@
 import { useState, useEffect } from "react";
 import { request, uploadFile, type Resource } from "./client";
 import { Button } from "./Button";
+import { plain } from "./listSearch";
+import { ViewHeader } from "./ViewHeader";
 import styles from "./Media.module.css";
+
+/** Every upload, on a page of its own. */
+export function MediaView() {
+	return (
+		<>
+			<ViewHeader title="Media" />
+			<div className={styles.view}>
+				<Media />
+			</div>
+		</>
+	);
+}
 
 interface Props {
 	/** Files that the site already has in the page's folder. */
@@ -35,7 +49,7 @@ export function Media({ siteFiles = [], insert }: Props) {
 		void refresh();
 	}, []);
 
-	const matches = (name: string) => name.toLowerCase().includes(query.toLowerCase());
+	const matches = (name: string) => plain(name).includes(plain(query.trim()));
 
 	return (
 		<section className={styles.library}>

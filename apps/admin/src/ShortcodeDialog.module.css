@@ -7,7 +7,7 @@
 }
 
 .dialog::backdrop {
-	background: #11283066;
+	background: var(--shade);
 }
 
 .heading {

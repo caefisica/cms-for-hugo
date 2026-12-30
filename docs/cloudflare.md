@@ -58,6 +58,9 @@ chmod 600 apps/cloudflare/.dev.vars
   `app[bot] <ID+app[bot]@users.noreply.github.com>`, with the ID from
   `https://api.github.com/users/app[bot]`. This only names the author: the
   token still makes the push, and GitHub shows no Verified badge.
+- `CMS_FOR_HUGO_SITE_URL`: optional. Where visitors read the site. The admin
+  links to it as **View site**. Hugo's `baseURL` is not used, because a test
+  copy keeps the real site's.
 
 The deployment command uploads these values as Worker secrets. The Cloudflare
 credentials are separate: set `CLOUDFLARE_API_TOKEN` to a token with Workers
@@ -97,7 +100,8 @@ target.
 - Variable `CMS_FOR_HUGO_ORIGIN`: the HTTPS origin of the deployed CMS.
 - Variable `CMS_FOR_HUGO_GITHUB_REPO`: the target repository.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
-- Variable `CMS_FOR_HUGO_COMMIT_AUTHOR`: optional, as described above.
+- Variables `CMS_FOR_HUGO_COMMIT_AUTHOR` and `CMS_FOR_HUGO_SITE_URL`: optional,
+  as described above.
 - Variable `CMS_FOR_HUGO_DEPLOY`: `true` once the other values are ready.
 
 To run the CMS for several sites, set the variable `CMS_FOR_HUGO_WORKERS` to a

@@ -138,18 +138,21 @@ export class Publications {
 	list() {
 		const rows = this.recent();
 		const undone = new Set(rows.map(({ undoes }) => undoes));
-		return rows.map((row) => ({
-			id: row.id,
-			created: row.created,
-			updated: row.updated,
-			subject: subject(row.message),
-			authors: creditedNames(row.message),
-			status: row.status === "building" && row.created < Date.now() - BUILD_LIMIT ? ("unknown" as const) : row.status,
-			run: row.run,
-			pages: (JSON.parse(row.pages) as PublishedPage[]).map(({ id, path }) => ({ id, path })),
-			undone: undone.has(row.id),
-			canUndo: !row.undoes && !undone.has(row.id) && !this.deletedPage(row),
-		}));
+		return rows.map((row) => {
+			const pages = JSON.parse(row.pages) as PublishedPage[];
+			return {
+				id: row.id,
+				created: row.created,
+				updated: row.updated,
+				action: row.undoes ? ("undo" as const) : publishAction(pages),
+				authors: creditedNames(row.message),
+				status: row.status === "building" && row.created < Date.now() - BUILD_LIMIT ? ("unknown" as const) : row.status,
+				run: row.run,
+				pages: pages.map(({ id, path }) => ({ id, path })),
+				undone: undone.has(row.id),
+				canUndo: !row.undoes && !undone.has(row.id) && !this.deletedPage(row),
+			};
+		});
 	}
 
 	/** The stages whose drafts are published. */
@@ -260,8 +263,12 @@ function subject(message: string) {
 	return message.split("\n", 1)[0];
 }
 
+function publishAction(pages: PublishedPage[]) {
+	return pages.some(({ after }) => after) ? ("publish" as const) : ("unpublish" as const);
+}
+
 function publishMessage(pages: PublishedPage[]) {
-	const action = pages.some(({ after }) => after) ? "Publish" : "Unpublish";
+	const action = publishAction(pages) === "publish" ? "Publish" : "Unpublish";
 	if (pages.length === 1) return action + " " + pages[0].path;
 	return `${action} ${pages.length} pages\n\n` + pages.map(({ path }) => "- " + path).join("\n");
 }

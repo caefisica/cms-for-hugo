@@ -19,6 +19,7 @@ interface Env {
 	CMS_FOR_HUGO_GITHUB_REPO?: string;
 	CMS_FOR_HUGO_GITHUB_BRANCH?: string;
 	CMS_FOR_HUGO_COMMIT_AUTHOR?: string;
+	CMS_FOR_HUGO_SITE_URL?: string;
 }
 
 class DurableSqlStatement implements SqlStatement {
@@ -68,6 +69,7 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 	}
 
 	return {
+		siteUrl: env.CMS_FOR_HUGO_SITE_URL || undefined,
 		importHugo: catalog ? (store) => importCatalog(store, catalog, target()) : undefined,
 		assertPublishReady: () => {
 			target();

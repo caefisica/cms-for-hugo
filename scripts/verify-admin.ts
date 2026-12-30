@@ -39,6 +39,11 @@ try {
 	};
 	const device = await client.send("WebAuthn.addVirtualAuthenticator", { options });
 	const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+	const follow = (name: string) => page.getByRole("link", { name, exact: true }).click();
+	const chooseInAccount = async (name: string) => {
+		await page.getByRole("button", { name: /^Account: / }).click();
+		await click(name);
+	};
 	const pages = () => page.request.get(origin + "/admin/api/pages");
 
 	await page.goto(origin + "/admin/");
@@ -80,14 +85,15 @@ try {
 	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor({ timeout: 12000 });
 	await click("Preview");
 	await page.frameLocator('iframe[title="Hugo preview"]').getByText("A heading").waitFor();
-	await click("Edit");
+	await click("Write");
 	await page.reload();
 	await page.getByLabel("Article body").waitFor();
 
-	await page.getByLabel("Revision history").selectOption({ index: 2 });
+	await page.getByText(/^Revision history/).click();
+	await page.getByRole("list", { name: "Revision history" }).getByRole("button").first().click();
 	await page.getByText("Compare with selected revision").waitFor();
 	await click("Cancel");
-	await click("← Pages");
+	await follow("Back to pages");
 	const articleLink = page.getByRole("link", { name: /My article revised/ });
 	await articleLink.waitFor();
 	const requests: string[] = [];
@@ -102,12 +108,11 @@ try {
 	await page.goForward();
 	await page.getByLabel("Article body").waitFor();
 	assert.deepEqual(requests, []);
-	await click("← Pages");
-	await click("View all pages");
+	await follow("Back to pages");
 	await page.getByLabel("Select My article revised").check();
 	page.once("dialog", (dialog) => dialog.accept());
 	await click("Publish selected");
-	await page.getByText("Updated 1 pages").first().waitFor();
+	await page.getByText("Updated 1 page").first().waitFor();
 	assert(existsSync(join(site, "content/posts/test/note.txt")));
 	await page.getByRole("link", { name: /My article revised/ }).waitFor();
 	await page.setViewportSize({ width: 375, height: 740 });
@@ -116,26 +121,26 @@ try {
 
 	await client.send("WebAuthn.removeVirtualAuthenticator", device);
 	const backup = await client.send("WebAuthn.addVirtualAuthenticator", { options });
-	await click("Add passkey");
+	await chooseInAccount("Add passkey");
 	await page.getByRole("status").filter({ hasText: "Passkey added" }).waitFor();
 
-	await click("Sign out");
+	await chooseInAccount("Sign out");
 	await page.getByText("Sign in with a passkey").waitFor();
 	assert.equal((await pages()).status(), 401);
 	await click("Sign in with a passkey");
 	await page.getByRole("link", { name: /My article revised/ }).waitFor();
 	assert.equal((await pages()).status(), 200);
-	await click("Team");
+	await follow("Team");
 	await page.getByLabel("Editor name").fill("Sam");
 	await click("Invite editor");
 	const invitation = await page.locator("code").innerText();
-	await click("Sign out");
+	await chooseInAccount("Sign out");
 
 	async function enroll(code: string) {
 		await click("Use invitation or recovery code");
 		await page.getByLabel("Invitation or recovery code").fill(code);
 		await click("Create passkey");
-		await click("Team");
+		await follow("Team");
 		await page.getByText("Account recovery").waitFor();
 	}
 
@@ -143,7 +148,7 @@ try {
 	assert.equal(await page.getByLabel("Editor name").count(), 0);
 	await click("Generate recovery code");
 	const recovery = await page.locator("code").innerText();
-	await click("Sign out");
+	await chooseInAccount("Sign out");
 	await client.send("WebAuthn.removeVirtualAuthenticator", backup);
 	await client.send("WebAuthn.addVirtualAuthenticator", { options });
 	await enroll(recovery);
@@ -175,6 +180,7 @@ try {
 	await secondTab.getByText("Draft changed. Reload before saving.").waitFor();
 	await source.getByText("Local edits").waitFor();
 	await secondTab.close();
+	await page.setViewportSize({ width: 1280, height: 800 });
 
 	for (const [name, semester] of [
 		["first", "2025-1"],
@@ -196,7 +202,7 @@ try {
 	);
 	assert.equal(await page.getByLabel("Article body").count(), 0);
 
-	await click("← Pages");
+	await follow("Back to pages");
 	await click("New page");
 	await page.getByLabel("Kind").selectOption({ label: "Course in courses" });
 	await page.getByLabel("Title", { exact: true }).fill("Física IV");
@@ -210,6 +216,7 @@ try {
 
 	await page.getByLabel("Semester").fill("2026-1");
 	page.once("dialog", (dialog) => dialog.accept());
+	await click("More actions");
 	await click("Delete draft");
 	await page.getByRole("button", { name: "New page" }).waitFor();
 	assert.equal(await page.getByRole("link", { name: /Física IV/ }).count(), 0);
@@ -260,7 +267,7 @@ try {
 	restored.db.exec("DELETE FROM sessions; DELETE FROM logins; DELETE FROM challenges; DELETE FROM registrations;");
 	app = createCmsApp({ databasePath: restoredPath, hugoSiteDir: site, access: { origin, secret } });
 	assert.equal((await pages()).status(), 401);
-	await page.goto(origin + "/admin/");
+	await page.goto(origin + "/admin/pages");
 	await click("Sign in with a passkey");
 	await page.getByRole("link", { name: /My article revised/ }).waitFor();
 	assert.equal((await pages()).status(), 200);

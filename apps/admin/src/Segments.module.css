@@ -1,0 +1,33 @@
+.segments {
+	display: flex;
+	min-width: 0;
+	padding: 2px;
+	overflow-x: auto;
+	border-radius: 8px;
+	background: var(--tint);
+	scrollbar-width: none;
+}
+
+.segment {
+	flex: 1 0 auto;
+	min-height: calc(var(--control) - 4px);
+	padding: 2px 12px;
+	border-radius: 6px;
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 550;
+}
+
+.segment:hover:enabled {
+	color: var(--ink);
+}
+
+.segment:focus-visible {
+	outline-offset: -2px;
+}
+
+.segment[aria-pressed="true"] {
+	background: var(--surface);
+	color: var(--ink);
+	box-shadow: var(--lift);
+}

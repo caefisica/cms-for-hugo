@@ -1,99 +1,172 @@
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import {
+	ArrowSquareOut,
+	ArrowsClockwise,
+	CaretUpDown,
+	Eye,
+	Files,
+	Folder,
+	House,
+	Images,
+	Key,
+	List,
+	MagnifyingGlass,
+	PaperPlaneTilt,
+	SignOut,
+	Users,
+} from "@phosphor-icons/react";
 import { useState } from "react";
-import type { Library, Page } from "./client";
 import { Brand } from "./Brand";
-import { Eye, House, List, Images, Users, Files, Folder, Key, PaperPlaneTilt, SignOut } from "@phosphor-icons/react";
-import { Button } from "./Button";
+import { Menu, MenuItem } from "./Menu";
+import type { Page } from "./client";
+import { siteSections, topFolder } from "./listSearch";
+import { profileQuery, publicationsQuery, stagesQuery } from "./queries";
+import { ThemeChoice } from "./ThemeChoice";
+import { useWorkspace } from "./workspaceContext";
 import styles from "./Sidebar.module.css";
 
 interface Props {
-	editing: boolean;
-	library?: Library;
-	groups: Partial<Record<string, Page[]>>;
-	folder?: string;
-	view: string;
-	navigate(name: string): void;
-	setFolder(name?: string): void;
-	busy: boolean;
+	/** The page in the editor, to which a phone gives its whole height. */
+	openPage?: Page;
+	/** The language that the list shows, which the counts follow. */
+	language?: string;
 	onImport(): void;
 	onBackup(): void;
 	onSignOut(): void;
 }
 
-export function Sidebar({
-	editing,
-	library,
-	groups,
-	folder,
-	view,
-	navigate,
-	setFolder,
-	busy,
-	onImport,
-	onBackup,
-	onSignOut,
-}: Props) {
+export function Sidebar({ openPage, language, onImport, onBackup, onSignOut }: Props) {
+	const editing = !!openPage;
+	const openFolder = openPage && topFolder(openPage);
+	const { library, busy, openFinder } = useWorkspace();
+	const { stages = [] } = useQuery(stagesQuery).data ?? {};
+	const { publications = [] } = useQuery(publicationsQuery).data ?? {};
+	const profile = useQuery(profileQuery).data;
 	const [expanded, setExpanded] = useState(false);
+
+	const sections = siteSections(library?.pages ?? [], language);
+	const total = sections.reduce((sum, { pages }) => sum + pages, 0);
+	const ready = stages.filter(({ status, outdated, published }) => status === "ready" && !outdated && !published);
+	const building = publications.some(({ status }) => status === "building");
+
 	return (
-		<aside className={styles.sidebar}>
-			<header>
+		<aside className={styles.sidebar} data-editing={editing || undefined}>
+			<header className={styles.header}>
 				<Brand />
-				<button className={styles.menu} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+				<button className={styles.phoneButton} aria-label="Search" onClick={openFinder}>
+					<MagnifyingGlass size={20} />
+				</button>
+				<button className={styles.phoneButton} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
 					<List size={20} />
 					Menu
 				</button>
 			</header>
-			<nav data-open={expanded} aria-label="Content" onClick={() => setExpanded(false)}>
-				<button aria-current={view === "Dashboard"} onClick={() => navigate("Dashboard")}>
-					<House size={18} />
-					Dashboard
-				</button>
-				<button aria-current={view === "Staging"} onClick={() => navigate("Staging")}>
-					<Eye size={18} />
-					Staging
-				</button>
-				<button aria-current={view === "Publications"} onClick={() => navigate("Publications")}>
-					<PaperPlaneTilt size={18} />
-					Publications
-				</button>
-				<button aria-current={view === "Media"} onClick={() => navigate("Media")}>
-					<Images size={18} />
-					Media
-				</button>
-				<button aria-current={view === "Team"} onClick={() => navigate("Team")}>
-					<Users size={18} />
-					Team
-				</button>
-				<button aria-current={view === "Pages" && folder === undefined} onClick={() => setFolder(undefined)}>
-					<Files size={18} />
-					All pages<span>{library && Object.values(groups).flat().length}</span>
-				</button>
-				{Object.keys(groups)
-					.sort()
-					.map((name) => (
-						<button key={name} aria-current={view === "Pages" && folder === name} onClick={() => setFolder(name)}>
-							<Folder size={18} />
-							{name || "Root"}
-							<span>{groups[name]?.length}</span>
-						</button>
-					))}
+
+			<button className={styles.search} onClick={openFinder}>
+				<MagnifyingGlass size={16} />
+				Search
+				<kbd className={styles.key}>Ctrl K</kbd>
+			</button>
+
+			<nav
+				className={styles.nav}
+				data-open={expanded}
+				aria-label="Workspace"
+				onClick={({ target }) => {
+					if (target instanceof Element && target.closest("a")) setExpanded(false);
+				}}
+			>
+				<Link className={styles.item} to="/" activeOptions={{ exact: true }}>
+					<House size={17} />
+					<span className={styles.label}>Dashboard</span>
+				</Link>
+				<Link className={styles.item} to="/staging" activeOptions={{ includeSearch: false }}>
+					<Eye size={17} />
+					<span className={styles.label}>Staging</span>
+					{ready.length > 0 && <span className={styles.notice}>{ready.length} ready</span>}
+				</Link>
+				<Link className={styles.item} to="/publications">
+					<PaperPlaneTilt size={17} />
+					<span className={styles.label}>Publications</span>
+					{building && <span className={styles.notice}>Building</span>}
+				</Link>
+				<Link className={styles.item} to="/media">
+					<Images size={17} />
+					<span className={styles.label}>Media</span>
+				</Link>
+				<Link className={styles.item} to="/team">
+					<Users size={17} />
+					<span className={styles.label}>Team</span>
+				</Link>
+
+				<h2 className={styles.group}>Pages</h2>
+				<Link
+					className={styles.item}
+					to="/pages"
+					search={{ folder: undefined, language }}
+					activeOptions={{ explicitUndefined: true, exact: editing }}
+				>
+					<Files size={17} />
+					<span className={styles.label}>All pages</span>
+					{library && <span className={styles.count}>{total}</span>}
+				</Link>
+				{sections.map(({ folder, label, pages }) => (
+					<Link
+						key={folder}
+						className={styles.item}
+						to="/pages"
+						search={{ folder, language }}
+						aria-current={folder === openFolder || undefined}
+					>
+						<Folder size={17} />
+						<span className={styles.label}>{label}</span>
+						<span className={styles.count}>{pages}</span>
+					</Link>
+				))}
 			</nav>
-			{!editing && (
-				<footer data-open={expanded}>
+
+			<footer className={styles.footer} data-open={expanded}>
+				{library?.siteUrl && (
+					<a className={styles.item} href={library.siteUrl} target="_blank" rel="noreferrer">
+						<ArrowSquareOut size={17} />
+						<span className={styles.label}>View site</span>
+					</a>
+				)}
+				<Menu
+					className={styles.account}
+					aria-label={"Account: " + (profile?.name ?? "you")}
+					trigger={
+						<>
+							<span className={styles.avatar} aria-hidden>
+								{profile?.github ? (
+									<img src={`https://avatars.githubusercontent.com/u/${profile.github}?s=48`} alt="" />
+								) : (
+									(profile?.name ?? "?").charAt(0).toUpperCase()
+								)}
+							</span>
+							<span className={styles.label}>{profile?.name ?? "Account"}</span>
+							<CaretUpDown size={14} />
+						</>
+					}
+				>
+					<ThemeChoice />
 					{library?.canImport && (
-						<Button disabled={busy} onClick={onImport}>
+						<MenuItem disabled={busy} onClick={onImport}>
+							<ArrowsClockwise size={17} />
 							Import from Hugo
-						</Button>
+						</MenuItem>
 					)}
-					<button disabled={busy} onClick={onBackup}>
-						<Key size={18} />
+					<MenuItem disabled={busy} onClick={onBackup}>
+						<Key size={17} />
 						Add passkey
-					</button>
-					<button disabled={busy} onClick={onSignOut}>
-						<SignOut size={18} />
+					</MenuItem>
+					<MenuItem disabled={busy} onClick={onSignOut}>
+						<SignOut size={17} />
 						Sign out
-					</button>
-				</footer>
-			)}
+					</MenuItem>
+				</Menu>
+			</footer>
 		</aside>
 	);
 }

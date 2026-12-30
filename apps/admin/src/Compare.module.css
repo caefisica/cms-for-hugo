@@ -6,7 +6,7 @@
 }
 
 .compare::backdrop {
-	background: #1d232766;
+	background: var(--shade);
 }
 
 .compare pre {
@@ -17,10 +17,10 @@
 }
 
 .add {
-	background: #d9fbe4;
+	background: var(--added);
 }
 
 .remove {
-	background: #ffe1df;
+	background: var(--removed);
 	text-decoration: line-through;
 }

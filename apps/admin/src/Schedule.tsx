@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { fullTime } from "./Ago";
 import { request, type Page } from "./client";
 import { Button } from "./Button";
 import styles from "./Schedule.module.css";
@@ -35,7 +36,7 @@ export function Schedule({ page, disabled }: { page: Page; disabled: boolean }) 
 			<summary>Schedule publication</summary>
 			{job ? (
 				<>
-					<p>{job.error || new Date(job.due).toLocaleString()}</p>
+					<p>{job.error || fullTime(job.due)}</p>
 					<Button onClick={() => submit(null)}>Cancel schedule</Button>
 				</>
 			) : (

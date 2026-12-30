@@ -1,32 +1,48 @@
 .canvas {
-	background: var(--surface);
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
 }
 
 .tools {
+	z-index: 2;
 	display: flex;
 	flex-wrap: wrap;
-	gap: 3px;
-	padding-block: 8px;
+	align-items: center;
+	gap: 2px;
+	padding-block: 6px;
+	background: var(--surface);
 	border-block: 1px solid var(--line);
+}
+
+/* Under the editor's bar, which is this tall while it fits on one line. */
+@container (min-width: 1001px) {
+	.tools {
+		position: sticky;
+		top: calc(var(--bar) + 8px);
+	}
 }
 
 .tool {
 	display: grid;
 	place-items: center;
+	width: var(--control);
+	height: var(--control);
 	border-radius: 6px;
-	width: 34px;
-	height: 34px;
 }
 
 .tool:hover {
 	background: var(--tint);
 }
 
-@media (pointer: coarse) {
-	.tool {
-		width: 44px;
-		height: 44px;
-	}
+.tools .insert {
+	border-color: transparent;
+	background: none;
+	box-shadow: none;
+}
+
+.canvas :global(.cm-editor) {
+	background: transparent;
 }
 
 .canvas :global(.cm-scroller) {
@@ -37,7 +53,11 @@
 }
 
 .canvas :global(.cm-content) {
-	padding-block: 16px;
+	padding-block: 0;
+}
+
+.canvas :global(.cm-line) {
+	padding-inline: 0;
 }
 
 .canvas :global(.cm-focused) {
