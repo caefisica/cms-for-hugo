@@ -19,11 +19,12 @@ export interface GitHubTargetRequest {
 
 export interface CmsRuntime {
 	setAlarm?(due: number): Promise<void>;
+	/** Renders a draft with Hugo. Absent where Hugo cannot run, such as a Worker. */
 	preview?(
 		path: string,
 		source: string,
 		files: Array<{ filename: string; data: ArrayBuffer | Uint8Array }>,
-	): Promise<string | { html: string; themed: boolean; reason?: string }>;
+	): Promise<string>;
 	assertPublishReady?(): void | Promise<void>;
 	exportPublished(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;

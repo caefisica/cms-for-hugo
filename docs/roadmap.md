@@ -18,8 +18,7 @@ put them in a Git branch, a log or an artifact, since the site's repository
 can be public. Show whether the build is waiting, failed or ready.
 
 Exit when one link shows several related changes, including lists, menus and
-search, and the template engine is removed. Do not extend that engine. Until
-then its preview must say that it is not the final page.
+search.
 
 ## 2. Render in the browser, if staging is too slow
 
@@ -41,21 +40,6 @@ for Hugo and 20 MB for the site.
 Exit when a second Hugo site opens without code changes and the edits pass in
 Chrome, Firefox and Safari. Staging still covers steps outside Hugo, such as
 new formulas and new Tailwind classes, and devices without enough memory.
-
-### Template engine baseline
-
-The read-only scan of `caefisica/web` at `69761ab0c98c` indexed 675
-Markdown pages and 319 layouts. All 675 previews fell back to Markdown.
-Until the template engine is removed, repeat the scan from the repository root
-with a clean checkout of the site.
-
-```sh
-HUGO_SITE_DIR=/path/to/site bun run build:cloudflare
-(cd apps/cloudflare/test && node coverage.mjs) > "$TMPDIR/hugo-coverage.json"
-```
-
-The report groups paths by the first rendering error. It contains private
-site paths. Keep it outside the public assets directory.
 
 ## 3. Keep the index current
 
