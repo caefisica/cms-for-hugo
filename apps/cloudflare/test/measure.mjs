@@ -77,10 +77,6 @@ async function measure(page) {
 			const doc = await time(mode + " article API", () => request(path));
 			const source = doc.source + "\n";
 			await time(mode + " save API", () => request(path, "PUT", { draft: doc.draft, source, attachments: [] }));
-			const preview = await time(mode + " preview API", () =>
-				request(path + "/preview", "POST", { source, attachments: [] }),
-			);
-			assert(preview.html && (preview.themed || preview.reason));
 		}
 	}
 	report();

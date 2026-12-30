@@ -31,10 +31,6 @@ jobs:
 
       - run: HUGO_SITE_DIR=fixtures/basic-site bun scripts/build-cloudflare.ts
 
-      - name: Render drafts in workerd
-        working-directory: apps/cloudflare/test
-        run: node preview.mjs
-
       - name: Validate the Worker bundle
         working-directory: apps/cloudflare
         run: bunx cf deploy --dry-run

@@ -1,4 +1,3 @@
-import { parameters } from "../apps/cms/src/metadata";
 import { execFileSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { resolve } from "node:path";
@@ -19,20 +18,12 @@ cpSync(adminDist, `${output}/admin`, { recursive: true });
 
 function buildCatalog(site: string) {
 	const commit = execFileSync("git", ["-C", site, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-	const bytes = execFileSync("go", ["run", ".", resolve(site), "index"], {
+	const pages = execFileSync("go", ["run", ".", resolve(site), "discover"], {
 		cwd: resolve(root, "apps/engine"),
 		maxBuffer: 24 * 1024 * 1024,
 	});
-	const { pages, config, layouts } = JSON.parse(bytes.toString("utf8"));
-	const index = pages.map(({ source, ...page }: { source: string }) => ({ ...page, params: parameters(source) }));
-	const theme = gzipSync(JSON.stringify({ config, layouts, pages: index })).toString("base64");
-	return { commit, theme, data: gzipSync(JSON.stringify(pages)).toString("base64") };
+	return { commit, data: gzipSync(pages).toString("base64") };
 }
-
-execFileSync("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", resolve(output, "../markdown.wasm"), "./markdown"], {
-	cwd: resolve(root, "apps/engine"),
-	env: { ...process.env, GOOS: "wasip1", GOARCH: "wasm", CGO_ENABLED: "0" },
-});
 
 const site = process.env.HUGO_SITE_DIR;
 const catalog = site ? buildCatalog(site) : null;

@@ -44,26 +44,18 @@ which writes the materialized file set to a GitHub branch through the GitHub
 REST API.
 
 [The build](../scripts/build-cloudflare.ts) uses Hugo to index the configured
-Git checkout. The private Worker module contains two compressed datasets. Import
-reads source Markdown. Preview reads layouts, site settings and page
-metadata without loading other pages' bodies.
-The [catalog importer](../apps/cms/src/catalog.ts) starts with the deployed
+Git checkout and bundles the source Markdown, compressed, with the Worker. The [catalog importer](../apps/cms/src/catalog.ts) starts with the deployed
 inventory. It compares revisions and reads changed Markdown from GitHub
 at a fixed commit. The Durable Object records the head, paths, content hashes,
 metadata and revision changes in one SQLite transaction.
 
-[Worker preview](../apps/cms/src/worker-preview.ts) caches the deployment index and overlays the selected draft. The
-[Go renderer](../apps/engine/markdown/main.go) builds page relationships and
-term membership, expands supported shortcodes, renders Markdown with
-Goldmark and executes the selected layout with Go HTML templates. Each
-request has fresh WASI memory and in-memory streams. Only the requested
-page is rendered. Sibling metadata reflects the last sync or publication.
-Layouts and site settings come from the deployment.
-The Worker inlines uploaded image resources. A sandboxed frame displays
-the result. Preview bypasses the write queue.
+The Worker never renders a page, because it cannot run Hugo.
+[The preview](../apps/admin/src/Preview.tsx) shows only the draft's text there.
+[Staging](#staging) shows the real page.
 
 Local preview runs the full Hugo binary on a temporary copy. It overlays
-the draft and resources and reads the HTML at Hugo's resolved permalink.
+the draft and resources and reads the HTML at Hugo's resolved permalink. A
+sandboxed frame displays the result. Preview bypasses the write queue.
 Both discovery and local preview disable Git metadata in temporary copies.
 
 ## Import and reconciliation

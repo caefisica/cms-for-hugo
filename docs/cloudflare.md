@@ -11,7 +11,7 @@ and API under `/admin`. A SQLite-backed Durable Object holds the editorial
 state. Publishing writes the Hugo files directly to a GitHub branch through
 the GitHub REST API.
 
-## Hugo discovery and Markdown preview
+## Import and preview
 
 The deployment workflow checks out the configured publishing branch and
 runs Hugo during the build. For a manual deployment, set `HUGO_SITE_DIR`
@@ -23,8 +23,7 @@ repository root. Vendor any theme modules it needs.
 Worker. The build allows up to 24 MiB of inventory JSON. Later imports
 read changed Markdown from GitHub. Every import also lists the other files
 under `content/`, without downloading them. A comparison with 300 or more files,
-divergent history or a moving head stops the import. Layouts, configuration
-and theme assets still require a deployment.
+divergent history or a moving head stops the import.
 
 Open **Review Git changes** on a conflicting page to compare the common
 base, your draft and the Git version. Save any unsaved typing first.
@@ -32,13 +31,8 @@ Choose **Keep draft** or **Use Git version**. A deletion keeps the old
 draft unpublished. A rename imports the new path and preserves the old
 path for review. Resolving a conflict leaves Git untouched.
 
-The Worker uses Go WebAssembly for Goldmark, positional and named
-shortcodes, paired Markdown blocks, page and list templates, base layouts
-and partials.
-The source limit is 1 MiB per preview. The sandbox blocks scripts and
-external assets. Unsupported templates fall back to Markdown with a reason.
-Use local Hugo to check the full theme. The [roadmap](roadmap.md) tracks
-compatibility on a real site.
+**Preview** shows only a page's text, because a Worker cannot run Hugo.
+[Set up staging](staging.md) to see drafts in the real site.
 
 ## Settings
 

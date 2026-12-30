@@ -1,4 +1,3 @@
-import { workerPreview } from "./worker-preview.js";
 import { catalog as inventory } from "../../cloudflare/dist/catalog.js";
 import { importCatalog } from "./catalog.js";
 import { protectAdmin } from "./auth.js";
@@ -55,7 +54,7 @@ class DurableSqlDatabase implements SqlDatabase {
 	}
 }
 
-function createCloudflareRuntime(env: Env, workspace: CmsStore): CmsRuntime {
+function createCloudflareRuntime(env: Env): CmsRuntime {
 	const catalog = inventory;
 	function target(input: GitHubTargetRequest = {}) {
 		const repo = input.repo ?? env.CMS_FOR_HUGO_GITHUB_REPO;
@@ -71,7 +70,6 @@ function createCloudflareRuntime(env: Env, workspace: CmsStore): CmsRuntime {
 	}
 
 	return {
-		preview: (path, source, files) => workerPreview(path, source, files, workspace),
 		importHugo: catalog ? (store) => importCatalog(store, catalog, target()) : undefined,
 		assertPublishReady: () => {
 			target();
@@ -98,7 +96,7 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		const store = new CmsStore(new DurableSqlDatabase(ctx.storage));
-		const api = createCmsApi(store, { ...createCloudflareRuntime(env, store), setAlarm: (due) => ctx.storage.setAlarm(due) });
+		const api = createCmsApi(store, { ...createCloudflareRuntime(env), setAlarm: (due) => ctx.storage.setAlarm(due) });
 		this.wake = api.wake;
 		const origin = env.CMS_ADMIN_ORIGIN;
 		if (!origin) throw new Error("The CMS_ADMIN_ORIGIN secret is required");
