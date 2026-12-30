@@ -1,9 +1,16 @@
 import { useState, useEffect } from "react";
-import { request, type Resource } from "./client";
+import { request, uploadFile, type Resource } from "./client";
 import { Button } from "./Button";
 import styles from "./Media.module.css";
 
-export function Media({ insert }: { insert?: (file: Resource) => void }) {
+interface Props {
+	/** Files that the site already has in the page's folder. */
+	siteFiles?: string[];
+	/** Without an upload, the file is one of the site's. */
+	insert?(filename: string, upload?: Resource): void;
+}
+
+export function Media({ siteFiles = [], insert }: Props) {
 	const [files, setFiles] = useState<(Resource & { bytes: number })[]>([]);
 	const [query, setQuery] = useState("");
 	const [error, setError] = useState("");
@@ -14,14 +21,12 @@ export function Media({ insert }: { insert?: (file: Resource) => void }) {
 		setError("");
 		try {
 			if (file) {
-				const form = new FormData();
-				form.set("file", file);
-				await request("resources", "POST", form);
+				await uploadFile(file);
 				setQuery("");
 			}
 			setFiles(await request("resources"));
 		} catch (cause) {
-			setError(String(cause));
+			setError(cause instanceof Error ? cause.message : "The request failed. Try again.");
 		} finally {
 			setBusy(false);
 		}
@@ -29,6 +34,8 @@ export function Media({ insert }: { insert?: (file: Resource) => void }) {
 	useEffect(() => {
 		void refresh();
 	}, []);
+
+	const matches = (name: string) => name.toLowerCase().includes(query.toLowerCase());
 
 	return (
 		<section className={styles.library}>
@@ -60,8 +67,17 @@ export function Media({ insert }: { insert?: (file: Resource) => void }) {
 			<p role="alert">{error}</p>
 			{busy ? "Loading files…" : !files.length ? "No uploads yet" : null}
 			<div className={styles.grid}>
+				{siteFiles.filter(matches).map((name) => (
+					<article key={name}>
+						{name}
+						<small>Already in this page’s folder</small>
+						<Button aria-label={"Insert " + name + " from this page’s folder"} onClick={() => insert?.(name)}>
+							Insert
+						</Button>
+					</article>
+				))}
 				{files
-					.filter((file) => file.filename.toLowerCase().includes(query.toLowerCase()))
+					.filter(({ filename }) => matches(filename))
 					.map((file) => {
 						const url = "/admin/api/resources/" + file.id;
 						return (
@@ -71,7 +87,11 @@ export function Media({ insert }: { insert?: (file: Resource) => void }) {
 									{file.filename}
 								</a>
 								<small>{Math.ceil(file.bytes / 1024)} KB</small>
-								{insert && <Button onClick={() => insert(file)}>Insert</Button>}
+								{insert && (
+									<Button onClick={() => insert(file.filename, { id: file.id, filename: file.filename })}>
+										Insert
+									</Button>
+								)}
 							</article>
 						);
 					})}

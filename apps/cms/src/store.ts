@@ -47,6 +47,7 @@ export class CmsStore {
 			);
 			CREATE TABLE IF NOT EXISTS git_head (target TEXT PRIMARY KEY, sha TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS git_pages (path TEXT PRIMARY KEY, hash TEXT, params TEXT);
+			CREATE TABLE IF NOT EXISTS git_files (path TEXT PRIMARY KEY, sha TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS git_conflicts (page TEXT PRIMARY KEY, base TEXT);
 		`);
 		migratePages(db);
@@ -134,6 +135,19 @@ export class CmsStore {
 		}[];
 	}
 
+	/** The files under content/ that are not pages, as of the last sync or publication. */
+	gitFiles() {
+		return this.db.prepare("SELECT * FROM git_files ORDER BY path").all() as { path: string; sha: string }[];
+	}
+
+	setGitFiles(files: Map<string, string>) {
+		this.db.transaction(() => {
+			this.db.prepare("DELETE FROM git_files").run();
+			const insert = this.db.prepare("INSERT INTO git_files VALUES (?, ?)");
+			for (const [path, sha] of files) insert.run(path, sha);
+		});
+	}
+
 	gitRevision() {
 		const head = this.db.prepare("SELECT sha FROM git_head").get() as { sha: string } | undefined;
 		return head?.sha;
@@ -205,6 +219,12 @@ export class CmsStore {
 		const id = crypto.randomUUID();
 		this.db.prepare("INSERT INTO uploads VALUES (?, ?, ?)").run(id, filename, data);
 		return { id, filename };
+	}
+
+	/** The name alone, without reading the file into memory. */
+	filename(id: string) {
+		const row = this.db.prepare("SELECT filename FROM uploads WHERE id = ?").get(id) as { filename: string } | undefined;
+		return row?.filename;
 	}
 
 	resource(id: string) {

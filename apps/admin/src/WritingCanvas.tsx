@@ -98,13 +98,15 @@ export interface CanvasHandle {
 interface Props {
 	ref?: Ref<CanvasHandle>;
 	body: string;
-	/** The names of the files attached to the page. */
+	/** The names of the files that the page can use. */
 	files: string[];
 	busy: boolean;
+	/** Attach a file and return its name, or nothing if the person cancels. */
+	onUpload(file: File): Promise<string | undefined>;
 	onChange(text: string): void;
 }
 
-export function WritingCanvas({ ref, body, files, busy, onChange }: Props) {
+export function WritingCanvas({ ref, body, files, busy, onUpload, onChange }: Props) {
 	const editor = useRef<ReactCodeMirrorRef>(null);
 	const placed = useRef(false);
 	const [tagAtCursor, setTagAtCursor] = useState<PlacedShortcodeTag>();
@@ -220,6 +222,7 @@ export function WritingCanvas({ ref, body, files, busy, onChange }: Props) {
 					selected={dialog.selected}
 					files={files}
 					busy={busy}
+					onUpload={onUpload}
 					onSubmit={writeTag}
 					onClose={() => {
 						setDialog(undefined);

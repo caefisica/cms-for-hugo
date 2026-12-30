@@ -8,6 +8,7 @@ import {
 	assertManifestUnchanged,
 	MANIFEST_PATH,
 	staleOutputPaths,
+	validFilePath,
 	validPagePath,
 } from "./export-plan.js";
 
@@ -126,6 +127,23 @@ export async function readChanges(options: GitHubApiPublishOptions, base: string
 	return changes;
 }
 
+interface TreeEntry {
+	path: string;
+	mode: string;
+	sha: string;
+}
+
+/** The path and Git ID of each file under content/ that is not a page. */
+export async function readSiteFiles(options: GitHubApiPublishOptions, commit: string) {
+	const { tree, truncated } = await githubJson<{ tree: TreeEntry[]; truncated: boolean }>(
+		options,
+		"/git/trees/" + commit + "?recursive=1",
+	);
+	if (truncated) throw new Error("This repository has too many files for GitHub to list.");
+	const files = tree.filter(({ path, mode }) => mode.startsWith("100") && validFilePath(path));
+	return new Map(files.map(({ path, sha }) => [path, sha]));
+}
+
 async function ensureBranch(options: GitHubApiPublishOptions): Promise<string> {
 	const existing = await refForBranch(options, options.branch);
 	if (existing) return existing.object.sha;
@@ -199,8 +217,11 @@ export async function publishFilesToGitHub(
 
 	const deletedPaths = staleOutputPaths(baseline, files);
 	assertKnownRemovals(store, deletedPaths);
+	const siteFiles = new Map(synced ? store.gitFiles().map(({ path, sha }) => [path, sha]) : []);
 	for (const file of files) {
 		if (file.path === MANIFEST_PATH || baseline.files[file.path]) continue;
+		// The branch is still at the synced commit, so the editor chose to replace this file.
+		if (siteFiles.has(file.path)) continue;
 		const existing = await readGitHubFile(options, file.path);
 		if (existing && hashContent(existing) !== hashContent(file.content))
 			throw new ExternalEditConflict([file.path], []);
@@ -230,10 +251,13 @@ export async function publishFilesToGitHub(
 
 	const tree: Array<Record<string, unknown>> = [];
 	for (const file of changedFiles) {
-		tree.push({ path: file.path, mode: "100644", type: "blob", sha: await createBlob(options, file) });
+		const sha = await createBlob(options, file);
+		tree.push({ path: file.path, mode: "100644", type: "blob", sha });
+		if (validFilePath(file.path)) siteFiles.set(file.path, sha);
 	}
 	for (const path of deletedPaths) {
 		tree.push({ path, mode: "100644", type: "blob", sha: null });
+		siteFiles.delete(path);
 	}
 
 	const branchCommit = await githubJson<GitHubCommit>(options, `/git/commits/${branchSha}`);
@@ -258,7 +282,10 @@ export async function publishFilesToGitHub(
 		body: JSON.stringify({ sha: commit.sha, force: false }),
 	});
 
-	if (synced) store.sync(target, synced, commit.sha, changes);
+	if (synced) {
+		store.sync(target, synced, commit.sha, changes);
+		store.setGitFiles(siteFiles);
+	}
 	return {
 		repo: options.repo,
 		branch: options.branch,

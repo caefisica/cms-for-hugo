@@ -3,6 +3,7 @@ import type { ShortcodeTag } from "@cms-for-hugo/hugo/shortcode";
 import { Button } from "./Button";
 import type { ShortcodeModel, ShortcodeParamModel } from "./client";
 import { FieldInput } from "./FieldInput";
+import { FileUpload } from "./FileUpload";
 import { fieldLabel } from "./fieldNames";
 import { shortcodeParams, shortcodeParamsFrom, shortcodeValues } from "./shortcodeForm";
 import styles from "./ShortcodeDialog.module.css";
@@ -15,11 +16,13 @@ interface Props {
 	selected: string;
 	files: string[];
 	busy: boolean;
+	/** Attach a file and return its name, or nothing if the person cancels. */
+	onUpload(file: File): Promise<string | undefined>;
 	onSubmit(tag: ShortcodeTag, model?: ShortcodeModel, inner?: string): void;
 	onClose(): void;
 }
 
-export function ShortcodeDialog({ models, tag, selected, files, busy, onSubmit, onClose }: Props) {
+export function ShortcodeDialog({ models, tag, selected, files, busy, onUpload, onSubmit, onClose }: Props) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [picked, setPicked] = useState<ShortcodeModel>();
 	const name = tag?.name ?? picked?.name;
@@ -50,6 +53,7 @@ export function ShortcodeDialog({ models, tag, selected, files, busy, onSubmit, 
 					selected={selected}
 					files={files}
 					busy={busy}
+					onUpload={onUpload}
 					onSubmit={submit}
 					onCancel={() => dialog.current?.close()}
 				/>
@@ -80,13 +84,13 @@ function Example({ params }: { params: ShortcodeParamModel[] }) {
 	return example && <span className={styles.example}>Like “{example}”</span>;
 }
 
-interface FormProps extends Pick<Props, "tag" | "selected" | "files" | "busy" | "onSubmit"> {
+interface FormProps extends Pick<Props, "tag" | "selected" | "files" | "busy" | "onUpload" | "onSubmit"> {
 	name: string;
 	model?: ShortcodeModel;
 	onCancel(): void;
 }
 
-function ShortcodeForm({ name, model, tag, selected, files, busy, onSubmit, onCancel }: FormProps) {
+function ShortcodeForm({ name, model, tag, selected, files, busy, onUpload, onSubmit, onCancel }: FormProps) {
 	const params = shortcodeParams(model, tag);
 	const [values, setValues] = useState(() => shortcodeValues(tag));
 	const [inner, setInner] = useState(selected);
@@ -111,7 +115,7 @@ function ShortcodeForm({ name, model, tag, selected, files, busy, onSubmit, onCa
 				const { name, type, example, suggestions } = param;
 				const value = values[name];
 				const boolean = type === "boolean" && (value === undefined || value === "true" || value === "false");
-				return (
+				const field = (
 					<FieldInput
 						key={name}
 						name={name}
@@ -131,6 +135,21 @@ function ShortcodeForm({ name, model, tag, selected, files, busy, onSubmit, onCa
 						}}
 						onChange={(next) => setValues({ ...values, [name]: next === null ? "" : String(next) })}
 					/>
+				);
+				if (type !== "file") return field;
+
+				return (
+					<div key={name} className={styles.fileField}>
+						{field}
+						<FileUpload
+							label="Or upload a file to this page"
+							busy={busy}
+							onUpload={async (file) => {
+								const filename = await onUpload(file);
+								if (filename) setValues((values) => ({ ...values, [name]: filename }));
+							}}
+						/>
+					</div>
 				);
 			})}
 			{wraps && (

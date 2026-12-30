@@ -19,7 +19,10 @@ export interface Document extends Page {
 	source: string;
 	/** The id of the page model this page belongs to. Null when its front matter is invalid. */
 	model: string | null;
+	/** Uploads attached to this draft. */
 	resources: Resource[];
+	/** Files that the site already has in this page's folder. */
+	siteFiles: string[];
 	history: { id: string; created: string }[];
 }
 
@@ -97,4 +100,10 @@ export async function request<T>(path: string, method = "GET", body?: unknown): 
 	const result = await response.json();
 	if (!response.ok) throw new Error(result.error.message);
 	return result.data;
+}
+
+export function uploadFile(file: File) {
+	const form = new FormData();
+	form.set("file", file);
+	return request<Resource>("resources", "POST", form);
 }

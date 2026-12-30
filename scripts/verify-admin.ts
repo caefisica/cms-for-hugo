@@ -208,7 +208,8 @@ try {
 		/^---\ntitle: "Física IV"\ndate: \d{4}-\d\d-\d\d\nlayout: "course"\n---\n\n$/,
 	);
 
-	store.create("content/notes.md", '{{< note "Tip" >}}\nUse a *pencil*.\n{{< /note >}}\n', true);
+	const shortcodes = '{{< note "Tip" >}}\nUse a *pencil*.\n{{< /note >}}\n\n{{< pdf "handout.pdf" >}}\n';
+	store.create("content/notes.md", shortcodes, true);
 	const lesson = store.create("content/lesson.md", "---\ntitle: Lesson\n---\nFirst.\n\nLast.\n", true);
 	await page.goto(origin + "/admin/pages/" + lesson.id);
 	await page.getByLabel("Article body").getByText("First.").click();
@@ -227,6 +228,20 @@ try {
 		store.version(lesson.id, store.page(lesson.id)!.draft)!.source,
 		'---\ntitle: Lesson\n---\nFirst.\n\n{{< note "The \\"rule\\"" >}}\nRead twice.\n{{< /note >}}\n\nLast.\n',
 	);
+
+	await page.getByLabel("Article body").getByText("Last.").click();
+	await click("Insert block");
+	await page.getByRole("button", { name: /^Pdf/i }).click();
+	await page
+		.getByLabel("Or upload a file to this page")
+		.setInputFiles({ name: "lesson.pdf", mimeType: "application/pdf", buffer: Buffer.from("lesson") });
+	await page.waitForFunction(() => document.querySelector<HTMLInputElement>("dialog input")?.value === "lesson.pdf");
+	await click("Insert");
+	await click("Save draft");
+	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
+	const withFile = store.version(lesson.id, store.page(lesson.id)!.draft)!;
+	assert.match(withFile.source, /\nLast\.\n\n\{\{< pdf "lesson\.pdf" >\}\}\n$/);
+	assert.deepEqual(withFile.attachments.map((id) => store.filename(id)), ["lesson.pdf"]);
 
 	const restoredPath = join(site, "restored.sqlite");
 	store.db.prepare("VACUUM INTO ?").run(restoredPath);
