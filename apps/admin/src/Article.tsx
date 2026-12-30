@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { request, title, uploadFile, type Document } from "./client";
@@ -21,7 +21,13 @@ export function Article({ initial }: { initial: Document }) {
 	const [revision, setRevision] = useState<Document>();
 	const [notice, setNotice] = useState<Notice>();
 	const [busy, setBusy] = useState(false);
+	const [autosaving, setAutosaving] = useState(false);
 	const [publishing, setPublishing] = useState(false);
+
+	const latest = useRef(draft);
+	useLayoutEffect(() => {
+		latest.current = draft;
+	});
 
 	const key = "draft:" + initial.id;
 	const path = "pages/" + page.id;
@@ -41,7 +47,7 @@ export function Article({ initial }: { initial: Document }) {
 
 	useBlocker({
 		shouldBlockFn: () => {
-			if (busy) return true;
+			if (busy || autosaving) return true;
 			if (!dirty) return false;
 			if (!confirm(ui.editor.confirmDiscard)) return true;
 			sessionStorage.removeItem(key);
@@ -60,7 +66,7 @@ export function Article({ initial }: { initial: Document }) {
 		} else sessionStorage.removeItem(key);
 	}, [key, initial]);
 
-	function load(doc: Document) {
+	function load(doc: Document, sent?: Document) {
 		client.setQueryData(articleQuery(doc.id).queryKey, doc);
 		const { source, resources, history, ...summary } = doc;
 		client.setQueryData(libraryQuery.queryKey, (library) => {
@@ -70,25 +76,42 @@ export function Article({ initial }: { initial: Document }) {
 			return { ...library, pages };
 		});
 		setPage(doc);
-		setDraft(doc);
+		setDraft(({ source, resources }) => {
+			const typedSince = sent && (source !== sent.source || resources !== sent.resources);
+			return typedSince ? { ...doc, source, resources } : doc;
+		});
 	}
 
 	async function compare(id: string) {
 		setRevision(await request<Document>(path + "?revision=" + id));
 	}
 
+	/** An autosave keeps what the person types while it runs. */
 	async function save(autosave: boolean) {
 		const attachments = draft.resources.map((file) => file.id);
 		const token = { live: page.live, draft: page.draft };
 		const saved = await request<Document>(path, "PUT", { ...token, source: draft.source, attachments, autosave });
-		load(saved);
+		load(saved, autosave ? draft : undefined);
 		sessionStorage.removeItem(key);
 		return saved;
 	}
 
-	async function saveDraft(autosave: boolean): Promise<Notice> {
-		await save(autosave);
+	async function saveDraft(): Promise<Notice> {
+		await save(false);
 		return { kind: "saved", text: ui.editor.saved };
+	}
+
+	/** Leaves the text open for writing, so it reports only a failure or a draft that is still the saved one. */
+	async function autosave() {
+		setAutosaving(true);
+		try {
+			await save(true);
+			if (latest.current === draft) setNotice({ kind: "saved", text: ui.editor.saved });
+		} catch (cause) {
+			setNotice({ kind: "error", text: cause instanceof Error ? cause.message : ui.requestFailed });
+		} finally {
+			setAutosaving(false);
+		}
 	}
 
 	/** A site connected to GitHub changes only when its build ends. */
@@ -123,7 +146,7 @@ export function Article({ initial }: { initial: Document }) {
 	}
 
 	function act(action: Action) {
-		if (action === "save") void run(() => saveDraft(false));
+		if (action === "save") void run(saveDraft);
 		if (action === "publish") void run(askToPublish);
 		if (action === "unpublish" && confirm(ui.editor.confirmUnpublish)) void run(() => send("unpublish"));
 		if (action === "delete" && confirm(ui.editor.confirmDelete)) void run(deletePage);
@@ -138,15 +161,16 @@ export function Article({ initial }: { initial: Document }) {
 			setNotice({ kind: "error", text: ui.editor.noRecovery });
 			return;
 		}
-		const timer = window.setTimeout(() => void run(() => saveDraft(true)), AUTOSAVE_AFTER);
+		if (autosaving) return;
+		const timer = window.setTimeout(() => void autosave(), AUTOSAVE_AFTER);
 		return () => window.clearTimeout(timer);
-	}, [draft, dirty, busy, revision, notice]);
+	}, [draft, dirty, busy, autosaving, revision, notice]);
 
 	useEffect(() => {
 		function shortcut(event: KeyboardEvent) {
 			if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
 			event.preventDefault();
-			if (dirty && !busy && !document.querySelector("dialog[open]")) act("save");
+			if (dirty && !busy && !autosaving && !document.querySelector("dialog[open]")) act("save");
 		}
 		window.addEventListener("keydown", shortcut);
 		return () => window.removeEventListener("keydown", shortcut);
@@ -177,7 +201,7 @@ export function Article({ initial }: { initial: Document }) {
 			{page.conflict && (
 				<GitReview
 					page={page}
-					busy={busy || dirty}
+					busy={busy || autosaving || dirty}
 					onResolve={(choice) =>
 						run(async () => {
 							const token = { draft: page.draft, live: page.live, choice };
@@ -192,6 +216,7 @@ export function Article({ initial }: { initial: Document }) {
 				draft={draft}
 				notice={notice}
 				busy={busy}
+				autosaving={autosaving}
 				dirty={dirty}
 				onChange={(doc) => {
 					setDraft(doc);

@@ -100,7 +100,18 @@ try {
 		.setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
 	await click("Insert");
 
+	// The text stays open for writing while an autosave runs.
+	await page.route("**/admin/api/pages/*", async (route) => {
+		if (route.request().method() === "PUT") await Bun.sleep(500);
+		await route.continue();
+	});
+	await page.getByLabel("Article body").getByText("note.txt").waitFor();
+	await page.getByLabel("Article body").click();
+	await page.keyboard.press("Control+End");
+	await page.waitForRequest((request) => request.method() === "PUT", { timeout: 12000 });
+	await page.keyboard.insertText("\n\nTyped during a save");
 	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor({ timeout: 12000 });
+	await page.unroute("**/admin/api/pages/*");
 	await click("Page");
 	await sitePage.locator("blockquote", { hasText: /^\s*A quote\s*$/ }).click();
 	await page.keyboard.press("End");
@@ -115,7 +126,10 @@ try {
 	const lines = await page.getByLabel("Markdown source").locator(".cm-line").allInnerTexts();
 	const onPage = lines.map((line) => line.trim()).join("\n");
 	assert.match(onPage, /title: "?My article revised twice"?\n/);
-	assert.match(onPage, /\n\*\*Hello Hugo\*\*\n\n## A heading\n\n> A quote from the page\n\n\[note\]\(note\.txt\)/);
+	assert.match(
+		onPage,
+		/\n\*\*Hello Hugo\*\*\n\n## A heading\n\n> A quote from the page\n\n\[note\]\(note\.txt\)\n\nTyped during a save/,
+	);
 
 	await click("Text");
 	await page.reload();

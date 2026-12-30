@@ -53,7 +53,10 @@ interface Props {
 	page: Document;
 	draft: Document;
 	notice?: Notice;
+	/** Nothing can change, neither the text nor the page. */
 	busy: boolean;
+	/** The text can change, but a second save or a publication has to wait. */
+	autosaving: boolean;
 	dirty: boolean;
 	onChange(doc: Document): void;
 	onAction(action: Action): void;
@@ -62,7 +65,18 @@ interface Props {
 	onUpload(file: File): Promise<string | undefined>;
 }
 
-export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, onCompare, onUpload }: Props) {
+export function Editor({
+	page,
+	draft,
+	notice,
+	busy,
+	autosaving,
+	dirty,
+	onChange,
+	onAction,
+	onCompare,
+	onUpload,
+}: Props) {
 	const [pending, transition] = useTransition();
 	const [chosenMode, setMode] = useState(lastMode);
 	const [media, setMedia] = useState(false);
@@ -160,14 +174,14 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 				<div className={styles.actions}>
 					<Button
 						className={styles.save}
-						disabled={busy || (!dirty && !page.autosave)}
+						disabled={busy || autosaving || (!dirty && !page.autosave)}
 						onClick={() => onAction("save")}
 					>
 						{ui.editor.save}
 					</Button>
 					<Button
 						primary
-						disabled={busy || page.conflict || (!dirty && page.live === page.draft)}
+						disabled={busy || autosaving || page.conflict || (!dirty && page.live === page.draft)}
 						onClick={() => onAction("publish")}
 					>
 						{ui.editor.publish}
@@ -176,7 +190,12 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 						<SlidersHorizontal size={18} />
 					</Button>
 					{!page.conflict && (
-						<Menu icon aria-label={ui.editor.more} disabled={busy} trigger={<DotsThree size={20} weight="bold" />}>
+						<Menu
+							icon
+							aria-label={ui.editor.more}
+							disabled={busy || autosaving}
+							trigger={<DotsThree size={20} weight="bold" />}
+						>
 							{page.live ? (
 								<MenuItem disabled={dirty} onClick={() => onAction("unpublish")}>
 									<EyeSlash size={17} />
