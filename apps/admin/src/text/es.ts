@@ -231,7 +231,7 @@ export const es: Text = {
 	canvas: {
 		body: "Texto de la página",
 		formatting: "Formato del texto",
-		placeholder: "Empieza a escribir…",
+		placeholder: "Escribe aquí, o teclea / para agregar un bloque",
 		heading: "Subtítulo",
 		bold: "Negrita",
 		italic: "Cursiva",
@@ -243,6 +243,20 @@ export const es: Text = {
 		insertBlock: "Insertar bloque",
 		edit: (block) => "Editar " + block,
 		insert: (block) => "Insertar " + block,
+	},
+
+	slash: {
+		basics: "Bloques",
+		site: "De este sitio",
+		heading: { label: "Subtítulo", words: "h2 encabezado titulo heading" },
+		subheading: { label: "Apartado", words: "h3 subtitulo menor subheading" },
+		bullets: { label: "Lista con viñetas", words: "ul puntos bulleted list" },
+		numbers: { label: "Lista numerada", words: "ol pasos numbered" },
+		quote: { label: "Cita", words: "quote blockquote" },
+		code: { label: "Código", words: "code" },
+		divider: { label: "Línea divisoria", words: "hr separador divider" },
+		table: { label: "Tabla", words: "cuadro table" },
+		media: { label: "Imagen o archivo", words: "foto pdf subir image file media" },
 	},
 
 	shortcode: {
