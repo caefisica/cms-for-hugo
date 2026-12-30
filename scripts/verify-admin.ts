@@ -130,7 +130,9 @@ try {
 	await articleLink.waitFor();
 	const requests: string[] = [];
 	page.on("request", (request) => {
-		if (request.method() === "GET" && request.url().includes("/api/pages/")) requests.push(request.url());
+		// The live page is read again on purpose, because the site can change at any time.
+		const saved = request.url().includes("/api/pages/") && !request.url().endsWith("/site");
+		if (request.method() === "GET" && saved) requests.push(request.url());
 	});
 
 	await articleLink.click();

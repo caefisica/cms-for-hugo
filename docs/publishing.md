@@ -25,6 +25,11 @@ On a site with more than one language, the page list has a language filter, and
 language: in its own folder, such as `content/fr/`, or with its own suffix, such
 as `page.fr.md`. Pages and their translations are one kind.
 
+**Search and sharing** in **Page settings** shows how search results and shared
+links present the page. The CMS reads the title pattern, the description and
+the image from the page on the site, then applies the draft to them. It says so
+when the site's image does not load.
+
 **Page settings** shows a form for the page's front matter. Hugo has no schema
 for these fields, so the CMS learns them from published pages in the same
 section, at the same depth and with the same layout. Fields that most of them

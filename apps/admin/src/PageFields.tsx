@@ -21,7 +21,9 @@ interface Props {
 function arrange(meta: FrontMatter, model?: PageModel) {
 	const similar = new Map(model?.fields.map((field) => [field.name, field]));
 	const names = new Set([...similar.keys(), ...meta.fields.keys()]);
+	// These two have a place of their own beside the fields.
 	names.delete("title");
+	names.delete("description");
 
 	const main: string[] = [];
 	const more: string[] = [];
@@ -40,7 +42,7 @@ function arrange(meta: FrontMatter, model?: PageModel) {
 export function PageFields({ meta, model, busy, onChange, onSource }: Props) {
 	// Arranged once, so a field never moves while someone edits it.
 	const [{ main, more }] = useState(() => arrange(meta, model));
-	const restored = [...meta.fields.keys()].filter((name) => ![...main, ...more, "title"].includes(name));
+	const restored = [...meta.fields.keys()].filter((name) => ![...main, ...more, "title", "description"].includes(name));
 
 	function input(name: string) {
 		const field = meta.fields.get(name);
