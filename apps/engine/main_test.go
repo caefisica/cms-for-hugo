@@ -41,10 +41,11 @@ func TestSnapshot(t *testing.T) {
 	checkSource := func() {
 		t.Helper()
 		result := request("discover", &bytes.Buffer{})
-		var pages []page
-		if err := json.Unmarshal([]byte(result), &pages); err != nil {
+		var found inventory
+		if err := json.Unmarshal([]byte(result), &found); err != nil {
 			t.Fatal(err)
 		}
+		pages := found.Pages
 		if len(pages) != 1 || pages[0].Source != source || pages[0].Section != "posts" {
 			t.Fatal(result)
 		}

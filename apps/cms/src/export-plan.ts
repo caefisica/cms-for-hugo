@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { hashContent, reconcileExport, type ExportManifest, type OutputFile } from "@cms-for-hugo/hugo";
+import { PAGE_EXTENSION } from "./languages.js";
 import type { CmsStore } from "./store.js";
 
 /** The ID that Git gives to a file with this content. */
@@ -39,14 +40,14 @@ export function staleOutputPaths(previousManifest: ExportManifest | null, nextFi
 }
 
 export function validPagePath(path: string): boolean {
-	return path.startsWith("content/") && path.endsWith(".md") && path.split("/").every((part) => validName(part));
+	return path.startsWith("content/") && PAGE_EXTENSION.test(path) && path.split("/").every((part) => validName(part));
 }
 
 /** A file under content/ that is neither a page nor a template that creates pages (_content.gotmpl). */
 export function validFilePath(path: string): boolean {
 	return (
 		path.startsWith("content/") &&
-		!/(\.md|\/_content(\.[^/]*)?\.gotmpl)$/i.test(path) &&
+		!/(\.md|\.markdown|\/_content(\.[^/]*)?\.gotmpl)$/i.test(path) &&
 		path.split("/").every((part) => validName(part))
 	);
 }

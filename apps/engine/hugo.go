@@ -80,7 +80,7 @@ func catalog(ctx context.Context, dir string) ([]page, error) {
 			return nil, err
 		}
 		path := row[columns["path"]]
-		if !strings.HasPrefix(path, "content/") || !strings.HasSuffix(path, ".md") {
+		if !isPage(path) {
 			continue
 		}
 		pages = append(pages, page{
@@ -92,14 +92,23 @@ func catalog(ctx context.Context, dir string) ([]page, error) {
 	}
 }
 
-func discover(ctx context.Context, dir string) ([]page, error) {
+func isPage(path string) bool {
+	extension := filepath.Ext(path)
+	return strings.HasPrefix(path, "content/") && (extension == ".md" || extension == ".markdown")
+}
+
+func discover(ctx context.Context, dir string) (inventory, error) {
+	languages, err := contentLanguages(ctx, dir)
+	if err != nil {
+		return inventory{}, err
+	}
 	pages, err := catalog(ctx, dir)
 	if err != nil {
-		return nil, err
+		return inventory{}, err
 	}
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return nil, err
+		return inventory{}, err
 	}
 
 	defer root.Close()
@@ -107,15 +116,15 @@ func discover(ctx context.Context, dir string) ([]page, error) {
 	for i, p := range pages {
 		data, err := root.ReadFile(p.Path)
 		if err != nil {
-			return nil, err
+			return inventory{}, err
 		}
 		pages[i].Source = string(data)
 	}
-	return pages, nil
+	return inventory{Languages: languages, Pages: pages}, nil
 }
 
 func overlay(root *os.Root, d draft) error {
-	if !strings.HasPrefix(d.Path, "content/") || !strings.HasSuffix(d.Path, ".md") || filepath.Clean(d.Path) != d.Path {
+	if !isPage(d.Path) || filepath.Clean(d.Path) != d.Path {
 		return errors.New("invalid draft path")
 	}
 

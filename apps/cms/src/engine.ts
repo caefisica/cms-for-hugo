@@ -1,5 +1,6 @@
 import type { CmsRuntime } from "./api.js";
 import { validPagePath } from "./export-plan.js";
+import type { ContentLanguage } from "./languages.js";
 import type { CmsStore } from "./store.js";
 
 export interface ImportedHugoEntry {
@@ -7,6 +8,13 @@ export interface ImportedHugoEntry {
 }
 
 type Entry = ImportedHugoEntry & { source: string };
+
+/** What the engine's discover operation prints. */
+export interface Inventory {
+	languages: ContentLanguage[];
+	pages: Entry[];
+}
+
 type Execute = (operation: "discover" | "preview", body: string) => Promise<unknown>;
 
 export function ingest(store: CmsStore, entries: Entry[]) {
@@ -34,9 +42,9 @@ export function hugoEngine(execute: Execute) {
 	return {
 		preview,
 		async importHugo(store: CmsStore) {
-			const entries = await execute("discover", "{}");
-			if (!Array.isArray(entries)) throw new Error("Invalid Hugo inventory");
-			return ingest(store, entries);
+			const { languages, pages } = (await execute("discover", "{}")) as Inventory;
+			store.setLanguages(languages);
+			return ingest(store, pages);
 		},
 	};
 }

@@ -1,4 +1,5 @@
 import { validFilePath } from "./export-plan.js";
+import { locatePage, type ContentLanguage } from "./languages.js";
 import { metadata } from "./metadata.js";
 import { migratePages } from "./migration.js";
 
@@ -49,6 +50,10 @@ export class CmsStore {
 			DROP TABLE IF EXISTS git_pages;
 			CREATE TABLE IF NOT EXISTS git_files (path TEXT PRIMARY KEY, sha TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS git_conflicts (page TEXT PRIMARY KEY, base TEXT);
+			CREATE TABLE IF NOT EXISTS content_languages (
+				position INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL,
+				folder TEXT NOT NULL, suffix TEXT NOT NULL
+			);
 		`);
 		migratePages(db);
 	}
@@ -64,7 +69,28 @@ export class CmsStore {
 		`,
 			)
 			.all() as (Page & { header: string; updated: string })[];
-		return rows.map(({ header, ...page }) => ({ ...page, ...metadata(header) }));
+		const languages = this.languages();
+		return rows.map(({ header, ...page }) => ({
+			...page,
+			...locatePage(page.path, languages),
+			...metadata(header),
+		}));
+	}
+
+	/** The site's languages, with the default one first. Empty until the first import. */
+	languages() {
+		return this.db
+			.prepare("SELECT code, name, folder, suffix FROM content_languages ORDER BY position")
+			.all() as ContentLanguage[];
+	}
+
+	setLanguages(languages: ContentLanguage[]) {
+		this.db.transaction(() => {
+			this.db.prepare("DELETE FROM content_languages").run();
+			const insert = this.db.prepare("INSERT INTO content_languages VALUES (?, ?, ?, ?, ?)");
+			for (const [position, { code, name, folder, suffix }] of languages.entries())
+				insert.run(position, code, name, folder, suffix);
+		});
 	}
 
 	/** The start of every published page, long enough to hold its front matter. */

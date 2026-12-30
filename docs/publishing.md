@@ -7,13 +7,18 @@ The verification scripts use isolated app instances.
 ## Editorial workflow
 
 Use **Find page** or Ctrl/Command + K to open a page. **Save filter**
-remembers the current section, search, status and sort order in this
+remembers the current section, search, language, status and sort order in this
 browser. Select up to 20 pages to publish or unpublish in one export.
 
 **New page** asks for a kind of page, such as an exam or a blog post, and puts
 the file where published pages of that kind are. It copies the values that
 they all share, and sets today's date if most of them have one. Choose
 **Other** to type a path.
+
+On a site with more than one language, the page list has a language filter, and
+**New page** asks for the language. The new file goes where Hugo expects that
+language: in its own folder, such as `content/fr/`, or with its own suffix, such
+as `page.fr.md`. Pages and their translations are one kind.
 
 **Page settings** shows a form for the page's front matter. Hugo has no schema
 for these fields, so the CMS learns them from published pages in the same
@@ -107,11 +112,12 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
 - `POST /import` uses Hugo to discover Markdown pages under `content/`. Existing files
   enter the CMS as live revisions. Hugo still applies front matter such as
   `draft`. Existing sibling assets stay in place.
-- `GET /pages` lists paths and revision IDs. `GET /pages/:id` returns source,
+- `GET /pages` lists paths and revision IDs, and the folder and filename suffix
+  of each of the site's languages. `GET /pages/:id` returns source,
   resources and history. Add `?revision=ID` to read an older version. `siteFiles`
   names the other files in the page's folder, as of the last sync or publication.
-- `GET /models` describes each kind of published page: its folders, fields,
-  field types and repeated values. A page's `model` names the kind it belongs to.
+- `GET /models` describes each kind of published page: its folders inside
+  the language's folder, fields, field types and repeated values. A page's `model` names the kind it belongs to.
 - `GET /shortcodes` describes each shortcode in published pages: its parameters,
   whether it wraps text, and how often it is used.
 - `POST /pages` creates a draft from `path` and `source`. Include the

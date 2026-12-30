@@ -16,6 +16,9 @@ interface Props {
 	children: React.ReactNode;
 	editing: boolean;
 	library?: Library;
+	/** Shows only the pages in this language. Empty shows all of them. */
+	language: string;
+	onLanguage(code: string): void;
 	message: string;
 	onSignOut(): void;
 	onBackup(): void;
@@ -31,6 +34,8 @@ export function PageBrowser({
 	children,
 	editing,
 	library,
+	language,
+	onLanguage,
 	message,
 	onBackup,
 	onSignOut,
@@ -55,7 +60,7 @@ export function PageBrowser({
 	const [saved, setSaved] = useState(() => localStorage.getItem("libraryFilter"));
 
 	function saveFilter() {
-		const serialized = JSON.stringify({ query, filter, folder, sort });
+		const serialized = JSON.stringify({ query, filter, folder, language, sort });
 		localStorage.setItem("libraryFilter", serialized);
 		setSaved(serialized);
 	}
@@ -65,6 +70,7 @@ export function PageBrowser({
 		const preset = JSON.parse(saved);
 		collection(preset.folder, preset.filter);
 		setQuery(preset.query);
+		onLanguage(preset.language ?? "");
 		setSort(preset.sort);
 	}
 
@@ -74,7 +80,7 @@ export function PageBrowser({
 	useEffect(() => {
 		setOffset(0);
 		select([]);
-	}, [view, folder, sort, query, filter]);
+	}, [view, folder, language, sort, query, filter]);
 
 	function collection(name?: string, filter = "") {
 		navigate("Pages");
@@ -83,8 +89,10 @@ export function PageBrowser({
 		setQuery("");
 	}
 
-	const groups = Object.groupBy(library?.pages ?? [], (page) => page.path.slice(8).split("/").slice(0, -1)[0] ?? "");
-	const scoped = dashboard ? library?.pages : folder === undefined ? library?.pages : groups[folder];
+	const languages = library?.languages ?? [];
+	const inLanguage = library?.pages.filter((page) => !language || page.language === language) ?? [];
+	const groups = Object.groupBy(inLanguage, (page) => page.folder.split("/")[0]);
+	const scoped = dashboard ? library?.pages : folder === undefined ? inLanguage : groups[folder];
 	const pages =
 		scoped?.filter(
 			(item) =>
@@ -145,6 +153,16 @@ export function PageBrowser({
 									value={query}
 									onChange={(event) => setQuery(event.target.value)}
 								/>
+								{languages.length > 1 && (
+									<select aria-label="Language" value={language} onChange={(event) => onLanguage(event.target.value)}>
+										<option value="">All languages</option>
+										{languages.map(({ code, name }) => (
+											<option key={code} value={code}>
+												{name}
+											</option>
+										))}
+									</select>
+								)}
 								<select aria-label="Status" value={filter} onChange={(event) => setFilter(event.target.value)}>
 									<option value="">All statuses</option>
 									{["Published", "Draft", "Changes", "Hugo draft", "Check source"].map((label) => (

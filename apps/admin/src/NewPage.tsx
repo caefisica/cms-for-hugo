@@ -1,7 +1,16 @@
 import { useState, type FormEvent, type RefObject } from "react";
 import { Button } from "./Button";
-import type { Page, PageModel } from "./client";
-import { blankDraft, kindDraft, kindFolders, kindLabel, pageKinds, pageSlug, type NewPageDraft } from "./pageKinds";
+import type { ContentLanguage, Page, PageModel } from "./client";
+import {
+	blankDraft,
+	kindDraft,
+	kindFolders,
+	kindLabel,
+	pageKinds,
+	pageSlug,
+	wholeSite,
+	type NewPageDraft,
+} from "./pageKinds";
 import styles from "./NewPage.module.css";
 
 const otherKind = "other";
@@ -11,6 +20,8 @@ interface FormProps {
 	message: string;
 	models: PageModel[];
 	pages: Page[];
+	languages: ContentLanguage[];
+	browsedLanguage: string;
 	onCreate(draft: NewPageDraft): void;
 	onCancel(): void;
 }
@@ -35,34 +46,56 @@ function localDate() {
 	return parts.map((part) => String(part).padStart(2, "0")).join("-");
 }
 
-function NewPageForm({ busy, message, models, pages, onCreate, onCancel }: FormProps) {
+function NewPageForm({ busy, message, models, pages, languages, browsedLanguage, onCreate, onCancel }: FormProps) {
 	const kinds = pageKinds(models);
+	const [chosenLanguage, setChosenLanguage] = useState<string>();
 	const [chosenKind, setChosenKind] = useState("");
 	const [folder, setFolder] = useState("");
 	const [heading, setHeading] = useState("");
 	const [customSlug, setCustomSlug] = useState<string | null>(null);
 	const [path, setPath] = useState("");
 
+	const languageCode = chosenLanguage ?? browsedLanguage;
+	const language = languages.find(({ code }) => code === languageCode) ?? languages[0] ?? wholeSite;
 	const kind = kinds.length ? chosenKind : otherKind;
 	const model = kinds.find(({ id }) => id === kind);
-	const folders = model ? kindFolders(model, pages) : [];
+	const folders = model ? kindFolders(model, pages, language) : [];
 	const slug = customSlug ?? pageSlug(heading);
 
 	function chooseKind(id: string) {
 		const chosen = kinds.find((item) => item.id === id);
-		const places = chosen ? kindFolders(chosen, pages) : [];
+		const places = chosen ? kindFolders(chosen, pages, language) : [];
 		setChosenKind(id);
 		setFolder(places.length === 1 ? places[0].path : "");
 	}
 
 	function submit(event: FormEvent) {
 		event.preventDefault();
-		onCreate(model ? kindDraft(model, folder, slug, heading, localDate()) : blankDraft(path, heading));
+		onCreate(
+			model ? kindDraft(model, language, folder, slug, heading, localDate()) : blankDraft(language, path, heading),
+		);
 	}
 
 	return (
 		<form className={styles.form} onSubmit={submit}>
 			<h1 className={styles.heading}>New page</h1>
+
+			{languages.length > 1 && (
+				<label className={styles.field}>
+					Language
+					<select
+						className={styles.control}
+						value={language.code}
+						onChange={(event) => setChosenLanguage(event.target.value)}
+					>
+						{languages.map(({ code, name }) => (
+							<option key={code} value={code}>
+								{name}
+							</option>
+						))}
+					</select>
+				</label>
+			)}
 
 			{kinds.length > 0 && (
 				<label className={styles.field}>
@@ -73,7 +106,7 @@ function NewPageForm({ busy, message, models, pages, onCreate, onCancel }: FormP
 						</option>
 						{kinds.map((item) => (
 							<option key={item.id} value={item.id}>
-								{kindLabel(item, pages)}
+								{kindLabel(item, pages, language)}
 							</option>
 						))}
 						<option value={otherKind}>Other</option>
@@ -129,11 +162,11 @@ function NewPageForm({ busy, message, models, pages, onCreate, onCancel }: FormP
 
 			{kind === otherKind && (
 				<label className={styles.field}>
-					Path inside content/
+					Path inside {language.folder}/
 					<input
 						className={styles.control}
 						value={path}
-						placeholder="blog/my-page/index.md"
+						placeholder={"blog/my-page/index" + language.suffix + ".md"}
 						required
 						pattern=".+[.]md"
 						title="Use a path that ends in .md"
