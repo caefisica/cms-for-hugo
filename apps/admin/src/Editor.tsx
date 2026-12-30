@@ -13,6 +13,7 @@ import { Media } from "./Media";
 import { Menu, MenuItem } from "./Menu";
 import { PageFields } from "./PageFields";
 import { PageSettings } from "./PageSettings";
+import { SharingCard } from "./SharingCard";
 import { PageView } from "./PageView";
 import { FIELD } from "./sitePage";
 import { textFields, useSitePage } from "./sitePageQuery";
@@ -78,7 +79,8 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 
 	// Pages like this one hold only fields, so the form takes the place of the body.
 	const formOnly = !!meta && !writing && model?.hasBody === false && !meta.body.trim();
-	const { view, loading, refresh } = useSitePage(page, !!meta && !formOnly && chosenMode === "page");
+	const needsSite = settings || (!formOnly && chosenMode === "page");
+	const { view, live, loading, refresh } = useSitePage(page, !!meta && needsSite);
 	const missing = chosenMode === "page" && !loading && !view;
 	const usable = chosenMode === "page" && (formOnly || missing) ? "write" : chosenMode;
 	const mode = meta ? usable : "source";
@@ -242,7 +244,9 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 					)}
 					{meta && mode === "write" && (
 						<>
-							{missing && !formOnly && <p className={styles.missing}>{ui.pageView.missing}</p>}
+							{missing && !formOnly && (
+								<p className={styles.missing}>{live?.own ? ui.pageView.unmatched : ui.pageView.missing}</p>
+							)}
 							{title}
 							{formOnly && (
 								<div className={styles.form}>
@@ -278,6 +282,16 @@ export function Editor({ page, draft, notice, busy, dirty, onChange, onAction, o
 						onChange={onChange}
 						onCompare={onCompare}
 					>
+						{meta && (
+							<SharingCard
+								source={draft.source}
+								meta={meta}
+								live={live}
+								loading={loading}
+								busy={busy}
+								onChange={update}
+							/>
+						)}
 						{!formOnly && fields}
 					</PageSettings>
 				)}

@@ -249,6 +249,7 @@ export const en = {
 		loading: "Loading the page from the site…",
 		borrowed: "This page is not on the site yet. The parts around the text are from a similar page.",
 		missing: "The site has no page to show for this text yet, so edit it here.",
+		unmatched: "The text of this page could not be found on the site's page, so edit it here.",
 		empty: "Click here to write",
 		add: "Add text at the end",
 		addBelow: "Add below",
@@ -421,6 +422,19 @@ export const en = {
 
 	time: { now: "just now" },
 
+	sharing: {
+		heading: "Search and sharing",
+		noTitle: "No title yet",
+		noDescription: "No description yet. The site chooses one when the page is published.",
+		fromSite: "The site took this description from the page. Write one below to replace it.",
+		image: "Image shown when the page is shared",
+		imageNow: "The image on the site now. It can change after you publish.",
+		brokenImage: "The image that the site gives this page does not load, so shared links show none.",
+		longTitle: (room: number) => `Search results can cut titles longer than ${room} characters.`,
+		length: (length: number, room: number) => `${length} of ${room} characters`,
+		longDescription: (length: number, room: number) =>
+			`${length} characters. Search results can cut the text after ${room}.`,
+	},
 	fields: {
 		alt: { label: "Image description", hint: "Read aloud to people who cannot see the image." },
 		draft: { label: "Hide from the site" },

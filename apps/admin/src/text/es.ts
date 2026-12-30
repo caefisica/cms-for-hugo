@@ -272,6 +272,7 @@ export const es: Text = {
 		loading: "Cargando la página del sitio…",
 		borrowed: "Esta página aún no está en el sitio. Lo que rodea al texto es de una página parecida.",
 		missing: "El sitio todavía no tiene una página para este texto, así que edítalo aquí.",
+		unmatched: "No se encontró este texto en la página del sitio, así que edítalo aquí.",
 		empty: "Haz clic aquí para escribir",
 		add: "Agregar texto al final",
 		addBelow: "Agregar debajo",
@@ -447,6 +448,19 @@ export const es: Text = {
 
 	time: { now: "ahora mismo" },
 
+	sharing: {
+		heading: "En buscadores y redes",
+		noTitle: "Aún sin título",
+		noDescription: "Aún sin descripción. El sitio elegirá una cuando publiques la página.",
+		fromSite: "El sitio tomó esta descripción de la página. Escribe una abajo para reemplazarla.",
+		image: "Imagen que aparece al compartir la página",
+		imageNow: "La imagen que tiene el sitio ahora. Puede cambiar cuando publiques.",
+		brokenImage: "La imagen que el sitio le da a esta página no carga, así que los enlaces se comparten sin imagen.",
+		longTitle: (room: number) => `Los buscadores pueden cortar los títulos de más de ${room} caracteres.`,
+		length: (length: number, room: number) => `${length} de ${room} caracteres`,
+		longDescription: (length: number, room: number) =>
+			`${length} caracteres. Los buscadores pueden cortar el texto después de ${room}.`,
+	},
 	fields: {
 		alt: { label: "Descripción de la imagen", hint: "Se lee en voz alta a quien no puede ver la imagen." },
 		author: { label: "Autor" },

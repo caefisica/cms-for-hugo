@@ -4,7 +4,7 @@ import { request, type Document } from "./client";
 import { frontMatter } from "./frontMatter";
 import { readSitePage } from "./sitePage";
 
-interface SiteResponse {
+export interface LivePage {
 	html: string;
 	/** The Markdown that the site made this page from. */
 	source: string;
@@ -25,7 +25,7 @@ export function useSitePage(page: Document, wanted: boolean) {
 	const [draft, setDraft] = useState(page.draft);
 	const { data, isPending, isPlaceholderData } = useQuery({
 		queryKey: ["site", page.id, page.live, draft],
-		queryFn: () => request<SiteResponse | null>("pages/" + page.id + "/site").catch(() => null),
+		queryFn: () => request<LivePage | null>("pages/" + page.id + "/site").catch(() => null),
 		enabled: wanted,
 		placeholderData: keepPreviousData,
 		staleTime: Infinity,
@@ -41,7 +41,7 @@ export function useSitePage(page: Document, wanted: boolean) {
 	}, [data]);
 
 	const loading = wanted && (isPending || (isPlaceholderData && !data));
-	return { view, loading, refresh: () => setDraft(page.draft) };
+	return { view, live: data ?? null, loading, refresh: () => setDraft(page.draft) };
 }
 
 export type SiteView = NonNullable<ReturnType<typeof useSitePage>["view"]>;

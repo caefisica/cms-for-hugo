@@ -1,0 +1,86 @@
+.sharing {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 12px;
+}
+
+.heading {
+	margin: 0;
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.card {
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 9px;
+	background: var(--surface);
+	overflow-wrap: anywhere;
+}
+
+.image {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1.91;
+	border-bottom: 1px solid var(--line);
+	background: var(--tint);
+	object-fit: cover;
+}
+
+.broken {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--line);
+	background: var(--tint);
+	color: var(--warn);
+	font-size: 13px;
+}
+
+.broken > svg {
+	flex: none;
+}
+
+.text {
+	display: grid;
+	gap: 3px;
+	padding: 12px 14px;
+}
+
+.address {
+	color: var(--muted);
+}
+
+.title,
+.description {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.title {
+	font-weight: 600;
+}
+
+.description {
+	color: var(--muted);
+	font-size: 13px;
+	-webkit-line-clamp: 3;
+}
+
+.note {
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.count {
+	display: block;
+	margin-top: 6px;
+	color: var(--muted);
+}
+
+.count[data-long] {
+	color: var(--warn);
+}
