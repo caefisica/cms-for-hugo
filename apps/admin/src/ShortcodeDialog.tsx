@@ -11,8 +11,10 @@ import styles from "./ShortcodeDialog.module.css";
 
 interface Props {
 	models: ShortcodeModel[];
-	/** The tag to edit. Without one, a person first picks a shortcode to insert. */
+	/** The tag to edit. */
 	tag?: ShortcodeTag;
+	/** The shortcode to insert. Without this or a tag, a person first picks one. */
+	model?: ShortcodeModel;
 	/** The selected text, which a shortcode that wraps text can take in. */
 	selected: string;
 	files: string[];
@@ -23,9 +25,9 @@ interface Props {
 	onClose(): void;
 }
 
-export function ShortcodeDialog({ models, tag, selected, files, busy, onUpload, onSubmit, onClose }: Props) {
+export function ShortcodeDialog({ models, tag, model, selected, files, busy, onUpload, onSubmit, onClose }: Props) {
 	const dialog = useRef<HTMLDialogElement>(null);
-	const [picked, setPicked] = useState<ShortcodeModel>();
+	const [picked, setPicked] = useState(model);
 	const name = tag?.name ?? picked?.name;
 	const verb = tag ? ui.canvas.edit : ui.canvas.insert;
 	const heading = name ? verb(fieldLabel(name).toLowerCase()) : ui.canvas.insertBlock;

@@ -81,6 +81,13 @@ try {
 	await page.getByLabel("Add block").selectOption({ label: "Heading" });
 	await page.getByLabel("Block 2").fill("## A heading");
 	await click("Write");
+	await page.getByLabel("Article body").click();
+	await page.keyboard.press("Control+End");
+	await page.keyboard.insertText("\n\n");
+	await page.keyboard.type("/quo");
+	await page.getByRole("option", { name: "Quote" }).waitFor();
+	await page.keyboard.press("Enter");
+	await page.keyboard.type("A quote");
 	await click("Insert media");
 	await page
 		.locator("article section input[type=file]")
@@ -90,7 +97,10 @@ try {
 
 	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor({ timeout: 12000 });
 	await click("Preview");
-	await page.frameLocator('iframe[title="Hugo preview"]').getByText("A heading").waitFor();
+	await page
+		.frameLocator('iframe[title="Hugo preview"]')
+		.locator("blockquote", { hasText: /^\s*A quote\s*$/ })
+		.waitFor();
 	await click("Write");
 	await page.reload();
 	await page.getByLabel("Article body").waitFor();
@@ -272,7 +282,10 @@ try {
 	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
 	const withFile = store.version(lesson.id, store.page(lesson.id)!.draft)!;
 	assert.match(withFile.source, /\nLast\.\n\n\{\{< pdf "lesson\.pdf" >\}\}\n$/);
-	assert.deepEqual(withFile.attachments.map((id) => store.filename(id)), ["lesson.pdf"]);
+	assert.deepEqual(
+		withFile.attachments.map((id) => store.filename(id)),
+		["lesson.pdf"],
+	);
 
 	const restoredPath = join(site, "restored.sqlite");
 	store.db.prepare("VACUUM INTO ?").run(restoredPath);

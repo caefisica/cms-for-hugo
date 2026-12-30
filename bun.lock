@@ -17,6 +17,7 @@
       "name": "@cms-for-hugo/admin",
       "dependencies": {
         "@cms-for-hugo/hugo": "workspace:*",
+        "@codemirror/autocomplete": "^6.20.4",
         "@codemirror/lang-markdown": "^6.5.3",
         "@codemirror/language": "^6.13.1",
         "@codemirror/state": "^6.7.6",

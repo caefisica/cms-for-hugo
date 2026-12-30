@@ -32,6 +32,10 @@ use come first. Rare fields, and fields with the same value everywhere, are
 under **More fields**. When similar pages have no body text, the form takes the
 place of the editor. An edit rewrites only its own field.
 
+Type **/** at the start of a line to add a heading, list, quote, table, file or
+one of the site's shortcodes. Keep typing to filter the menu. Names work in both
+languages.
+
 **Insert block** lists the shortcodes that published pages use and asks for
 their values in a form. Fields come from how those pages write the shortcode,
 so a shortcode that no page uses yet is not listed. Selected text goes inside a

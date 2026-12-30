@@ -1,0 +1,56 @@
+/* The editor's own theme has more specific selectors than one class. */
+.menu:global(.cm-tooltip.cm-tooltip-autocomplete) {
+	overflow: hidden;
+	border: 0;
+	border-radius: 10px;
+	background: var(--float);
+	color: var(--ink);
+	box-shadow: var(--shadow);
+}
+
+.menu:global(.cm-tooltip.cm-tooltip-autocomplete) > ul {
+	width: 264px;
+	max-width: calc(100vw - 16px);
+	max-height: 320px;
+	padding: 4px;
+	font: inherit;
+}
+
+.menu:global(.cm-tooltip.cm-tooltip-autocomplete) > ul > completion-section {
+	padding: 8px 10px 4px;
+	border: 0;
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 600;
+	opacity: 1;
+}
+
+.menu:global(.cm-tooltip.cm-tooltip-autocomplete) > ul > li.option {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: var(--control);
+	padding: 4px 10px;
+	border-radius: 7px;
+	font-size: 14px;
+}
+
+.menu:global(.cm-tooltip.cm-tooltip-autocomplete) > ul > li.option:hover {
+	background: var(--tint);
+}
+
+.menu:global(.cm-tooltip.cm-tooltip-autocomplete)
+	> ul
+	> li.option[aria-selected] {
+	background: var(--active);
+	color: inherit;
+}
+
+.glyph {
+	flex: none;
+	width: 24px;
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 600;
+	text-align: center;
+}

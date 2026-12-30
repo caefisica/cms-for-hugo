@@ -207,7 +207,7 @@ export const en = {
 	canvas: {
 		body: "Article body",
 		formatting: "Text formatting",
-		placeholder: "Start writing…",
+		placeholder: "Start writing, or type / to add a block",
 		heading: "Heading",
 		bold: "Bold",
 		italic: "Italic",
@@ -219,6 +219,21 @@ export const en = {
 		insertBlock: "Insert block",
 		edit: (block: string) => "Edit " + block,
 		insert: (block: string) => "Insert " + block,
+	},
+
+	/** Blocks in the "/" menu. "words" also find them, so they include the names in the other language. */
+	slash: {
+		basics: "Blocks",
+		site: "From this site",
+		heading: { label: "Heading", words: "h2 title subtitulo encabezado" },
+		subheading: { label: "Subheading", words: "h3 apartado" },
+		bullets: { label: "Bulleted list", words: "ul points lista vinetas" },
+		numbers: { label: "Numbered list", words: "ol steps lista numerada" },
+		quote: { label: "Quote", words: "blockquote cita" },
+		code: { label: "Code", words: "codigo" },
+		divider: { label: "Divider", words: "line hr linea separador" },
+		table: { label: "Table", words: "grid tabla" },
+		media: { label: "Image or file", words: "media photo pdf upload imagen foto archivo" },
 	},
 
 	shortcode: {

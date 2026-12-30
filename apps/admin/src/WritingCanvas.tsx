@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { useQuery } from "@tanstack/react-query";
 import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react-codemirror";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
@@ -30,6 +30,7 @@ import { shortcodesQuery } from "./queries";
 import { ShortcodeDialog } from "./ShortcodeDialog";
 import { placeBlock } from "./shortcodeForm";
 import { useDark } from "./theme";
+import { slashMenu, type SlashActions } from "./slashMenu";
 import { joinWrappedLines, startParagraph } from "./wrappedLines";
 import { ui } from "./interfaceText";
 import styles from "./WritingCanvas.module.css";
@@ -83,12 +84,14 @@ const extensions = [
 	markdown({ base: markdownLanguage }),
 	Prec.high(keymap.of([{ key: "Enter", run: startParagraph }])),
 	EditorView.lineWrapping,
+	// The bars that stay at the top would cover the line that a person types in.
+	EditorView.scrollMargins.of(() => ({ top: 128, bottom: 48 })),
 	joinWrappedLines,
 	liveFormatting,
 	EditorView.contentAttributes.of({ "aria-label": ui.canvas.body }),
 ];
 /** Tells the editor to draw a light cursor and selection. The colours of the text are the page's own. */
-const darkExtensions = [...extensions, EditorView.theme({}, { dark: true })];
+const darkTheme = EditorView.theme({}, { dark: true });
 
 const tools = [
 	{ label: ui.canvas.heading, Icon: TextHTwo, start: "## " },
@@ -126,8 +129,21 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 	const editor = useRef<ReactCodeMirrorRef>(null);
 	const placed = useRef(false);
 	const [tagAtCursor, setTagAtCursor] = useState<PlacedShortcodeTag>();
-	const [dialog, setDialog] = useState<{ tag?: PlacedShortcodeTag; selected: string }>();
+	const [dialog, setDialog] = useState<{
+		tag?: PlacedShortcodeTag;
+		model?: ShortcodeModel;
+		selected: string;
+	}>();
 	const shortcodes = useQuery(shortcodesQuery).data ?? [];
+
+	const slashActions = useRef<SlashActions>(null!);
+	useEffect(() => {
+		slashActions.current = { shortcodes, onMedia, onShortcode: insertShortcode };
+	});
+	const canvasExtensions = useMemo(
+		() => [...extensions, slashMenu(() => slashActions.current), ...(dark ? [darkTheme] : [])],
+		[dark],
+	);
 
 	function selection() {
 		const view = editor.current?.view;
@@ -162,6 +178,12 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 	function openInsert() {
 		const { from, to } = selection();
 		setDialog({ selected: editor.current?.view?.state.sliceDoc(from, to) ?? "" });
+	}
+
+	/** Insert a shortcode at the cursor, and ask first if it takes any values. */
+	function insertShortcode(model: ShortcodeModel) {
+		if (model.params.length || model.wraps) setDialog({ model, selected: "" });
+		else writeTag({ name: model.name, percent: model.percent, params: [] }, model);
 	}
 
 	function writeTag(tag: ShortcodeTag, model?: ShortcodeModel, inner?: string) {
@@ -228,7 +250,7 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 			<CodeMirror
 				ref={editor}
 				theme="none"
-				extensions={dark ? darkExtensions : extensions}
+				extensions={canvasExtensions}
 				basicSetup={{
 					lineNumbers: false,
 					foldGutter: false,
@@ -247,6 +269,7 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 				<ShortcodeDialog
 					models={shortcodes}
 					tag={dialog.tag}
+					model={dialog.model}
 					selected={dialog.selected}
 					files={files}
 					busy={busy}
