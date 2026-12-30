@@ -100,7 +100,9 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 		const store = new CmsStore(new DurableSqlDatabase(ctx.storage));
 		const api = createCmsApi(store, { ...createCloudflareRuntime(env, store), setAlarm: (due) => ctx.storage.setAlarm(due) });
 		this.wake = api.wake;
-		const origin = env.CMS_ADMIN_ORIGIN ?? "https://cms-for-hugo.caefisica.workers.dev";
+		const origin = env.CMS_ADMIN_ORIGIN;
+		if (!origin) throw new Error("The CMS_ADMIN_ORIGIN secret is required");
+
 		this.app = protectAdmin(api, store.db, origin, env.CMS_ADMIN_PASSWORD);
 		this.ci = stageCiRoutes(new Stages(store), {
 			origin,

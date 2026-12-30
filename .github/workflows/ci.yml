@@ -45,12 +45,23 @@ jobs:
       github.ref == 'refs/heads/master' && vars.CMS_FOR_HUGO_DEPLOY == 'true'
       && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+
+    # Each site is a GitHub environment named after its Worker.
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: ${{ fromJSON(vars.CMS_FOR_HUGO_WORKERS || '["cms-for-hugo"]') }}
+    environment: ${{ matrix.worker }}
+
     concurrency:
-      group: deploy
+      group: deploy-${{ matrix.worker }}
       cancel-in-progress: false
+
     env:
       CF_SEND_TELEMETRY: "false"
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CMS_FOR_HUGO_WORKER: ${{ matrix.worker }}
+      CMS_ADMIN_ORIGIN: ${{ vars.CMS_FOR_HUGO_ORIGIN }}
       CMS_GITHUB_TOKEN: ${{ secrets.CMS_FOR_HUGO_GITHUB_TOKEN }}
       CMS_GITHUB_REPO: ${{ vars.CMS_FOR_HUGO_GITHUB_REPO }}
       CMS_GITHUB_BRANCH: ${{ vars.CMS_FOR_HUGO_GITHUB_BRANCH }}
@@ -60,7 +71,7 @@ jobs:
       - name: Require the deployment settings
         run: |
           missing=0
-          for name in CLOUDFLARE_API_TOKEN CMS_GITHUB_TOKEN CMS_GITHUB_REPO CMS_GITHUB_BRANCH CMS_ADMIN_PASSWORD; do
+          for name in CLOUDFLARE_API_TOKEN CMS_ADMIN_ORIGIN CMS_GITHUB_TOKEN CMS_GITHUB_REPO CMS_GITHUB_BRANCH CMS_ADMIN_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::$name is not set. Read docs/cloudflare.md."
               missing=1
@@ -91,6 +102,7 @@ jobs:
         run: |
           umask 077
           {
+            printf 'CMS_ADMIN_ORIGIN=%s\n' "$CMS_ADMIN_ORIGIN"
             printf 'GITHUB_TOKEN=%s\n' "$CMS_GITHUB_TOKEN"
             printf 'CMS_FOR_HUGO_GITHUB_REPO=%s\n' "$CMS_GITHUB_REPO"
             printf 'CMS_FOR_HUGO_GITHUB_BRANCH=%s\n' "$CMS_GITHUB_BRANCH"

@@ -1,8 +1,10 @@
+# The exact origin of the deployed CMS. Example: https://cms-for-hugo.example.workers.dev
+CMS_ADMIN_ORIGIN=
 # A fine-grained GitHub token with Contents read and write on the Hugo repository.
 GITHUB_TOKEN=
 # Example: owner/hugo-site
 CMS_FOR_HUGO_GITHUB_REPO=
 # Example: published-content
 CMS_FOR_HUGO_GITHUB_BRANCH=
-# Password for the admin user. The public site stays open; /admin is private.
+# Setup code for the first passkey. The public site stays open; /admin is private.
 CMS_ADMIN_PASSWORD=

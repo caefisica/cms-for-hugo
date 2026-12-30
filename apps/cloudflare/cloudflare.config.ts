@@ -1,9 +1,12 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
+// Each site has its own Worker, so its drafts and passkeys stay in its own Durable Object.
+const workerName = process.env.CMS_FOR_HUGO_WORKER || "cms-for-hugo";
+
 export default defineConfig({
 	accountId: process.env.CLOUDFLARE_ACCOUNT_ID ?? "165a663123262d8ba6c08e92cff7e056",
 	worker: {
-		name: "cms-for-hugo",
+		name: workerName,
 		compatibilityDate: "2026-12-16",
 		compatibilityFlags: [
 			"nodejs_compat",
@@ -23,7 +26,7 @@ export default defineConfig({
 		},
 		env: {
 			CMS_STORE: bindings.durableObject({
-				worker: "cms-for-hugo",
+				worker: workerName,
 				exportName: "CmsStoreDurableObject",
 			}),
 			ASSETS: bindings.assets(),

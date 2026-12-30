@@ -56,12 +56,17 @@ chmod 600 apps/cloudflare/.dev.vars
 - `CMS_FOR_HUGO_GITHUB_REPO`: the target repository, as `owner/repository`.
 - `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
 - `CMS_ADMIN_PASSWORD`: the setup code for the first passkey.
+- `CMS_ADMIN_ORIGIN`: the exact HTTPS origin of the deployed CMS. Passkeys and
+  staging links belong to it. `bun run dev:cloudflare` replaces it with
+  `http://localhost:8787`.
 
 The deployment command uploads these values as Worker secrets. The Cloudflare
 credentials are separate: set `CLOUDFLARE_API_TOKEN` to a token with Workers
 Scripts Write on the account. `apps/cloudflare/cloudflare.config.ts` uses the
 caefisica account by default. Set `CLOUDFLARE_ACCOUNT_ID` to deploy to another
-account.
+account. Set `CMS_FOR_HUGO_WORKER` to name the Worker; the default is
+`cms-for-hugo`. Give each site its own Worker, because one Worker holds the
+drafts and passkeys of one site.
 
 ## Local Cloudflare runtime
 
@@ -75,11 +80,9 @@ Open <http://localhost:8787/> for the public page or
 <http://localhost:8787/admin/> for the admin. Enter the setup code and follow the device prompt.
 Use **Add passkey** to register a backup before signing out. Once enrolled,
 the code cannot sign you in or recover a lost key. Local and deployed
-instances have separate credentials. Set `CMS_ADMIN_ORIGIN` to your exact
-HTTPS origin when deploying outside `https://cms-for-hugo.caefisica.workers.dev`.
+instances have separate credentials.
 
-The local runtime reads
-the same `.dev.vars` file. Publishing from it writes to the real GitHub
+The local runtime reads the same `.dev.vars` file. Publishing from it writes to the real GitHub
 target.
 
 ## GitHub Actions deployment
@@ -92,9 +95,16 @@ target.
 - Secret `CMS_FOR_HUGO_GITHUB_TOKEN`: the fine-grained GitHub token described
   above.
 - Secret `CMS_FOR_HUGO_ADMIN_PASSWORD`: the initial passkey setup code.
+- Variable `CMS_FOR_HUGO_ORIGIN`: the HTTPS origin of the deployed CMS.
 - Variable `CMS_FOR_HUGO_GITHUB_REPO`: the target repository.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
 - Variable `CMS_FOR_HUGO_DEPLOY`: `true` once the other values are ready.
+
+To run the CMS for several sites, set the variable `CMS_FOR_HUGO_WORKERS` to a
+JSON list of Worker names, such as `["cms-for-hugo", "cms-second-site"]`. Create
+a GitHub environment with each name, and put that site's origin, repository,
+branch, token and setup code in it. A value missing from an environment falls
+back to the repository's.
 
 The workflow writes a temporary `.dev.vars` on the runner, deploys the Worker,
 and never prints the token values.
