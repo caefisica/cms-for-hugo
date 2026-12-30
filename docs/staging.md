@@ -69,4 +69,6 @@ started on the publishing branch. GitHub's identity token proves it.
 
 The staged site refuses every request without a link that the CMS signed. The
 action checks this before it reports the site as ready, and deletes the site if
-the check fails. The next staging run deletes copies older than 14 days.
+the check fails. It then waits until a sample of pages answers, because
+Cloudflare can take minutes to serve every file of a new deploy. The next
+staging run deletes copies older than 14 days.
