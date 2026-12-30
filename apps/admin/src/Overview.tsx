@@ -2,7 +2,15 @@ import { Files, PencilLine, Globe } from "@phosphor-icons/react";
 import { status, type Page } from "./client";
 import styles from "./Overview.module.css";
 
-export function Overview({ pages, onSelect }: { pages: Page[]; onSelect(filter: string): void }) {
+interface Props {
+	/** Missing while the pages load. */
+	pages?: Page[];
+	onSelect(filter: string): void;
+}
+
+export function Overview({ pages, onSelect }: Props) {
+	const count = (filter: string) => pages?.filter((item) => !filter || status(item) === filter).length;
+
 	return (
 		<>
 			<div className={styles.metrics}>
@@ -14,7 +22,7 @@ export function Overview({ pages, onSelect }: { pages: Page[]; onSelect(filter: 
 					<button key={label} onClick={() => onSelect(filter)}>
 						<Icon size={22} weight="duotone" />
 						{label}
-						<strong>{filter ? pages.filter((item) => status(item) === filter).length : pages.length}</strong>
+						<strong>{count(filter) ?? "…"}</strong>
 					</button>
 				))}
 			</div>

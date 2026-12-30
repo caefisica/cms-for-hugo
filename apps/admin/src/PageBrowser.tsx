@@ -143,7 +143,7 @@ export function PageBrowser({
 				) : (
 					<>
 						{dashboard ? (
-							<Overview pages={pages} onSelect={(value) => collection(undefined, value)} />
+							<Overview pages={library?.pages} onSelect={(value) => collection(undefined, value)} />
 						) : (
 							<section className={styles.tools}>
 								<input
@@ -227,6 +227,7 @@ export function PageBrowser({
 									</Link>
 								</div>
 							))}
+							{!library && !message && <p>Loading pages…</p>}
 							{library && !pages.length && <p>{library.pages.length ? "No matching pages" : "No pages yet"}</p>}
 						</nav>
 						{dashboard ? (
