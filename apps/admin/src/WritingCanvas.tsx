@@ -4,7 +4,8 @@ import CodeMirror, { type ReactCodeMirrorRef, type ViewUpdate } from "@uiw/react
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import { Decoration, EditorView, keymap, ViewPlugin } from "@codemirror/view";
-import { Prec, type Range } from "@codemirror/state";
+import { Prec, type Extension, type Range } from "@codemirror/state";
+import { createPortal } from "react-dom";
 import {
 	TextB,
 	TextItalic,
@@ -84,12 +85,12 @@ const extensions = [
 	markdown({ base: markdownLanguage }),
 	Prec.high(keymap.of([{ key: "Enter", run: startParagraph }])),
 	EditorView.lineWrapping,
-	// The bars that stay at the top would cover the line that a person types in.
-	EditorView.scrollMargins.of(() => ({ top: 128, bottom: 48 })),
 	joinWrappedLines,
 	liveFormatting,
 	EditorView.contentAttributes.of({ "aria-label": ui.canvas.body }),
 ];
+/** The bars that stay at the top would cover the line that a person types in. */
+const belowBars = EditorView.scrollMargins.of(() => ({ top: 128, bottom: 48 }));
 /** Tells the editor to draw a light cursor and selection. The colours of the text are the page's own. */
 const darkTheme = EditorView.theme({}, { dark: true });
 
@@ -108,8 +109,20 @@ export interface CanvasHandle {
 	cursor(): number;
 }
 
+/** A place in another document that holds the text instead of the canvas. */
+export interface CanvasSlot {
+	element: HTMLElement;
+	/** Where the cursor starts. */
+	cursor: number;
+	extensions: Extension;
+}
+
 interface Props {
 	ref?: Ref<CanvasHandle>;
+	/** Null while no text is open in the other document. Absent for a canvas that shows its own text. */
+	slot?: CanvasSlot | null;
+	/** More controls after the formatting. */
+	tools?: ReactNode;
 	body: string;
 	/** The names of the files that the page can use. */
 	files: string[];
@@ -124,8 +137,22 @@ interface Props {
 	children?: ReactNode;
 }
 
-export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUpload, onChange, children }: Props) {
+export function WritingCanvas({
+	ref,
+	slot,
+	tools: moreTools,
+	body,
+	files,
+	busy,
+	mediaOpen,
+	onMedia,
+	onUpload,
+	onChange,
+	children,
+}: Props) {
 	const dark = useDark();
+	const idle = busy || slot === null;
+	const slotExtensions = slot?.extensions;
 	const editor = useRef<ReactCodeMirrorRef>(null);
 	const placed = useRef(false);
 	const [tagAtCursor, setTagAtCursor] = useState<PlacedShortcodeTag>();
@@ -141,9 +168,23 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 		slashActions.current = { shortcodes, onMedia, onShortcode: insertShortcode };
 	});
 	const canvasExtensions = useMemo(
-		() => [...extensions, slashMenu(() => slashActions.current), ...(dark ? [darkTheme] : [])],
-		[dark],
+		() => [
+			// The slot goes first, since its keys come before those of the slash menu. It keeps the colours of the site.
+			slotExtensions ?? [belowBars, ...(dark ? [darkTheme] : [])],
+			...extensions,
+			slashMenu(() => slashActions.current),
+		],
+		[dark, slotExtensions],
 	);
+
+	/** Start where the person clicked. The slot is in its page only after this render. */
+	function openSlot(view: EditorView) {
+		if (!slot) return;
+		requestAnimationFrame(() => {
+			view.dispatch({ selection: { anchor: Math.min(slot.cursor, view.state.doc.length) }, scrollIntoView: true });
+			view.focus();
+		});
+	}
 
 	function selection() {
 		const view = editor.current?.view;
@@ -164,7 +205,11 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 	function format(start: string, end?: string) {
 		const view = editor.current?.view;
 		if (!view || busy) return;
-		const { from, to } = view.state.selection.main;
+		const { main } = view.state.selection;
+		const selected = view.state.sliceDoc(main.from, main.to);
+		// Markdown ignores marks that touch a space, so they go around the words alone.
+		const from = main.from + (selected.trim() ? selected.length - selected.trimStart().length : 0);
+		const to = from + selected.trim().length;
 		const anchor = end ? from : view.state.doc.lineAt(from).from;
 		const selection = view.state.sliceDoc(anchor, to);
 
@@ -207,16 +252,44 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 		});
 	}
 
+	const text = (
+		<CodeMirror
+			ref={editor}
+			root={slot?.element.ownerDocument}
+			theme="none"
+			extensions={canvasExtensions}
+			basicSetup={{
+				lineNumbers: false,
+				foldGutter: false,
+				highlightActiveLine: false,
+				syntaxHighlighting: false,
+				autocompletion: false,
+			}}
+			value={body.replaceAll("\r\n", "\n")}
+			readOnly={busy}
+			onChange={onChange}
+			onCreateEditor={openSlot}
+			onUpdate={trackCursor}
+			minHeight={slot ? undefined : "48dvh"}
+			placeholder={ui.canvas.placeholder}
+		/>
+	);
+
 	return (
 		<section className={styles.canvas}>
-			<div className={styles.tools} role="group" aria-label={ui.canvas.formatting}>
+			<div
+				className={styles.tools}
+				data-one-line={slot !== undefined || undefined}
+				role="group"
+				aria-label={ui.canvas.formatting}
+			>
 				{tools.map(({ label, Icon, start, end }) => (
 					<button
 						key={label}
 						className={styles.tool}
 						aria-label={label}
 						title={label}
-						disabled={busy}
+						disabled={idle}
 						onMouseDown={(event) => event.preventDefault()}
 						onClick={() => format(start, end)}
 					>
@@ -230,7 +303,7 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 					</Button>
 				)}
 				{shortcodes.length > 0 && (
-					<Button className={styles.insert} disabled={busy} onClick={openInsert}>
+					<Button className={styles.insert} disabled={idle} onClick={openInsert}>
 						<Plus size={17} />
 						{ui.canvas.insertBlock}
 					</Button>
@@ -245,26 +318,11 @@ export function WritingCanvas({ ref, body, files, busy, mediaOpen, onMedia, onUp
 						{ui.canvas.edit(fieldLabel(tagAtCursor.name).toLowerCase())}
 					</Button>
 				)}
+				{moreTools}
 			</div>
 			{children}
-			<CodeMirror
-				ref={editor}
-				theme="none"
-				extensions={canvasExtensions}
-				basicSetup={{
-					lineNumbers: false,
-					foldGutter: false,
-					highlightActiveLine: false,
-					syntaxHighlighting: false,
-					autocompletion: false,
-				}}
-				value={body.replaceAll("\r\n", "\n")}
-				readOnly={busy}
-				onChange={onChange}
-				onUpdate={trackCursor}
-				minHeight="48dvh"
-				placeholder={ui.canvas.placeholder}
-			/>
+			{slot === undefined && text}
+			{slot && createPortal(text, slot.element)}
 			{dialog && (
 				<ShortcodeDialog
 					models={shortcodes}

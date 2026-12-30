@@ -6,6 +6,7 @@ import type { Hono } from "hono";
 import { createCmsApi, RuntimeUnavailableError, type CmsRuntime } from "./api.js";
 import { ciRoutes } from "./ci.js";
 import { githubSite, parseCommitAuthor } from "./github-api.js";
+import { readLivePage } from "./live-page.js";
 import { Publications } from "./publications.js";
 import { Stages } from "./stages.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
@@ -68,8 +69,12 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 		return { repo, branch, token: env.GITHUB_TOKEN, author: author ? parseCommitAuthor(author) : undefined };
 	}
 
+	const siteUrl = env.CMS_FOR_HUGO_SITE_URL || undefined;
 	return {
-		siteUrl: env.CMS_FOR_HUGO_SITE_URL || undefined,
+		siteUrl,
+		livePage: siteUrl
+			? (page, languages) => readLivePage(siteUrl, page, catalog?.addresses ?? {}, languages)
+			: undefined,
 		importHugo: catalog ? (store) => importCatalog(store, catalog, target()) : undefined,
 		assertPublishReady: () => {
 			target();

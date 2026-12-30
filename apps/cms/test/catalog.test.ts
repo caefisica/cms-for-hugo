@@ -11,6 +11,7 @@ const catalog = {
 	commit: "initial",
 	languages: [{ code: "en", name: "English", folder: "content", suffix: "" }],
 	data: gzipSync(JSON.stringify([{ path, source: "Original" }])).toString("base64"),
+	addresses: {},
 };
 afterEach(() => mock.restore());
 

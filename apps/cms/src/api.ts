@@ -1,6 +1,7 @@
 import type { Signed } from "./auth.js";
 import { metadata, parameters } from "./metadata.js";
 import { locatePage, type ContentLanguage } from "./languages.js";
+import type { LivePage } from "./live-page.js";
 import { modelId, pageModels } from "./models.js";
 import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js";
 import { SiteChangedError, type GitHubSite } from "./github-api.js";
@@ -26,6 +27,8 @@ export interface CmsRuntime {
 		source: string,
 		files: Array<{ filename: string; data: ArrayBuffer | Uint8Array }>,
 	): Promise<string>;
+	/** Reads a published page from the site that visitors see. */
+	livePage?(page: { path: string; source: string }, languages: ContentLanguage[]): Promise<LivePage | null>;
 	assertPublishReady?(): void | Promise<void>;
 	/** Writes every published page to a local Hugo folder. Absent where the site is on GitHub. */
 	exportPublished?(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
@@ -77,6 +80,38 @@ function document(store: CmsStore, page: Page, revision: Revision) {
 	};
 }
 
+/** How many other pages of the same kind to try when a page is not on the site yet. */
+const MAX_FRAMES = 3;
+
+async function sitePage(store: CmsStore, runtime: CmsRuntime, page: Page) {
+	const { source, attachments } = store.version(page.id, page.draft)!;
+	if (runtime.preview) {
+		const files = attachments.map((id) => store.resource(id)!);
+		return { html: await runtime.preview(page.path, source, files), base: null, source, own: true };
+	}
+	if (!runtime.livePage) return null;
+
+	const languages = store.languages();
+	if (page.live) {
+		const live = { path: page.path, source: store.version(page.id, page.live)!.source };
+		const found = await runtime.livePage(live, languages);
+		if (found) return { ...found, source: live.source, own: true };
+	}
+
+	const model = pageModel(page.path, source, languages);
+	if (!model) return null;
+	const similar = store.publishedHeaders().filter((other) => {
+		return other.path !== page.path && pageModel(other.path, other.source, languages) === model;
+	});
+	for (const { path } of similar.slice(0, MAX_FRAMES)) {
+		const other = store.list().find((item) => item.path === path)!;
+		const live = { path, source: store.version(other.id, other.live!)!.source };
+		const found = await runtime.livePage(live, languages);
+		if (found) return { ...found, source: live.source, own: false };
+	}
+	return null;
+}
+
 /** Absent when the API runs without sign-in. */
 function memberOf(c: Context<Signed>) {
 	return c.env?.member;
@@ -112,7 +147,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	api.use("*", async (c, next) => {
 		const origin = c.req.header("Origin");
 		if (origin && origin !== new URL(c.req.url).origin) return apiError("FORBIDDEN", "Invalid origin", 403);
-		if (c.req.method === "GET" || c.req.path.endsWith("/preview")) return next();
+		if (c.req.method === "GET") return next();
 
 		const operation = pending.then(next);
 		pending = operation.catch(() => {});
@@ -141,19 +176,11 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		return data(queue.lookup(page.id) ?? null);
 	});
 
-	api.post("/pages/:id/preview", async (c) => {
+	/** The page as the site shows it, with the Markdown that it was made from. */
+	api.get("/pages/:id/site", async (c) => {
 		const page = store.page(c.req.param("id"));
-		const { source, attachments } = await requestFields(c);
-		if (!page || typeof source !== "string" || !isIdList(attachments) || attachmentProblem(store, page, attachments))
-			return apiError("VALIDATION", "Invalid draft", 400);
-		if (!runtime.preview) return data(null);
-		return data(
-			await runtime.preview(
-				page.path,
-				source,
-				attachments.map((id) => store.resource(id)!),
-			),
-		);
+		if (!page) return apiError("NOT_FOUND", "Page not found", 404);
+		return data(await sitePage(store, runtime, page));
 	});
 
 	api.get("/pages", () =>

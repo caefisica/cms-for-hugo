@@ -10,6 +10,8 @@ export default defineConfig({
 		compatibilityDate: "2026-12-16",
 		compatibilityFlags: [
 			"nodejs_compat",
+			// The CMS reads its site's pages, and both can be Workers under one workers.dev name.
+			"global_fetch_strictly_public",
 		],
 		entrypoint: "../cms/src/cloudflare.ts",
 		observability: {

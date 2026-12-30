@@ -48,14 +48,21 @@ inventory. It compares revisions and reads changed Markdown from GitHub
 at a fixed commit. The Durable Object records the head, paths, content hashes,
 metadata and revision changes in one SQLite transaction.
 
-The Worker never renders a page, because it cannot run Hugo.
-[The preview](../apps/admin/src/Preview.tsx) shows only the draft's text there.
-[Staging](#staging) shows the real page.
+The Worker never renders a page, because it cannot run Hugo. For the **Page**
+view, [it reads the published page](../apps/cms/src/live-page.ts) from the site.
+The build records the address that Hugo gives each page. For a page added later,
+the Worker tries the addresses that Hugo is likely to use.
 
-Local preview runs the full Hugo binary on a temporary copy. It overlays
-the draft and resources and reads the HTML at Hugo's resolved permalink. A
-sandboxed frame displays the result. Preview bypasses the write queue.
-Both discovery and local preview disable Git metadata in temporary copies.
+The browser [matches the page to its Markdown](../apps/admin/src/sitePage.ts).
+It compares the letters of each Markdown block with those of the HTML elements,
+so it needs no markers in the theme. Text edited since then goes through a
+Markdown renderer. [The frame](../apps/admin/src/pageFrame.ts) shares the CMS's
+origin so that the editor can work inside it. A Content Security Policy at the
+start of the document stops every script of the site, and must stay there.
+
+On a local server, the same view runs the full Hugo binary on a temporary copy
+with the draft and its resources. This bypasses the write queue. Both discovery
+and this copy disable Git metadata.
 
 ## Import and reconciliation
 

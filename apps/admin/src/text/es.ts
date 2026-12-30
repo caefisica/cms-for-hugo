@@ -15,7 +15,6 @@ export const es: Text = {
 	loading: "Cargando…",
 	loadingPages: "Cargando páginas…",
 	home: "Portada",
-	image: "Imagen",
 	like: (example) => `Como “${example}”`,
 	requestFailed: "No se pudo completar. Inténtalo de nuevo.",
 	unreachable: "No hay conexión con el CMS. Revisa tu internet e inténtalo de nuevo.",
@@ -195,10 +194,9 @@ export const es: Text = {
 
 	editor: {
 		view: "Vista",
-		write: "Escribir",
-		blocks: "Bloques",
+		page: "Página",
+		write: "Texto",
 		source: "Código",
-		preview: "Vista previa",
 		working: "Un momento…",
 		unsaved: "Cambios sin guardar",
 		saved: "Borrador guardado",
@@ -269,41 +267,19 @@ export const es: Text = {
 		insert: "Insertar",
 	},
 
-	blocks: {
-		label: (number) => "Bloque " + number,
-		add: "Agregar bloque",
-		addPlaceholder: "Agregar bloque…",
+	pageView: {
+		frame: "Página en el sitio",
+		loading: "Cargando la página del sitio…",
+		borrowed: "Esta página aún no está en el sitio. Lo que rodea al texto es de una página parecida.",
+		missing: "El sitio todavía no tiene una página para este texto, así que edítalo aquí.",
+		empty: "Haz clic aquí para escribir",
+		add: "Agregar texto al final",
+		addBelow: "Agregar debajo",
 		up: "Subir",
 		down: "Bajar",
-		duplicate: "Duplicar bloque",
-		remove: "Quitar bloque",
-		confirmRemove: "¿Quitar este bloque?",
-		shortcode: "Bloque de Hugo",
-		kinds: {
-			paragraph: "Párrafo",
-			heading: "Subtítulo",
-			blockquote: "Cita",
-			list: "Lista",
-			code: "Código",
-			html: "HTML",
-			thematicBreak: "Línea divisoria",
-			definition: "Enlace de referencia",
-		},
-		examples: {
-			Párrafo: "Texto",
-			Subtítulo: "## Subtítulo",
-			Cita: "> Cita",
-			Lista: "- Elemento",
-			Código: "```\nCódigo\n```",
-			Imagen: "![Descripción](imagen.jpg)",
-			"Bloque de Hugo": '{{< figure src="imagen.jpg" >}}',
-		},
-	},
-
-	preview: {
-		frame: "Vista previa de Hugo",
-		failed: "Hugo no pudo mostrar este borrador, así que aquí solo ves el texto.",
-		textOnly: "Aquí solo ves el texto. Para ver la página como quedará en el sitio, guárdala y elígela en Pruebas.",
+		duplicate: "Duplicar",
+		remove: "Quitar",
+		undo: "Recuperar lo quitado",
 	},
 
 	settings: {

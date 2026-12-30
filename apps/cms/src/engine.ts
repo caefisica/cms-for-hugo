@@ -12,7 +12,8 @@ type Entry = ImportedHugoEntry & { source: string };
 /** What the engine's discover operation prints. */
 export interface Inventory {
 	languages: ContentLanguage[];
-	pages: Entry[];
+	/** A page that the site does not show has no permalink. */
+	pages: (Entry & { permalink?: string })[];
 }
 
 type Execute = (operation: "discover" | "preview", body: string) => Promise<unknown>;
