@@ -13,6 +13,7 @@ import { request, type Document } from "./client";
 import { articleQuery, libraryQuery, modelsQuery } from "./queries";
 import { PageBrowser } from "./PageBrowser";
 import { NewPage } from "./NewPage";
+import type { NewPageDraft } from "./pageKinds";
 import { Article } from "./Article";
 
 interface Account {
@@ -90,6 +91,7 @@ function Shell() {
 	const editing = useMatch({ from: article.id, shouldThrow: false });
 	const navigate = useNavigate();
 	const library = useQuery(libraryQuery);
+	const models = useQuery(modelsQuery);
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
@@ -118,10 +120,8 @@ function Shell() {
 		return navigate({ to: "/pages/$id", params: { id } });
 	}
 
-	async function create(form: FormData) {
-		const path = "content/" + String(form.get("path")).trim();
-		const source = "---\ntitle: " + JSON.stringify(form.get("title")) + "\n---\n\n";
-		const doc = await request<Document>("pages", "POST", { path, source });
+	async function create(draft: NewPageDraft) {
+		const doc = await request<Document>("pages", "POST", draft);
 		queryClient.setQueryData(articleQuery(doc.id).queryKey, doc);
 		await open(doc.id);
 		dialog.current?.close();
@@ -169,7 +169,14 @@ function Shell() {
 			>
 				<Outlet />
 			</PageBrowser>
-			<NewPage dialog={dialog} message={message} busy={busy} onCreate={(form) => run(() => create(form))} />
+			<NewPage
+				dialog={dialog}
+				message={message}
+				busy={busy}
+				models={models.data ?? []}
+				pages={library.data?.pages ?? []}
+				onCreate={(draft) => run(() => create(draft))}
+			/>
 		</main>
 	);
 }

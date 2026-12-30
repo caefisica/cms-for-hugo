@@ -10,6 +10,11 @@ Use **Find page** or Ctrl/Command + K to open a page. **Save filter**
 remembers the current section, search, status and sort order in this
 browser. Select up to 20 pages to publish or unpublish in one export.
 
+**New page** asks for a kind of page, such as an exam or a blog post, and puts
+the file where published pages of that kind are. It copies the values that
+they all share, and sets today's date if most of them have one. Choose
+**Other** to type a path.
+
 **Page settings** shows a form for the page's front matter. Hugo has no schema
 for these fields, so the CMS learns them from published pages in the same
 section, at the same depth and with the same layout. Fields that most of them
