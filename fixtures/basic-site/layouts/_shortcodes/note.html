@@ -1,0 +1,5 @@
+{{- if .IsNamedParams -}}
+<aside>{{ .Get "text" }}{{ .Inner }}</aside>
+{{- else -}}
+<aside>{{ .Get 0 }} {{ .Get 1 }}</aside>
+{{- end -}}
