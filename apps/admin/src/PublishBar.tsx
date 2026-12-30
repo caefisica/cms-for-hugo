@@ -3,7 +3,7 @@ import { Button } from "./Button";
 import { Bar } from "./Bar";
 import styles from "./PublishBar.module.css";
 
-export type Action = "save" | "publish" | "unpublish";
+export type Action = "save" | "publish" | "unpublish" | "delete";
 export interface PublishProps {
 	busy: boolean;
 	dirty: boolean;
@@ -35,6 +35,11 @@ export function PublishBar({ page, busy, dirty, onRestore, onAction }: PublishPr
 			{page.live && !page.conflict && (
 				<Button disabled={busy || dirty} onClick={() => onAction("unpublish")}>
 					Unpublish
+				</Button>
+			)}
+			{!page.live && !page.conflict && (
+				<Button disabled={busy} onClick={() => onAction("delete")}>
+					Delete draft
 				</Button>
 			)}
 			<Button primary={dirty} disabled={(!dirty && !page.autosave) || busy} onClick={() => onAction("save")}>

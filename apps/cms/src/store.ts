@@ -258,6 +258,15 @@ export class CmsStore {
 		return this.page(page.id)!;
 	}
 
+	/** Deletes a page and its history. Its uploads stay, since other pages can use them. */
+	remove(page: Page) {
+		this.db.transaction(() => {
+			this.db.prepare("DELETE FROM autosaves WHERE page = ?").run(page.id);
+			this.db.prepare("DELETE FROM versions WHERE page = ?").run(page.id);
+			this.db.prepare("DELETE FROM pages WHERE id = ?").run(page.id);
+		});
+	}
+
 	setLive(page: string, revision: string | null) {
 		if (revision) this.db.prepare("DELETE FROM autosaves WHERE page = ? AND revision = ?").run(page, revision);
 		this.db.prepare("UPDATE pages SET live = ? WHERE id = ?").run(revision, page);

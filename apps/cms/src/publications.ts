@@ -83,6 +83,9 @@ export class Publications {
 		const row = this.row(id);
 		if (!row || row.undoes || this.undone(id)) throw new PublicationConflict("This publication cannot be undone.");
 
+		const deleted = this.deletedPage(row);
+		if (deleted) throw new PublicationConflict(deleted.path + " was deleted, so this publication cannot be undone.");
+
 		const site = this.runtime.github!();
 		const head = await this.syncedCommit(site);
 		const [before, after, now] = await Promise.all([row.parent, row.commit_sha, head].map((sha) => site.files(sha)));
@@ -128,7 +131,7 @@ export class Publications {
 			run: row.run,
 			pages: (JSON.parse(row.pages) as PublishedPage[]).map(({ id, path }) => ({ id, path })),
 			undone: undone.has(row.id),
-			canUndo: !row.undoes && !undone.has(row.id),
+			canUndo: !row.undoes && !undone.has(row.id) && !this.deletedPage(row),
 		}));
 	}
 
@@ -138,6 +141,11 @@ export class Publications {
 			stage: string;
 		}[];
 		return new Set(rows.map(({ stage }) => stage));
+	}
+
+	/** A page of this publication that the CMS no longer has. An undo would bring back its file but not the page. */
+	private deletedPage(row: PublicationRow) {
+		return (JSON.parse(row.pages) as PublishedPage[]).find(({ id }) => !this.store.page(id));
 	}
 
 	private async publishLocally(changes: LiveChange[]) {
