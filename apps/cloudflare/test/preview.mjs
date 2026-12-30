@@ -50,6 +50,8 @@ try {
 	const body = readFileSync(site + "/" + article, "utf8");
 	const cases = [
 		[article, body],
+		[article, '---\ntitle: Note\n---\n{{< note "Solución" "A & B" />}}'],
+		[article, '---\ntitle: Note\n---\n{{< note text="A & B" />}}'],
 		["content/_index.md", "---\ntitle: Home\n---\n"],
 		[article, "---\ntitle: Edited\nlayout: terms\ntags: [physics, waves]\n---\n"],
 		[article, "---\ntitle: Revised\nlayout: terms\ntags: [optics]\n---\n"],
@@ -62,10 +64,17 @@ try {
 		assert.equal(normalize(preview.html), normalize(nativePreview(path, source)));
 	}
 
-	const invalid = await worker.fetch("/" + article, { method: "POST", body: "{{< unknown >}}" });
-	const fallback = await invalid.json();
-	assert.equal(fallback.themed, false);
-	assert.match(fallback.reason, /unknown shortcode/);
+	for (const [source, reason] of [
+		["{{< unknown >}}", /unknown shortcode/],
+		['{{< note "first" text="second" />}}', /cannot mix/],
+		['{{< pdf file="article.pdf" />}}', /closing syntax/],
+		['{{< note text="Missing close" >}}', /closing syntax/],
+	]) {
+		const invalid = await worker.fetch("/" + article, { method: "POST", body: source });
+		const fallback = await invalid.json();
+		assert.equal(fallback.themed, false);
+		assert.match(fallback.reason, reason);
+	}
 	console.log("Worker theme, shortcode, home and taxonomy previews matched Hugo");
 } finally {
 	await worker.stop();
