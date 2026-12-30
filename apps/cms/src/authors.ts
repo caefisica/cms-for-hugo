@@ -1,3 +1,4 @@
+import type { Signature } from "./github-api.js";
 import type { SqlDatabase } from "./store.js";
 
 /** How the site's Git history names a member. It outlives the member's account. */
@@ -38,17 +39,19 @@ function address({ id, login, github }: Author) {
 	return login && github ? `${github}+${login}@users.noreply.github.com` : id + "@cms-for-hugo.invalid";
 }
 
-/** Adds the trailers that GitHub reads as co-authors. */
-export function creditAuthors(message: string, authors: Author[]) {
-	if (!authors.length) return message;
-	const trailers = authors.map((author) => {
-		const name = author.name.replace(/[<>\p{Cc}]/gu, "").trim();
-		return `Co-authored-by: ${name || "Editor"} <${address(author)}>`;
-	});
-	return message + "\n\n" + trailers.join("\n");
+function signature(author: Author): Signature {
+	const name = author.name.replace(/[<>\p{Cc}]/gu, "").trim();
+	return { name: name || "Editor", email: address(author) };
 }
 
-export function creditedNames(message: string) {
+/** Makes the first person the author of the commit. GitHub reads the trailers as co-authors. */
+export function creditAuthors(message: string, people: Author[]) {
+	const [author, ...others]: (Signature | undefined)[] = people.map(signature);
+	const trailers = others.map((other) => `Co-authored-by: ${other!.name} <${other!.email}>`);
+	return { author, message: trailers.length ? message + "\n\n" + trailers.join("\n") : message };
+}
+
+export function coAuthorNames(message: string) {
 	// The first line is the note of an editor, which can hold any text.
 	const trailers = message.slice(message.indexOf("\n") + 1);
 	return [...trailers.matchAll(/^Co-authored-by: (.+) <[^<>]*>$/gm)].map(([, name]) => name);

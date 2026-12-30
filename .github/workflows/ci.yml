@@ -62,7 +62,7 @@ jobs:
       CMS_GITHUB_REPO: ${{ vars.CMS_FOR_HUGO_GITHUB_REPO }}
       CMS_GITHUB_BRANCH: ${{ vars.CMS_FOR_HUGO_GITHUB_BRANCH }}
       CMS_ADMIN_PASSWORD: ${{ secrets.CMS_FOR_HUGO_ADMIN_PASSWORD }}
-      CMS_COMMIT_AUTHOR: ${{ vars.CMS_FOR_HUGO_COMMIT_AUTHOR }}
+      CMS_COMMITTER: ${{ vars.CMS_FOR_HUGO_COMMITTER }}
       CMS_SITE_URL: ${{ vars.CMS_FOR_HUGO_SITE_URL }}
 
     steps:
@@ -105,7 +105,7 @@ jobs:
             printf 'CMS_FOR_HUGO_GITHUB_REPO=%s\n' "$CMS_GITHUB_REPO"
             printf 'CMS_FOR_HUGO_GITHUB_BRANCH=%s\n' "$CMS_GITHUB_BRANCH"
             printf 'CMS_ADMIN_PASSWORD=%s\n' "$CMS_ADMIN_PASSWORD"
-            printf 'CMS_FOR_HUGO_COMMIT_AUTHOR=%s\n' "$CMS_COMMIT_AUTHOR"
+            printf 'CMS_FOR_HUGO_COMMITTER=%s\n' "$CMS_COMMITTER"
             printf 'CMS_FOR_HUGO_SITE_URL=%s\n' "$CMS_SITE_URL"
           } > .dev.vars
 

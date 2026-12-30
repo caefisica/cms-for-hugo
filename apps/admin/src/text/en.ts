@@ -57,7 +57,7 @@ export const en = {
 		setupHeading: "Set up your passkey",
 		signInHeading: "Sign in to your workspace",
 		registerHelp:
-			"Paste your invitation or recovery code, then approve the device prompt. Recovery replaces all previous passkeys.",
+			"Paste your invitation or recovery code, then approve the device prompt. No code? Ask whoever runs this CMS for an invitation. Recovery replaces all previous passkeys.",
 		setupHelp:
 			"Enter the site setup code, then approve your device prompt. After registration, open Team to save a recovery code.",
 		signInHelp: "Use your fingerprint, face, device PIN or security key.",

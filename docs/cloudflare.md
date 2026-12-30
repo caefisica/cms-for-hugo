@@ -53,10 +53,10 @@ chmod 600 apps/cloudflare/.dev.vars
 - `CMS_ADMIN_ORIGIN`: the exact HTTPS origin of the deployed CMS. Passkeys and
   staging links belong to it. `bun run dev:cloudflare` replaces it with
   `http://localhost:8787`.
-- `CMS_FOR_HUGO_COMMIT_AUTHOR`: optional. The author of the CMS's commits, as
+- `CMS_FOR_HUGO_COMMITTER`: optional. The committer of the CMS's commits, as
   `Name <email>`. For a GitHub App's bot, use
   `app[bot] <ID+app[bot]@users.noreply.github.com>`, with the ID from
-  `https://api.github.com/users/app[bot]`. This only names the author: the
+  `https://api.github.com/users/app[bot]`. This only names the committer: the
   token still makes the push, and GitHub shows no Verified badge.
 - `CMS_FOR_HUGO_SITE_URL`: optional. Where visitors read the site. The admin
   links to it as **View site**. Hugo's `baseURL` is not used, because a test
@@ -111,7 +111,7 @@ day. Publishing works without them.
 - Variable `CMS_FOR_HUGO_ORIGIN`: the HTTPS origin of the deployed CMS.
 - Variable `CMS_FOR_HUGO_GITHUB_REPO`: the target repository.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
-- Variables `CMS_FOR_HUGO_COMMIT_AUTHOR` and `CMS_FOR_HUGO_SITE_URL`: optional,
+- Variables `CMS_FOR_HUGO_COMMITTER` and `CMS_FOR_HUGO_SITE_URL`: optional,
   as described above.
 - Variable `CMS_FOR_HUGO_DEPLOY`: `true` once the other values are ready.
 

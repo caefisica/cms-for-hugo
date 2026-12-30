@@ -5,11 +5,12 @@ export interface GitHubApiOptions {
 	repo: string;
 	branch: string;
 	token: string;
-	author?: CommitAuthor;
+	/** Whom Git names as the committer: the CMS or its bot. */
+	committer?: Signature;
 }
 
-/** Whom the site's Git history names for the commits that the CMS makes. */
-export interface CommitAuthor {
+/** How a commit names someone. */
+export interface Signature {
 	name: string;
 	email: string;
 }
@@ -34,6 +35,8 @@ export interface GitHubSite {
 export interface CommitInput {
 	parent: string;
 	message: string;
+	/** The person behind the change. Without one, the committer is also the author. */
+	author?: Signature;
 	files: FileChange[];
 	/** Reads an upload's content when it is its turn to be sent. */
 	upload(id: string): Uint8Array;
@@ -47,12 +50,12 @@ export class SiteChangedError extends Error {
 	}
 }
 
-const DEFAULT_AUTHOR: CommitAuthor = { name: "CMS for Hugo", email: "cms-for-hugo@localhost" };
+const DEFAULT_COMMITTER: Signature = { name: "CMS for Hugo", email: "cms-for-hugo@localhost" };
 
 /** Reads "Name <email>", the form that Git uses. */
-export function parseCommitAuthor(value: string): CommitAuthor {
+export function parseSignature(value: string): Signature {
 	const [, name, email] = /^([^<>\p{Cc}]+) <([^<>\s@]+@[^<>\s@]+)>$/u.exec(value.trim()) ?? [];
-	if (!name) throw new Error('Write the commit author as "Name <email>".');
+	if (!name) throw new Error('Write the committer as "Name <email>".');
 	return { name, email };
 }
 
@@ -196,7 +199,7 @@ export async function readSiteFiles(options: GitHubApiOptions, commit: string) {
 	return new Map([...files].filter(([path]) => validFilePath(path)));
 }
 
-async function commitFiles(options: GitHubApiOptions, { parent, message, files, upload }: CommitInput) {
+async function commitFiles(options: GitHubApiOptions, { parent, message, author, files, upload }: CommitInput) {
 	const written = new Map<string, string | null>();
 	// One at a time: a few uploads together would fill a Worker's memory.
 	for (const { path, content } of files) {
@@ -206,6 +209,7 @@ async function commitFiles(options: GitHubApiOptions, { parent, message, files, 
 		else written.set(path, await createBlob(options, Buffer.from(upload(content.upload)).toString("base64"), "base64"));
 	}
 
+	const committer = options.committer ?? DEFAULT_COMMITTER;
 	const base = await githubJson<{ tree: { sha: string } }>(options, "/git/commits/" + parent);
 	const tree = await post<{ sha: string }>(options, "/git/trees", {
 		base_tree: base.tree.sha,
@@ -215,7 +219,8 @@ async function commitFiles(options: GitHubApiOptions, { parent, message, files, 
 		message,
 		tree: tree.sha,
 		parents: [parent],
-		author: options.author ?? DEFAULT_AUTHOR,
+		author: author ?? committer,
+		committer,
 	});
 	await moveBranch(options, commit.sha);
 	return { commit: commit.sha, files: written };

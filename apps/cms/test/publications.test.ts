@@ -1,7 +1,7 @@
 import { afterEach, expect, mock, setSystemTime, test } from "bun:test";
 import { createCmsApi, type CmsRuntime } from "../src/api";
 import { ciRoutes } from "../src/ci";
-import { SiteChangedError, type CommitInput, type GitHubSite } from "../src/github-api";
+import { SiteChangedError, type CommitInput, type GitHubSite, type Signature } from "../src/github-api";
 import { gitBlobSha } from "../src/export-plan";
 import { createNodeCmsStore } from "../src/node-store";
 import { Publications } from "../src/publications";
@@ -23,7 +23,7 @@ type Files = Record<string, string>;
 
 /** A branch held in memory. Each commit is the whole site, by path. */
 function repository(first: Files) {
-	const commits: { files: Files; message: string }[] = [{ files: first, message: "first" }];
+	const commits: { files: Files; message: string; author?: Signature }[] = [{ files: first, message: "first" }];
 	const blobs = new Map<string, string>();
 	const position = (commit: string) => Number(commit.slice("commit-".length));
 
@@ -34,9 +34,9 @@ function repository(first: Files) {
 	}
 	Object.values(first).forEach(store);
 
-	function push(changes: Record<string, string | null>, message = "push") {
+	function push(changes: Record<string, string | null>, message = "push", author?: Signature) {
 		const entries = Object.entries({ ...commits.at(-1)!.files, ...changes }).filter(([, text]) => text !== null);
-		commits.push({ files: Object.fromEntries(entries) as Files, message });
+		commits.push({ files: Object.fromEntries(entries) as Files, message, author });
 		return "commit-" + (commits.length - 1);
 	}
 
@@ -46,7 +46,7 @@ function repository(first: Files) {
 		files: async (commit) =>
 			new Map(Object.entries(commits[position(commit)].files).map(([path, text]) => [path, store(text)])),
 		includes: async (commit, ancestor) => position(commit) >= position(ancestor),
-		async commit({ parent, message, files, upload }: CommitInput) {
+		async commit({ parent, message, author, files, upload }: CommitInput) {
 			if (parent !== (await site.head())) throw new SiteChangedError();
 			const texts = files.map(({ path, content }): [string, string | null] => {
 				if (!content) return [path, null];
@@ -54,7 +54,7 @@ function repository(first: Files) {
 				if ("sha" in content) return [path, blobs.get(content.sha)!];
 				return [path, new TextDecoder().decode(upload(content.upload))];
 			});
-			const commit = push(Object.fromEntries(texts), message);
+			const commit = push(Object.fromEntries(texts), message, author);
 			return { commit, files: new Map(texts.map(([path, text]) => [path, text === null ? null : store(text)])) };
 		},
 		startStage: async () => {},
@@ -352,7 +352,7 @@ test("unpublishing keeps an upload that another page uses and a file that was re
 	expect(names).not.toContain("content/first.md");
 });
 
-test("a commit credits everyone who worked on the published text, and whoever takes it back", async () => {
+test("the first editor of the published text is the author of the commit, and the others are co-authors", async () => {
 	const { repo, store, api, page } = await fixture();
 	const [ana, beto] = ["ana-id", "beto-id"];
 	store.authors.add(ana, "Ana");
@@ -366,9 +366,13 @@ test("a commit credits everyone who worked on the published text, and whoever ta
 		const { id, draft } = page(EXAM);
 		return call(member, "PUT", "pages/" + id, { source, draft, attachments: [], autosave });
 	}
-	const credits = () => repo.commits.at(-1)!.message.match(/^Co-authored-by: .*$/gm);
-	const anaCredit = "Co-authored-by: Ana Ruiz <42+Ana-GH@users.noreply.github.com>";
-	const betoCredit = `Co-authored-by: Beto <${beto}@cms-for-hugo.invalid>`;
+	function credits() {
+		const { author, message } = repo.commits.at(-1)!;
+		const coAuthors = [...message.matchAll(/^Co-authored-by: (.*)$/gm)].map(([, person]) => person);
+		return [`${author!.name} <${author!.email}>`, ...coAuthors];
+	}
+	const anaCredit = "Ana Ruiz <42+Ana-GH@users.noreply.github.com>";
+	const betoCredit = `Beto <${beto}@cms-for-hugo.invalid>`;
 
 	expect(await call(ana, "PUT", "profile", { name: "Ana Ruiz", login: "nobody" })).toBe(400);
 	expect(await call(ana, "PUT", "profile", { name: "Ana Ruiz", login: "@ana-gh" })).toBe(200);
@@ -385,7 +389,7 @@ test("a commit credits everyone who worked on the published text, and whoever ta
 	expect(credits()).toEqual([anaCredit]);
 
 	await call(ana, "PUT", "profile", { name: "Ana Ruiz", login: null });
-	const unlinkedCredit = `Co-authored-by: Ana Ruiz <${ana}@cms-for-hugo.invalid>`;
+	const unlinkedCredit = `Ana Ruiz <${ana}@cms-for-hugo.invalid>`;
 	await write(ana, "Built on the draft that the undo kept\n", false);
 	await call("admin", "POST", `pages/${id}/publish`, page(EXAM));
 	expect(credits()).toEqual([unlinkedCredit, betoCredit]);

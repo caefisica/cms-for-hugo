@@ -103,10 +103,10 @@ history, so nothing is asked there. The model runs in
 
 ### Who a commit names
 
-The CMS is the author of each commit. Set
-[`CMS_FOR_HUGO_COMMIT_AUTHOR`](cloudflare.md#settings) to use a bot account.
-Everyone whose edits the commit holds is a co-author. A commit without edits,
-such as an undo, names the person who made it.
+The author of a commit is the first person who edited the published text. The
+others are co-authors. A commit without edits, such as an undo, names the person
+who made it. The CMS is the committer, which GitHub shows after the author. Set
+[`CMS_FOR_HUGO_COMMITTER`](cloudflare.md#settings) to use a bot account.
 
 Under **Team**, each person sets the name that commits show and can add a
 GitHub username. GitHub then links the commit to that profile. The CMS checks
