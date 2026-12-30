@@ -3,6 +3,8 @@ import { gzipSync } from "node:zlib";
 import { resolve } from "node:path";
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { Catalog } from "../apps/cms/src/catalog";
+import type { Inventory } from "../apps/cms/src/engine";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const siteDist = `${root}/apps/site/dist`;
@@ -16,13 +18,15 @@ mkdirSync(`${output}/admin`, { recursive: true });
 if (existsSync(siteDist)) cpSync(siteDist, output, { recursive: true });
 cpSync(adminDist, `${output}/admin`, { recursive: true });
 
-function buildCatalog(site: string) {
+function buildCatalog(site: string): Catalog {
 	const commit = execFileSync("git", ["-C", site, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-	const pages = execFileSync("go", ["run", ".", resolve(site), "discover"], {
+	const inventory = execFileSync("go", ["run", ".", resolve(site), "discover"], {
 		cwd: resolve(root, "apps/engine"),
+		encoding: "utf8",
 		maxBuffer: 24 * 1024 * 1024,
 	});
-	return { commit, data: gzipSync(pages).toString("base64") };
+	const { languages, pages } = JSON.parse(inventory) as Inventory;
+	return { commit, languages, data: gzipSync(JSON.stringify(pages)).toString("base64") };
 }
 
 const site = process.env.HUGO_SITE_DIR;

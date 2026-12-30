@@ -65,7 +65,7 @@ export function Sidebar({
 				</button>
 				<button aria-current={view === "Pages" && folder === undefined} onClick={() => setFolder(undefined)}>
 					<Files size={18} />
-					All pages<span>{library?.pages.length}</span>
+					All pages<span>{library && Object.values(groups).flat().length}</span>
 				</button>
 				{Object.keys(groups)
 					.sort()

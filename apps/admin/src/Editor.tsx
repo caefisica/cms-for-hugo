@@ -109,7 +109,7 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 										{blocks ? "Write" : "Blocks"}
 									</Button>
 								)}
-								{!source && !formOnly && /\/_?index\.md$/.test(draft.path) && (
+								{!source && !formOnly && draft.bundle && (
 									<Button disabled={busy} aria-expanded={media} onClick={() => setMedia(!media)}>
 										Insert media
 									</Button>

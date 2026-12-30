@@ -91,7 +91,7 @@ function contentPath(collection: CollectionMaterialization, item: MaterializedCo
 	if (item.source) {
 		const parts = item.source.path.split("/");
 		for (const part of parts) assertSafeName(part, "path component");
-		if (parts[0] !== "content" || !item.source.path.endsWith(".md")) throw new Error("Invalid Hugo source path");
+		if (parts[0] !== "content" || !/\.(md|markdown)$/.test(item.source.path)) throw new Error("Invalid Hugo source path");
 		return { directory: parts.slice(0, -1).join("/"), markdownPath: item.source.path };
 	}
 

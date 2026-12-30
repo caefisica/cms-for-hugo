@@ -8,6 +8,24 @@ export interface Page {
 	path: string;
 	draft: string;
 	live: string | null;
+	/** The code of the page's language. */
+	language: string;
+	/** The folder that holds the file, inside the language's folder. Empty at the top. */
+	folder: string;
+	/** The filename without its extension and language suffix. */
+	name: string;
+	/** An _index page, which stands for its section. */
+	list: boolean;
+	/** An index page, which has a folder of its own. */
+	bundle: boolean;
+}
+
+/** Where Hugo reads the pages of one language. */
+export interface ContentLanguage {
+	code: string;
+	name: string;
+	folder: string;
+	suffix: string;
 }
 
 export interface Resource {
@@ -45,6 +63,7 @@ export interface PageModel {
 	pages: number;
 	/** The title of one page of this kind. */
 	example: string | null;
+	/** Folders that hold such pages, inside the folder of any language. */
 	folders: string[];
 	defaults: Record<string, unknown>;
 	fields: ModelField[];
@@ -73,6 +92,8 @@ export interface ShortcodeModel {
 
 export interface Library {
 	pages: Page[];
+	/** The default language comes first. Empty until the first import. */
+	languages: ContentLanguage[];
 	canImport: boolean;
 }
 
@@ -103,9 +124,7 @@ export interface Publication {
 
 export function title(page: Page) {
 	if (page.title) return page.title;
-	const parts = page.path.slice(8).split("/");
-	const filename = parts.pop()!.replace(/\.md$/, "");
-	return ["index", "_index"].includes(filename) ? (parts.pop() ?? "Home") : filename;
+	return page.bundle ? page.folder.split("/").at(-1) || "Home" : page.name;
 }
 
 export function status(page: Page) {

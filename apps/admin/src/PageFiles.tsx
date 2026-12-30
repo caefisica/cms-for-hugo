@@ -11,7 +11,7 @@ interface Props {
 }
 
 export function PageFiles({ draft, busy, onUpload, onChange }: Props) {
-	const { path, resources, siteFiles } = draft;
+	const { path, bundle, resources, siteFiles } = draft;
 	const attached = new Set(resources.map(({ filename }) => filename));
 	const others = siteFiles.filter((name) => !attached.has(name));
 
@@ -28,9 +28,7 @@ export function PageFiles({ draft, busy, onUpload, onChange }: Props) {
 					await onUpload(file);
 				}}
 			/>
-			{!/\/_?index\.md$/.test(path) && (
-				<small>This page shares its folder, {path.slice(0, path.lastIndexOf("/"))}, with other pages.</small>
-			)}
+			{!bundle && <small>This page shares its folder, {path.slice(0, path.lastIndexOf("/"))}, with other pages.</small>}
 			{resources.map(({ id, filename }) => (
 				<div key={id} className={styles.file}>
 					<span className={styles.name}>

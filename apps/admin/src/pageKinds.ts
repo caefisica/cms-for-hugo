@@ -1,4 +1,4 @@
-import { title, type Page, type PageModel } from "./client";
+import { title, type ContentLanguage, type Page, type PageModel } from "./client";
 
 export interface Folder {
 	path: string;
@@ -12,19 +12,22 @@ export interface NewPageDraft {
 
 const maxNamedFolders = 3;
 
-/** Map each folder with an `_index.md` to that page. */
-function sectionPages(pages: Page[]) {
+/** A site that has not been imported has no languages, only the content folder. */
+export const wholeSite: ContentLanguage = { code: "", name: "", folder: "content", suffix: "" };
+
+/** Map each section to its page, in this language where it is translated. */
+function sectionPages(pages: Page[], language: ContentLanguage) {
 	const sections = new Map<string, Page>();
 	for (const page of pages) {
-		const folder = /^content\/(.+)\/_index\.md$/.exec(page.path)?.[1];
-		if (folder) sections.set(folder, page);
+		if (!page.list || !page.folder) continue;
+		if (page.language === language.code || !sections.has(page.folder)) sections.set(page.folder, page);
 	}
 	return sections;
 }
 
 /** Name a kind after its layout and the sections that hold it. */
-export function kindLabel({ layout, list, folders, section }: PageModel, pages: Page[]) {
-	const sections = sectionPages(pages);
+export function kindLabel({ layout, list, folders, section }: PageModel, pages: Page[], language: ContentLanguage) {
+	const sections = sectionPages(pages, language);
 	const places = folders.length <= maxNamedFolders ? folders : [section];
 	const names = places.map((folder) => {
 		const page = sections.get(folder);
@@ -44,8 +47,8 @@ export function pageKinds(models: PageModel[]) {
  * List where a page of this kind can go. A section at the same depth counts
  * even when it has no such page yet, as with the first exam of a new course.
  */
-export function kindFolders({ folders, section }: PageModel, pages: Page[]): Folder[] {
-	const sections = sectionPages(pages);
+export function kindFolders({ folders, section }: PageModel, pages: Page[], language: ContentLanguage): Folder[] {
+	const sections = sectionPages(pages, language);
 	const depth = (folder: string) => folder.split("/").length;
 	const depths = new Set(folders.map(depth));
 	const siblings = [...sections.keys()].filter(
@@ -80,12 +83,14 @@ function yamlLine([name, value]: [string, unknown]) {
 
 export function kindDraft(
 	model: PageModel,
+	language: ContentLanguage,
 	folder: string,
 	slug: string,
 	heading: string,
 	today: string,
 ): NewPageDraft {
-	const file = model.list ? slug + "/_index.md" : model.bundle ? slug + "/index.md" : slug + ".md";
+	const name = model.list ? slug + "/_index" : model.bundle ? slug + "/index" : slug;
+	const file = name + language.suffix + ".md";
 	const dated = model.fields.some(({ name, pages }) => name === "date" && pages >= model.pages / 2);
 
 	// The CMS decides when a page goes live, so a new page is never a Hugo draft.
@@ -95,9 +100,9 @@ export function kindDraft(
 	if (dated) lines.push("date: " + today);
 	lines.push(...Object.entries(defaults).map(yamlLine));
 
-	return { path: ["content", folder, file].filter(Boolean).join("/"), source: pageSource(lines) };
+	return { path: [language.folder, folder, file].filter(Boolean).join("/"), source: pageSource(lines) };
 }
 
-export function blankDraft(path: string, heading: string): NewPageDraft {
-	return { path: "content/" + path.trim(), source: pageSource([yamlLine(["title", heading])]) };
+export function blankDraft(language: ContentLanguage, path: string, heading: string): NewPageDraft {
+	return { path: language.folder + "/" + path.trim(), source: pageSource([yamlLine(["title", heading])]) };
 }

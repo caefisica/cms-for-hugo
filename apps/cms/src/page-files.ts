@@ -3,7 +3,8 @@ import type { CmsStore, Page } from "./store.js";
 /** Leaves room for the other columns in a Durable Object row, which holds at most 8 MB. */
 export const MAX_UPLOAD_BYTES = 7_500_000;
 
-const INDEX_PAGE = /\/_?index\.md$/;
+/** Also matches a translation, such as index.fr.md. */
+const INDEX_PAGE = /\/_?index(\.[\w-]+)?\.(md|markdown)$/;
 
 export function pageFolder(path: string) {
 	return path.slice(0, path.lastIndexOf("/") + 1);

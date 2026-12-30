@@ -39,7 +39,8 @@ Clients must switch to the [page API](docs/publishing.md).
 ## What it does
 
 - Imports Markdown from every section under `content/` with **Import from Hugo**.
-- Finds pages by path and filters drafts, changes and published pages.
+- Finds pages by path and filters them by language, drafts, changes and published pages.
+- Creates pages in the folder or with the filename suffix of their language.
 - Saves complete Markdown revisions and restores previous versions for review.
 - Adds uploaded resources to page bundles.
 - Detects outside edits to managed files and refuses to overwrite them silently.

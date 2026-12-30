@@ -93,6 +93,7 @@ function Shell() {
 	const library = useQuery(libraryQuery);
 	const models = useQuery(modelsQuery);
 	const dialog = useRef<HTMLDialogElement>(null);
+	const [language, setLanguage] = useState("");
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
 
@@ -127,6 +128,8 @@ function Shell() {
 				message={message || library.error?.message || ""}
 				busy={busy}
 				library={library.data}
+				language={language}
+				onLanguage={setLanguage}
 				onBackup={() =>
 					run(async () => {
 						await onBackup();
@@ -167,6 +170,8 @@ function Shell() {
 				busy={busy}
 				models={models.data ?? []}
 				pages={library.data?.pages ?? []}
+				languages={library.data?.languages ?? []}
+				browsedLanguage={language}
 				onCreate={(draft) => run(() => create(draft))}
 			/>
 		</main>

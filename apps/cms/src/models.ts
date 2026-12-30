@@ -1,3 +1,4 @@
+import { locatePage, type ContentLanguage } from "./languages.js";
 import { markdownBody, parameters } from "./metadata.js";
 import { isLong, ranked, reusedValues } from "./values.js";
 
@@ -22,6 +23,7 @@ export interface PageModel {
 	pages: number;
 	/** The title of one page of this kind. */
 	example: string | null;
+	/** Folders that hold such pages, inside the folder of any language. */
 	folders: string[];
 	defaults: Record<string, unknown>;
 	fields: ModelField[];
@@ -40,12 +42,11 @@ interface Member {
 
 const isoDate = /^\d{4}-\d{2}-\d{2}(?:[Tt ].*)?$/;
 
-function location(path: string) {
-	const parts = path.split("/").slice(1);
-	const file = parts.pop()!;
-	const bundle = file === "index.md" || file === "_index.md";
-	const folders = bundle ? parts : [...parts, file];
-	return { folders, bundle, list: file === "_index.md" };
+/** A page's own address inside its language, where a bundle is named after its folder. */
+function location(path: string, languages: ContentLanguage[]) {
+	const { folder, name, bundle, list } = locatePage(path, languages);
+	const parents = folder ? folder.split("/") : [];
+	return { folders: bundle ? parents : [...parents, name], bundle, list };
 }
 
 function layoutOf(params: Record<string, unknown>) {
@@ -53,8 +54,8 @@ function layoutOf(params: Record<string, unknown>) {
 	return typeof layout === "string" && layout ? layout : null;
 }
 
-export function modelId(path: string, params: Record<string, unknown>) {
-	const { folders, list } = location(path);
+export function modelId(path: string, params: Record<string, unknown>, languages: ContentLanguage[]) {
+	const { folders, list } = location(path, languages);
 	return JSON.stringify([folders.length > 1 ? folders[0] : "", folders.length, list, layoutOf(params)]);
 }
 
@@ -87,7 +88,7 @@ function describeField(name: string, members: Member[]): ModelField {
 	return { name, type, pages: values.length, constant, suggestions: suggestions(type, values) };
 }
 
-function describeModel(id: string, members: Member[]): PageModel {
+function describeModel(id: string, members: Member[], languages: ContentLanguage[]): PageModel {
 	const [section, , list, layout] = JSON.parse(id) as [string, number, boolean, string | null];
 	const names = new Set(members.flatMap(({ params }) => Object.keys(params).filter((name) => params[name] != null)));
 	const fields = [...names].map((name) => describeField(name, members)).sort((a, b) => b.pages - a.pages);
@@ -95,7 +96,7 @@ function describeModel(id: string, members: Member[]): PageModel {
 	const constants = fields.filter((field) => field.constant).map(({ name }) => [name, members[0].params[name]]);
 	const layoutKey = members[0].params.layout === layout ? "layout" : "type";
 	const titles = members.map(({ params }) => params.title);
-	const locations = members.map(({ path }) => location(path));
+	const locations = members.map(({ path }) => location(path, languages));
 	const share = (matching: unknown[]) => matching.length / members.length;
 
 	return {
@@ -116,8 +117,9 @@ function describeModel(id: string, members: Member[]): PageModel {
 /**
  * Describe the groups of pages that a site already fills in the same way.
  * Hugo has no schema for front matter, so its published pages are the schema.
+ * Translations join the kind of the page they translate.
  */
-export function pageModels(samples: Sample[]): PageModel[] {
+export function pageModels(samples: Sample[], languages: ContentLanguage[]): PageModel[] {
 	const groups = new Map<string, Member[]>();
 
 	for (const { path, source } of samples) {
@@ -128,12 +130,12 @@ export function pageModels(samples: Sample[]): PageModel[] {
 			continue;
 		}
 
-		const id = modelId(path, params);
+		const id = modelId(path, params, languages);
 		const member = { path, params, hasBody: markdownBody(source).trim() !== "" };
 		const group = groups.get(id);
 		if (group) group.push(member);
 		else groups.set(id, [member]);
 	}
 
-	return [...groups].map(([id, members]) => describeModel(id, members)).sort((a, b) => b.pages - a.pages);
+	return [...groups].map(([id, members]) => describeModel(id, members, languages)).sort((a, b) => b.pages - a.pages);
 }

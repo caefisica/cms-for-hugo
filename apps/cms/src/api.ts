@@ -1,4 +1,5 @@
 import { metadata, parameters } from "./metadata.js";
+import { locatePage, type ContentLanguage } from "./languages.js";
 import { modelId, pageModels } from "./models.js";
 import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js";
 import { SiteChangedError, type GitHubSite } from "./github-api.js";
@@ -46,9 +47,9 @@ function apiError(code: string, message: string, status: number, details?: unkno
 	return Response.json({ error: { code, message, details } }, { status });
 }
 
-function pageModel(path: string, source: string) {
+function pageModel(path: string, source: string, languages: ContentLanguage[]) {
 	try {
-		return modelId(path, parameters(source));
+		return modelId(path, parameters(source), languages);
 	} catch {
 		return null;
 	}
@@ -56,14 +57,16 @@ function pageModel(path: string, source: string) {
 
 function document(store: CmsStore, page: Page, revision: Revision) {
 	const resources = revision.attachments.map((id) => ({ id, filename: store.filename(id)! }));
+	const languages = store.languages();
 	return {
 		...page,
+		...locatePage(page.path, languages),
 		...metadata(revision.source),
 		conflict: Boolean(store.conflict(page.id)),
 		autosave: revision.id === page.draft && store.isAutosave(page),
 		updated: revision.created,
 		source: revision.source,
-		model: pageModel(page.path, revision.source),
+		model: pageModel(page.path, revision.source, languages),
 		resources,
 		siteFiles: siteFiles(store, page),
 		history: store.history(page.id),
@@ -143,8 +146,10 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		);
 	});
 
-	api.get("/pages", () => data({ pages: store.summaries(), canImport: Boolean(runtime.importHugo) }));
-	api.get("/models", () => data(pageModels(store.publishedHeaders())));
+	api.get("/pages", () =>
+		data({ pages: store.summaries(), languages: store.languages(), canImport: Boolean(runtime.importHugo) }),
+	);
+	api.get("/models", () => data(pageModels(store.publishedHeaders(), store.languages())));
 	api.get("/shortcodes", () => data(shortcodeModels(store.publishedSources())));
 	api.get("/pages/:id/conflict", (c) => {
 		const page = store.page(c.req.param("id"));

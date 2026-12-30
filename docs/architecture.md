@@ -69,6 +69,12 @@ draft and records its previous live revision as the common base.
 The [review dialog](../apps/admin/src/GitReview.tsx) compares these with
 the incoming version. The API checks both revision IDs before resolving.
 
+[The engine](../apps/engine/languages.go) reads from `hugo config` where each
+language keeps its pages. [One function](../apps/cms/src/languages.ts) uses that
+to find a page's language and folder. A site must keep its pages under
+`content/`. Hugo leaves a language without settings out of that output, so on a
+site with filename suffixes each language needs at least one, such as `label`.
+
 ## Staging
 
 1. [Stages](../apps/cms/src/stages.ts) stores the chosen draft revisions, the

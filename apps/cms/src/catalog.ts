@@ -1,10 +1,13 @@
 import { gunzipSync } from "node:zlib";
 import { validPagePath } from "./export-plan.js";
 import { currentCommit, readChanges, readSiteFiles, targetName, type GitHubApiOptions } from "./github-api.js";
+import type { ContentLanguage } from "./languages.js";
 import type { CmsStore } from "./store.js";
 
-interface Catalog {
+export interface Catalog {
 	commit: string;
+	languages: ContentLanguage[];
+	/** The site's pages as gzipped JSON in Base64. */
 	data: string;
 }
 
@@ -23,6 +26,8 @@ export async function importCatalog(store: CmsStore, catalog: Catalog, options: 
 	const before = store.head(target);
 	const head = await currentCommit(options);
 	if (!head) throw new Error("The GitHub branch is unavailable.");
+	// The languages come from the site's configuration, which only a deployment of the CMS reads again.
+	store.setLanguages(catalog.languages);
 	if (head === before) {
 		// A workspace from before the CMS listed files is up to date but has none.
 		if (!store.gitFiles().length) store.setGitFiles(await readSiteFiles(options, head));

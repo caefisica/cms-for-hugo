@@ -9,6 +9,7 @@ const options = { repo: "owner/site", branch: "main", token: "fixture" };
 const path = "content/posts/story/index.md";
 const catalog = {
 	commit: "initial",
+	languages: [{ code: "en", name: "English", folder: "content", suffix: "" }],
 	data: gzipSync(JSON.stringify([{ path, source: "Original" }])).toString("base64"),
 };
 afterEach(() => mock.restore());
