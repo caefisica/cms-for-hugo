@@ -119,6 +119,8 @@ export interface Publication {
 	id: string;
 	created: number;
 	action: "publish" | "unpublish" | "undo";
+	/** What changed, in the words of the person who published it. */
+	note: string | null;
 	authors: string[];
 	/** Unknown: the site's CI never reported a result. */
 	status: "building" | "live" | "failed" | "unknown";

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ago, fullTime } from "./Ago";
 import { Button } from "./Button";
 import { request, type Page, type Publication } from "./client";
-import { publicationName, publicationState } from "./publicationText";
+import { pageNames, publicationName, publicationState } from "./publicationText";
 import { publicationsQuery, refreshSite } from "./queries";
 import { BuildTag } from "./StatusTag";
 import { ViewHeader } from "./ViewHeader";
@@ -70,7 +70,7 @@ interface ItemProps {
 }
 
 function PublicationItem({ publication, pages, undoing, onUndo }: ItemProps) {
-	const { status, authors, run, created, undone, canUndo } = publication;
+	const { status, note, authors, run, created, undone, canUndo } = publication;
 	const { state, label } = publicationState(publication);
 	const time = fullTime(created);
 	const name = publicationName(publication, pages);
@@ -83,6 +83,7 @@ function PublicationItem({ publication, pages, undoing, onUndo }: ItemProps) {
 			</span>
 			<div>
 				<p className={styles.name}>{name}</p>
+				{note && <p className={styles.detail}>{pageNames(publication.pages, pages)}</p>}
 				<p className={styles.detail}>
 					{authors.length > 0 && authors.join(", ") + " · "}
 					<Ago date={created} />

@@ -6,7 +6,8 @@ import { modelId, pageModels } from "./models.js";
 import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js";
 import { SiteChangedError, type GitHubSite } from "./github-api.js";
 import type { LiveChange } from "./publication-plan.js";
-import { PublicationConflict, Publications } from "./publications.js";
+import { cleanNote, suggestNote, type Writer } from "./publication-note.js";
+import { PublicationConflict, Publications, type PublishOptions } from "./publications.js";
 import { requestFields } from "./request-fields.js";
 import { publicationQueue } from "./schedule.js";
 import { shortcodeModels } from "./shortcodes.js";
@@ -35,6 +36,8 @@ export interface CmsRuntime {
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;
 	/** The repository that CI builds the site from. Absent for a local folder. Throws until it is configured. */
 	github?(): GitHubSite;
+	/** Suggests what a publication changed. Absent without an AI model. */
+	write?: Writer;
 }
 
 export class RuntimeUnavailableError extends Error {
@@ -130,9 +133,9 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	const stages = new Stages(store);
 	let pending = Promise.resolve();
 
-	async function publish(changes: LiveChange[], by?: string, stage?: string) {
+	async function publish(changes: LiveChange[], options: PublishOptions) {
 		await runtime.assertPublishReady?.();
-		await publications.publish(changes, stage, by);
+		await publications.publish(changes, options);
 		for (const { page } of changes) queue.cancel(page);
 	}
 
@@ -322,11 +325,22 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 				"This version is not ready, or something changed since. Stage the pages again.",
 				409,
 			);
-		await publish(approved, memberOf(c), id);
+		const { note } = await requestFields(c);
+		await publish(approved, { stage: id, by: memberOf(c), note: cleanNote(note) });
 		return data(true);
 	});
 
 	api.get("/publications", () => data({ publications: publications.list(), hasLiveStatus: Boolean(runtime.github) }));
+
+	/** A read, because writes wait for each other and publishing must not wait for a model. */
+	api.get("/publication-note", async (c) => {
+		const pages = (c.req.queries("page") ?? []).map((id) => store.page(id));
+		if (!pages.length || pages.length > 20 || pages.includes(undefined))
+			return apiError("VALIDATION", "Choose up to 20 pages", 400);
+
+		const changes = (pages as Page[]).map(({ id, draft }) => ({ page: id, live: draft }));
+		return data({ note: runtime.write ? await suggestNote(store, runtime.write, changes) : null });
+	});
 
 	api.post("/publications/:id/undo", async (c) => {
 		if (!runtime.github) return apiError("UNAVAILABLE", "Undo needs a site connected to GitHub.", 503);
@@ -335,7 +349,7 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	});
 
 	api.post("/bulk", async (c) => {
-		const { pages, action } = await requestFields(c);
+		const { pages, action, note } = await requestFields(c);
 		if (
 			!Array.isArray(pages) ||
 			!pages.length ||
@@ -354,19 +368,20 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		}
 
 		const changes = current.map(({ id, draft }) => ({ page: id, live: action === "publish" ? draft : null }));
-		await publish(changes, memberOf(c));
+		await publish(changes, { by: memberOf(c), note: cleanNote(note) });
 		return data(true);
 	});
 
 	for (const action of ["publish", "unpublish"]) {
 		api.post("/pages/:id/" + action, async (c) => {
-			const { draft, live } = await requestFields(c);
+			const { draft, live, note } = await requestFields(c);
 			const page = store.page(c.req.param("id")!);
 			if (!page) return apiError("NOT_FOUND", "Page not found", 404);
 			if (draft !== page.draft || live !== page.live) return apiError("STALE", "Page changed. Reload first.", 409);
 			if (store.conflict(page.id)) return apiError("CONFLICT", "Review incoming Git changes first.", 409);
 
-			await publish([{ page: page.id, live: action === "publish" ? page.draft : null }], memberOf(c));
+			const change = { page: page.id, live: action === "publish" ? page.draft : null };
+			await publish([change], { by: memberOf(c), note: cleanNote(note) });
 			return data(document(store, store.page(page.id)!, store.version(page.id, page.draft)!));
 		});
 	}

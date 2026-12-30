@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
-import { request, uploadFile, type Document } from "./client";
+import { request, title, uploadFile, type Document } from "./client";
 import { articleQuery, libraryQuery, publicationsQuery, stagesQuery } from "./queries";
 import { Compare } from "./Compare";
 import { GitReview } from "./GitReview";
 import { ui } from "./interfaceText";
 import { Editor, type Action, type Notice } from "./Editor";
+import { PublishDialog } from "./PublishDialog";
 import { useWorkspace } from "./workspaceContext";
 
 const AUTOSAVE_AFTER = 5000;
@@ -20,6 +21,7 @@ export function Article({ initial }: { initial: Document }) {
 	const [revision, setRevision] = useState<Document>();
 	const [notice, setNotice] = useState<Notice>();
 	const [busy, setBusy] = useState(false);
+	const [publishing, setPublishing] = useState(false);
 
 	const key = "draft:" + initial.id;
 	const path = "pages/" + page.id;
@@ -97,10 +99,15 @@ export function Article({ initial }: { initial: Document }) {
 		return action === "publish" ? ui.editor.publishedLocally : ui.editor.unpublished;
 	}
 
-	/** Publishes what is on the screen, so unsaved work is saved first. */
-	async function send(action: "publish" | "unpublish"): Promise<Notice> {
-		const { live, draft: saved } = action === "publish" && dirty ? await save(false) : page;
-		load(await request<Document>(path + "/" + action, "POST", { live, draft: saved }));
+	/** People publish what is on the screen, so unsaved work is saved first. */
+	async function askToPublish() {
+		if (dirty) await save(false);
+		setPublishing(true);
+	}
+
+	async function send(action: "publish" | "unpublish", note?: string): Promise<Notice> {
+		const { live, draft: saved } = page;
+		load(await request<Document>(path + "/" + action, "POST", { live, draft: saved, note }));
 		return { kind: "info", text: await sentMessage(action) };
 	}
 
@@ -117,7 +124,7 @@ export function Article({ initial }: { initial: Document }) {
 
 	function act(action: Action) {
 		if (action === "save") void run(() => saveDraft(false));
-		if (action === "publish") void run(() => send("publish"));
+		if (action === "publish") void run(askToPublish);
 		if (action === "unpublish" && confirm(ui.editor.confirmUnpublish)) void run(() => send("unpublish"));
 		if (action === "delete" && confirm(ui.editor.confirmDelete)) void run(deletePage);
 	}
@@ -194,6 +201,13 @@ export function Article({ initial }: { initial: Document }) {
 				onCompare={(id) => void run(() => compare(id))}
 				onUpload={upload}
 			/>
+			{publishing && (
+				<PublishDialog
+					pages={[{ id: page.id, name: title(page) }]}
+					onPublish={(note) => void run(() => send("publish", note))}
+					onClose={() => setPublishing(false)}
+				/>
+			)}
 			{revision && (
 				<Compare
 					current={draft}

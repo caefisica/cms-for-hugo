@@ -145,9 +145,17 @@ export const en = {
 		publish: "Publish selected",
 		unpublish: "Unpublish selected",
 		clear: "Clear",
-		confirmPublish: (count: number) => `Publish ${pages(count)}?`,
 		confirmUnpublish: (count: number) => `Take ${pages(count)} off the site and keep the drafts?`,
 		done: (count: number) => "Updated " + pages(count),
+	},
+
+	publish: {
+		heading: (count: number) => `Publish ${pages(count)}?`,
+		note: "What changed?",
+		noteHelp: "Optional. Your team and the site's history will show it.",
+		suggesting: "Writing a suggestion. You can type your own or publish now.",
+		suggested: "Suggested by AI from your changes. Edit it if it is not right.",
+		publish: "Publish",
 	},
 
 	newPage: {
@@ -338,7 +346,7 @@ export const en = {
 		chooseUpTo: (max: number) => `Choose 1 to ${max} pages.`,
 		reviewFirst: (page: string) => `Open ${page} and review its Git changes first.`,
 		nothingLeft: "These pages have no unpublished changes left.",
-		confirmPublish: (count: number) => `Publish ${pages(count)} to the site, exactly as staged?`,
+		exactly: "The site gets exactly what you staged.",
 		linkCopied: (until: string) => `Link copied. Anyone who has it can see this version until ${until}.`,
 		versions: "Staged versions",
 		version: (time: string) => "Staged " + time,

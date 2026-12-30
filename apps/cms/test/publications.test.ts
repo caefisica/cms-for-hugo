@@ -124,8 +124,55 @@ async function fixture() {
 		return id;
 	}
 
-	return { repo, store, api, stages, post, publications, reportDeploy, page, edit, publish, stage };
+	return { repo, store, api, runtime, stages, post, publications, reportDeploy, page, edit, publish, stage };
 }
+
+test("the note of an editor opens the commit and names the publication", async () => {
+	const { repo, page, edit, publish, post, publications } = await fixture();
+
+	edit(EXAM, "New exam\n");
+	const { id, draft, live } = page(EXAM);
+	const note = "  Fix question 3\nCo-authored-by: Mallory <m@example.com> ";
+	await post(`pages/${id}/publish`, { draft, live, note });
+	const line = "Fix question 3 Co-authored-by: Mallory <m@example.com>";
+	expect(repo.commits.at(-1)!.message).toStartWith(line + "\n\n");
+
+	edit(NEWS, "Newer news\n");
+	await publish(page(NEWS));
+	const [plain, noted] = await publications();
+	expect(plain.note).toBeNull();
+	expect(noted).toMatchObject({ note: line, authors: [] });
+});
+
+test("a suggestion reads only the changed text, and a failing model suggests nothing", async () => {
+	const { store, page, edit, publish, runtime } = await fixture();
+	const long = "Same words. ".repeat(60);
+	edit(EXAM, long + "Room 4.\n");
+	await publish(page(EXAM));
+	edit(EXAM, long + "Room 9.\n");
+
+	async function suggest(write: CmsRuntime["write"]) {
+		const cms = createCmsApi(store, { ...runtime, write });
+		const response = await cms.request("/admin/api/publication-note?page=" + page(EXAM).id);
+		return (await response.json()).data.note;
+	}
+
+	let material = "";
+	const answer = await suggest(async (_instructions, text) => {
+		material = text;
+		return '"Change the exam room."\n';
+	});
+	expect(answer).toBe("Change the exam room");
+	expect(material).toContain("Room 4.");
+	expect(material).toContain("Room 9.");
+	expect(material.length).toBeLessThan(400);
+
+	expect(await suggest(undefined)).toBeNull();
+	await publish(page(EXAM));
+	expect(await suggest(async () => "Nothing to describe")).toBeNull();
+	edit(EXAM, "Room 12.\n");
+	expect(await suggest(() => Promise.reject(new Error("no quota left")))).toBeNull();
+});
 
 test("an approved stage becomes one commit with its pages and uploads, and nothing else", async () => {
 	const { repo, store, post, edit, stage, api } = await fixture();

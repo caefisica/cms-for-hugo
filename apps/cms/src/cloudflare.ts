@@ -10,8 +10,10 @@ import { readLivePage } from "./live-page.js";
 import { Publications } from "./publications.js";
 import { Stages } from "./stages.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
+import { workersAiWriter } from "./workers-ai.js";
 
 interface Env {
+	AI?: Ai;
 	ASSETS: Fetcher;
 	CMS_STORE: DurableObjectNamespace;
 	CMS_ADMIN_PASSWORD?: string;
@@ -80,6 +82,7 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 			target();
 		},
 		github: () => githubSite(target()),
+		write: env.AI && workersAiWriter(env.AI),
 	};
 }
 

@@ -32,6 +32,7 @@ export default defineConfig({
 				exportName: "CmsStoreDurableObject",
 			}),
 			ASSETS: bindings.assets(),
+			AI: bindings.ai(),
 		},
 		exports: {
 			CmsStoreDurableObject: exports.durableObject({

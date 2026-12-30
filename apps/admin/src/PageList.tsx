@@ -6,6 +6,7 @@ import { Ago } from "./Ago";
 import { Button } from "./Button";
 import { request, status, title, type Page } from "./client";
 import { arrange, pagesInScope, siteSections, statusCounts, type ListSearch } from "./listSearch";
+import { PublishDialog } from "./PublishDialog";
 import { refreshSite, stagesQuery } from "./queries";
 import { StatusTag } from "./StatusTag";
 import { ViewHeader } from "./ViewHeader";
@@ -258,11 +259,11 @@ function Selection({ pages, onDone }: { pages: Page[]; onDone(): void }) {
 	const { canStage = false } = useQuery(stagesQuery).data ?? {};
 	const count = pages.length;
 
-	function change(action: "publish" | "unpublish") {
-		const question = action === "publish" ? ui.list.confirmPublish(count) : ui.list.confirmUnpublish(count);
-		if (!confirm(question)) return;
+	const [publishing, setPublishing] = useState(false);
+
+	function change(action: "publish" | "unpublish", note?: string) {
 		run(async () => {
-			await request("bulk", "POST", { pages, action });
+			await request("bulk", "POST", { pages, action, note });
 			await refreshSite(client);
 			onDone();
 			return ui.list.done(count);
@@ -278,13 +279,20 @@ function Selection({ pages, onDone }: { pages: Page[]; onDone(): void }) {
 					{ui.list.stage}
 				</Button>
 			)}
-			<Button disabled={busy} onClick={() => change("publish")}>
+			<Button disabled={busy} onClick={() => setPublishing(true)}>
 				{ui.list.publish}
 			</Button>
-			<Button disabled={busy} onClick={() => change("unpublish")}>
+			<Button disabled={busy} onClick={() => confirm(ui.list.confirmUnpublish(count)) && change("unpublish")}>
 				{ui.list.unpublish}
 			</Button>
 			<Button onClick={onDone}>{ui.list.clear}</Button>
+			{publishing && (
+				<PublishDialog
+					pages={pages.map((page) => ({ id: page.id, name: title(page) }))}
+					onPublish={(note) => change("publish", note)}
+					onClose={() => setPublishing(false)}
+				/>
+			)}
 		</section>
 	);
 }
