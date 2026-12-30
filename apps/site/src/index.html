@@ -5,9 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="CMS for Hugo keeps editorial state in SQLite, deploys on Cloudflare Workers, and publishes ordinary Hugo files to a GitHub branch."
+      content="An editor for Hugo sites that runs on Cloudflare. Write pages, check them on a private copy of the site, and publish them as one Git commit."
     />
-    <title>CMS for Hugo: database-backed editing for Hugo sites</title>
+    <title>CMS for Hugo: edit your Hugo site in the browser</title>
+    <link rel="canonical" href="https://cms-for-hugo.caefisica.workers.dev/" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#34171d" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CMS for Hugo" />
+    <meta property="og:title" content="Edit your Hugo site in the browser" />
+    <meta
+      property="og:description"
+      content="Write pages, check them on a private copy of the site, and publish them as one Git commit."
+    />
+    <meta property="og:url" content="https://cms-for-hugo.caefisica.workers.dev/" />
+    <meta property="og:image" content="https://cms-for-hugo.caefisica.workers.dev/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Edit your Hugo site in the browser. CMS for Hugo, on Cloudflare." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="assets/bitter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="base.css" />
     <link rel="stylesheet" href="hero.css" />
@@ -24,10 +42,10 @@
       </picture>
 
       <div class="hero__content">
-        <h1>1 Worker publishes ordinary Hugo files.</h1>
+        <h1>Edit your Hugo site in the browser.</h1>
         <p class="hero__lede">
-          CMS for Hugo is database-backed editing for Hugo sites. Drafts stay in SQLite; publication writes Markdown,
-          front matter and page resources Hugo already understands.
+          Write pages, check them on a private copy of the site, and publish them as one Git commit. It runs on
+          Cloudflare, and your theme stays as it is.
         </p>
         <nav class="actions" aria-label="Primary actions">
           <a class="button" href="https://github.com/caefisica/cms-for-hugo/blob/master/docs/cloudflare.md">
@@ -64,8 +82,8 @@
             <div class="proof-card__content">
               <h3>Real Hugo output</h3>
               <p>
-                Publication materializes YAML front matter, Markdown, shortcode blocks, leaf bundles and
-                page resources. The verification builds them with the real Hugo executable.
+                Publishing writes ordinary Markdown, front matter and page files. Your own Hugo build turns them into the
+                site, and also into the private copy you check first.
               </p>
             </div>
           </article>
@@ -77,8 +95,8 @@
             <div class="proof-card__content">
               <h3>A protected handoff</h3>
               <p>
-                A manifest records every managed file. An outside edit stops publication instead of being
-                overwritten silently.
+                If someone changes the same page in Git, the CMS asks you to review both versions. It never overwrites
+                the other edit silently.
               </p>
             </div>
           </article>
@@ -91,19 +109,19 @@
           <img src="assets/detail.webp" alt="" aria-hidden="true" />
         </picture>
         <div class="picture-band__content">
-          <h2 id="flow-title">Edit, promote, materialize, commit.</h2>
+          <h2 id="flow-title">Edit, check, publish, undo.</h2>
           <ol class="flow-list">
-            <li><span>01</span> Edit Markdown and front matter.</li>
-            <li><span>02</span> Promote the draft revision.</li>
-            <li><span>03</span> Materialize every live revision.</li>
-            <li><span>04</span> Commit the changed files to GitHub.</li>
+            <li><span>01</span> Edit the text and fields of any page.</li>
+            <li><span>02</span> Check your drafts on a private copy.</li>
+            <li><span>03</span> Publish them in one commit.</li>
+            <li><span>04</span> Undo the whole publication if you need to.</li>
           </ol>
         </div>
       </section>
 
       <section class="section section--runtime" aria-labelledby="runtime-title">
         <div class="section__intro">
-          <h2 id="runtime-title">Two runtimes, one publication model.</h2>
+          <h2 id="runtime-title">From your repository and back.</h2>
         </div>
 
         <article class="runtime-step">
@@ -112,10 +130,10 @@
           </div>
           <div class="runtime-step__content">
             <p class="step-number">01</p>
-            <h3>Import locally</h3>
+            <h3>Import your site</h3>
             <p>
-              The Node runtime scans an existing <code>content/posts</code> tree, keeps handwritten
-              Markdown lossless, copies page resources into media and reconciles later outside edits.
+              The CMS reads every page under <code>content</code>, in all its languages. It learns the fields and
+              shortcodes your pages use, and an edit changes only the part you touched.
             </p>
           </div>
         </article>
@@ -151,11 +169,10 @@
 
       <section class="section section--final" aria-labelledby="boundary-title">
         <div class="final-panel">
-          <h2 id="boundary-title">Built for the hard part first.</h2>
+          <h2 id="boundary-title">Try it on your site.</h2>
           <p>
-            The repository proves the database, materializer, import path, conflict check, Cloudflare
-            runtime and GitHub handoff. Hugo menus, taxonomies, data files and the broader resource model
-            are still open work.
+            Each site gets its own Worker, with its own drafts and editors. The CMS edits pages; menus, data files
+            and the theme stay in your repository.
           </p>
           <pre><code>bun run deploy:cloudflare</code></pre>
           <a class="button" href="https://github.com/caefisica/cms-for-hugo/blob/master/docs/cloudflare.md">
