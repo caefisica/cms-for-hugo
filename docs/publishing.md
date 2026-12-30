@@ -22,9 +22,15 @@ use come first. Rare fields, and fields with the same value everywhere, are
 under **More fields**. When similar pages have no body text, the form takes the
 place of the editor. An edit rewrites only its own field.
 
-**Blocks** edits Markdown sections. Use **Source** for nested front matter
-or complex shortcodes. **Media** inserts uploads into a page bundle
-(`index.md` or `_index.md`). The editor saves a draft after five seconds
+**Insert block** lists the shortcodes that published pages use and asks for
+their values in a form. Fields come from how those pages write the shortcode,
+so a shortcode that no page uses yet is not listed. Selected text goes inside a
+shortcode that wraps text. Put the cursor in a shortcode's opening tag to edit
+its values in the same form.
+
+**Blocks** edits Markdown sections. Use **Source** for nested front matter.
+**Insert media** adds an upload to a page bundle (`index.md` or `_index.md`)
+and links it after the line with the cursor. The editor saves a draft after five seconds
 of inactivity. Reloading the tab offers to recover unsaved changes.
 Review recovered text before saving if the stored revision has changed.
 
@@ -90,6 +96,8 @@ Use `/admin/api` as the base path. Responses wrap results in `data`.
   resources and history. Add `?revision=ID` to read an older version.
 - `GET /models` describes each kind of published page: its folders, fields,
   field types and repeated values. A page's `model` names the kind it belongs to.
+- `GET /shortcodes` describes each shortcode in published pages: its parameters,
+  whether it wraps text, and how often it is used.
 - `POST /pages` creates a draft from `path` and `source`. Include the
   `content/` prefix and full filename, such as `content/blog/item/index.md`.
 - `POST /resources` takes a multipart `file`. Include its ID in the list of

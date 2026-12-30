@@ -47,6 +47,27 @@ export interface PageModel {
 	fields: ModelField[];
 }
 
+export interface ShortcodeParamModel {
+	/** A positional value is named after its index. */
+	name: string;
+	positional: boolean;
+	type: "text" | "long" | "boolean" | "file";
+	quoted: boolean;
+	required: boolean;
+	example: string;
+	suggestions: string[];
+}
+
+/** How published pages use one shortcode. */
+export interface ShortcodeModel {
+	name: string;
+	percent: boolean;
+	uses: number;
+	wraps: boolean;
+	inline: boolean;
+	params: ShortcodeParamModel[];
+}
+
 export interface Library {
 	pages: Page[];
 	canImport: boolean;

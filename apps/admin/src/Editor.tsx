@@ -1,9 +1,10 @@
 import { Media } from "./Media";
 
-import { lazy, Suspense, useState, useTransition } from "react";
+import { lazy, Suspense, useRef, useState, useTransition } from "react";
 import { Code, SlidersHorizontal } from "@phosphor-icons/react";
 import { frontMatter } from "./frontMatter";
-import { WritingCanvas } from "./WritingCanvas";
+import { placeBlock } from "./shortcodeForm";
+import { WritingCanvas, type CanvasHandle } from "./WritingCanvas";
 import CodeMirror from "@uiw/react-codemirror";
 import { markdown } from "@codemirror/lang-markdown";
 import { EditorView } from "@codemirror/view";
@@ -44,6 +45,7 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 	const [settings, setSettings] = useState(() => window.matchMedia("(min-width: 821px)").matches);
 	const [writing, setWriting] = useState(false);
 	const models = useQuery(modelsQuery);
+	const canvas = useRef<CanvasHandle>(null);
 
 	const meta = frontMatter(draft.source);
 	const model = models.data?.find(({ id }) => id === draft.model);
@@ -105,7 +107,10 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 											if (existing && existing.id !== file.id && !confirm("Replace the attached file?")) return;
 											const link = /\.(png|jpe?g|gif|webp|avif)$/i.test(file.filename) ? "![Image]" : "[Download]";
 											const path = encodeURIComponent(file.filename).replaceAll(")", "%29").replaceAll("(", "%28");
-											const body = meta.body.replaceAll("\r\n", "\n") + "\n\n" + link + "(" + path + ")\n";
+											const text = meta.body.replaceAll("\r\n", "\n");
+											const cursor = canvas.current?.cursor() ?? text.length;
+											const { from, to, insert } = placeBlock(text, cursor, cursor, link + "(" + path + ")");
+											const body = text.slice(0, from) + insert + (text.slice(to) || "\n");
 											onChange({
 												...draft,
 												source: meta.writeBody(body),
@@ -150,7 +155,13 @@ export function Editor({ page, draft, onBack, message, busy, dirty, onAction, on
 												onChange={(text) => update(meta.writeBody(text))}
 											/>
 										) : (
-											<WritingCanvas body={meta.body} busy={busy} onChange={(text) => update(meta.writeBody(text))} />
+											<WritingCanvas
+												ref={canvas}
+												body={meta.body}
+												files={draft.resources.map((file) => file.filename)}
+												busy={busy}
+												onChange={(text) => update(meta.writeBody(text))}
+											/>
 										)}
 									</>
 								)}

@@ -208,6 +208,26 @@ try {
 		/^---\ntitle: "Física IV"\ndate: \d{4}-\d\d-\d\d\nlayout: "course"\n---\n\n$/,
 	);
 
+	store.create("content/notes.md", '{{< note "Tip" >}}\nUse a *pencil*.\n{{< /note >}}\n', true);
+	const lesson = store.create("content/lesson.md", "---\ntitle: Lesson\n---\nFirst.\n\nLast.\n", true);
+	await page.goto(origin + "/admin/pages/" + lesson.id);
+	await page.getByLabel("Article body").getByText("First.").click();
+	await click("Insert block");
+	await page.getByRole("button", { name: /^Note/ }).click();
+	await page.getByLabel("Value").fill("Rule");
+	await page.getByLabel("Text inside").fill("Read twice.");
+	await click("Insert");
+	await page.getByLabel("Article body").getByText('{{< note "Rule" >}}').click();
+	await click("Edit note");
+	await page.getByLabel("Value").fill('The "rule"');
+	await click("Update");
+	await click("Save draft");
+	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
+	assert.equal(
+		store.version(lesson.id, store.page(lesson.id)!.draft)!.source,
+		'---\ntitle: Lesson\n---\nFirst.\n\n{{< note "The \\"rule\\"" >}}\nRead twice.\n{{< /note >}}\n\nLast.\n',
+	);
+
 	const restoredPath = join(site, "restored.sqlite");
 	store.db.prepare("VACUUM INTO ?").run(restoredPath);
 	const restored = createNodeCmsStore(restoredPath);

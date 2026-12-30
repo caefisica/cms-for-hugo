@@ -10,7 +10,7 @@
 	border-block: 1px solid var(--line);
 }
 
-.tools button {
+.tool {
 	display: grid;
 	place-items: center;
 	border-radius: 6px;
@@ -18,8 +18,15 @@
 	height: 34px;
 }
 
-.tools button:hover {
+.tool:hover {
 	background: var(--tint);
+}
+
+@media (pointer: coarse) {
+	.tool {
+		width: 44px;
+		height: 44px;
+	}
 }
 
 .canvas :global(.cm-scroller) {
@@ -49,4 +56,11 @@
 
 .italic {
 	font-style: italic;
+}
+
+.shortcode {
+	border-radius: 4px;
+	background: var(--tint);
+	color: var(--accent);
+	font-size: 0.875em;
 }

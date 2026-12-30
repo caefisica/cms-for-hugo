@@ -1,4 +1,5 @@
 import { markdownBody, parameters } from "./metadata.js";
+import { isLong, ranked, reusedValues } from "./values.js";
 
 export type FieldType = "text" | "long" | "number" | "boolean" | "date" | "list" | "structure";
 
@@ -38,8 +39,6 @@ interface Member {
 }
 
 const isoDate = /^\d{4}-\d{2}-\d{2}(?:[Tt ].*)?$/;
-const longText = 90;
-const maxSuggestions = 100;
 
 function location(path: string) {
 	const parts = path.split("/").slice(1);
@@ -66,13 +65,7 @@ function fieldType(value: unknown): FieldType {
 	if (Array.isArray(value)) return value.every((item) => typeof item === "string") ? "list" : "structure";
 	if (typeof value !== "string") return "structure";
 	if (isoDate.test(value)) return "date";
-	return value.length > longText || value.includes("\n") ? "long" : "text";
-}
-
-function ranked<T>(values: T[]) {
-	const counts = new Map<T, number>();
-	for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-	return [...counts].sort((a, b) => b[1] - a[1]).map(([value]) => value);
+	return isLong(value) ? "long" : "text";
 }
 
 function commonType(values: unknown[]): FieldType {
@@ -81,12 +74,9 @@ function commonType(values: unknown[]): FieldType {
 	return common === "text" && types.includes("long") ? "long" : common;
 }
 
-/** Offer earlier values only when pages reuse them. A title is new on every page. */
 function suggestions(type: FieldType, values: unknown[]) {
 	if (type !== "text" && type !== "list") return [];
-	const used = values.flat().filter((value): value is string => typeof value === "string" && value !== "");
-	const distinct = ranked(used);
-	return distinct.length <= used.length / 2 ? distinct.slice(0, maxSuggestions) : [];
+	return reusedValues(values.flat().filter((value): value is string => typeof value === "string"));
 }
 
 function describeField(name: string, members: Member[]): ModelField {

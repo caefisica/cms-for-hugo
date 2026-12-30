@@ -6,8 +6,12 @@ import styles from "./FieldInput.module.css";
 
 interface Props {
 	name: string;
+	label?: string;
+	hint?: string;
+	placeholder?: string;
+	required?: boolean;
 	field?: Field;
-	model?: ModelField;
+	model?: Pick<ModelField, "type" | "suggestions">;
 	busy: boolean;
 	onChange(value: FieldValue | null, type: FieldType): void;
 }
@@ -86,10 +90,18 @@ function ListInput({ label, values, busy, suggestions, onChange }: ListProps) {
 	);
 }
 
-export function FieldInput({ name, field, model, busy, onChange }: Props) {
+export function FieldInput({
+	name,
+	label = fieldLabel(name),
+	hint = fieldHint(name),
+	placeholder,
+	required,
+	field,
+	model,
+	busy,
+	onChange,
+}: Props) {
 	const id = useId();
-	const label = fieldLabel(name);
-	const hint = fieldHint(name);
 
 	const modelType = model?.type === "long" ? "text" : model?.type;
 	const type = field && field.value !== null ? field.type : (modelType ?? "text");
@@ -135,7 +147,14 @@ export function FieldInput({ name, field, model, busy, onChange }: Props) {
 		);
 	}
 
-	const shared = { id, className: styles.control, readOnly: busy, "aria-describedby": hint && id + "-hint" };
+	const shared = {
+		id,
+		className: styles.control,
+		placeholder,
+		required,
+		readOnly: busy,
+		"aria-describedby": hint && id + "-hint",
+	};
 	const date = type === "date" ? dateParts(text) : null;
 
 	function control() {
@@ -161,7 +180,9 @@ export function FieldInput({ name, field, model, busy, onChange }: Props) {
 			);
 		}
 		if (listId) {
-			return <input {...shared} list={listId} value={text} onChange={(event) => onChange(event.target.value, "text")} />;
+			return (
+				<input {...shared} list={listId} value={text} onChange={(event) => onChange(event.target.value, "text")} />
+			);
 		}
 		return (
 			<textarea

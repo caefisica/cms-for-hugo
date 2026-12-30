@@ -71,6 +71,13 @@ export class CmsStore {
 		`).all() as { path: string; source: string }[];
 	}
 
+	publishedSources() {
+		const rows = this.db.prepare(`
+			SELECT versions.source FROM pages JOIN versions ON versions.id = pages.live
+		`).all() as { source: string }[];
+		return rows.map(({ source }) => source);
+	}
+
 	list(): Page[] {
 		return this.db.prepare("SELECT * FROM pages ORDER BY path").all() as Page[];
 	}
