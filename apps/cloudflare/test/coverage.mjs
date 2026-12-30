@@ -16,13 +16,15 @@ const worker = await unstable_dev("preview-worker.ts", {
 async function diagnostic({ path, source }) {
 	const url = "/" + path.split("/").map(encodeURIComponent).join("/");
 	const response = await worker.fetch(url, { method: "POST", body: source });
-	if (!response.ok) return "HTTP " + response.status;
-	const { themed, reason } = await response.json();
+	if (!response.ok) throw new Error(path + " returned HTTP " + response.status);
+	const { themed, reason, html } = await response.json();
+	if (typeof themed !== "boolean" || !html?.trim()) throw new Error(path + " has no usable preview");
+	if (!themed && !reason?.trim()) throw new Error(path + " has no fallback reason");
 	return themed ? null : reason;
 }
 
 try {
-	const failures = {};
+	const failures = Object.create(null);
 	let rendered = 0;
 	for (const page of pages) {
 		const reason = await diagnostic(page);
