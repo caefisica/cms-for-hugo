@@ -50,6 +50,7 @@ try {
 	const body = readFileSync(site + "/" + article, "utf8");
 	const cases = [
 		[article, body],
+		[article, "---\ntitle: Navigation\nlayout: navigation\n---\n"],
 		[article, '---\ntitle: Paired\n---\n{{< details "Solución" >}}\n\nFirst **step**.\n\nSecond.\n\n{{< /details >}}\n\nAfter.'],
 		[article, '---\ntitle: Note\n---\n{{< note "Solución" "A & B" />}}'],
 		[article, '---\ntitle: Note\n---\n{{< note text="A & B" />}}'],

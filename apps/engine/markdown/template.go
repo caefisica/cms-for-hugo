@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html/template"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -52,20 +53,71 @@ func (in *input) execute(name string, data any) (string, error) {
 	return in.executeAt(name, data, 0)
 }
 
+func (in *input) partial(name string, data any, depth int) (template.HTML, error) {
+	for _, prefix := range []string{"_partials/", "partials/"} {
+		if _, ok := in.Layouts[prefix+name]; ok {
+			html, err := in.executeAt(prefix+name, data, depth+1)
+			return template.HTML(html), err
+		}
+	}
+	return "", fmt.Errorf("missing partial %s", name)
+}
+
+func unique[T comparable](values []T) []T {
+	seen := make(map[T]bool)
+	var result []T
+	for _, value := range values {
+		if !seen[value] {
+			result = append(result, value)
+			seen[value] = true
+		}
+	}
+	return result
+}
+
 func (in *input) functions(depth int) template.FuncMap {
 	return template.FuncMap{
+		"slice": func(values ...string) []string { return values },
+		"in":    slices.Contains[[]string, string],
+		"append": func(value string, items []string) []string {
+			return append(slices.Clip(items), value)
+		},
+		"uniq": func(values any) (any, error) {
+			switch items := values.(type) {
+			case []string:
+				return unique(items), nil
+			case []template.HTML:
+				return unique(items), nil
+			default:
+				return nil, errors.New("uniq requires a string or HTML slice")
+			}
+		},
+		"delimit": strings.Join,
+		"apply": func(items []string, function, name, argument string) ([]template.HTML, error) {
+			if function != "partial" || argument != "." {
+				return nil, errors.New("apply requires a partial with the current item")
+			}
+			var result []template.HTML
+			total := 0
+			for _, item := range items {
+				html, err := in.partial(name, item, depth)
+				if err != nil {
+					return nil, err
+				}
+				total += len(html)
+				if total > 2<<20 {
+					return nil, errors.New("partial collection exceeds 2 MiB")
+				}
+				result = append(result, html)
+			}
+			return result, nil
+		},
 		"dict": dict,
 		"errorf": func(format string, args ...any) (string, error) {
 			return "", fmt.Errorf(format, args...)
 		},
 		"partial": func(name string, data any) (template.HTML, error) {
-			for _, prefix := range []string{"_partials/", "partials/"} {
-				if _, ok := in.Layouts[prefix+name]; ok {
-					html, err := in.executeAt(prefix+name, data, depth+1)
-					return template.HTML(html), err
-				}
-			}
-			return "", fmt.Errorf("missing partial %s", name)
+			return in.partial(name, data, depth)
 		},
 		"site": func() *site { return in.Draft.Site },
 		"default": func(fallback, value any) any {

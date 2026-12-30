@@ -1,0 +1,7 @@
+{{ define "main" }}
+{{ if in (slice "page" "section") .Kind }}
+  {{ $trail := slice "Home" .Title | append .Title }}
+  <nav>{{ delimit (uniq $trail) " › " }}</nav>
+  {{ range apply $trail "partial" "label.html" "." }}{{ . }}{{ end }}
+{{ end }}
+{{ end }}
