@@ -68,11 +68,16 @@ chmod 600 apps/cloudflare/.dev.vars
 
 The deployment command uploads these values as Worker secrets. The Cloudflare
 credentials are separate: set `CLOUDFLARE_API_TOKEN` to a token with Workers
-Scripts Write on the account. `apps/cloudflare/cloudflare.config.ts` uses the
-caefisica account by default. Set `CLOUDFLARE_ACCOUNT_ID` to deploy to another
-account. Set `CMS_FOR_HUGO_WORKER` to name the Worker; the default is
-`cms-for-hugo`. Give each site its own Worker, because one Worker holds the
-drafts and passkeys of one site.
+Scripts Write on the account, and `CLOUDFLARE_ACCOUNT_ID` to that account. Set
+`CMS_FOR_HUGO_WORKER` to name the Worker; the default is `cms-for-hugo`. Give
+each site its own Worker, because one Worker holds the drafts and passkeys of
+one site.
+
+To use your own domain, set `CMS_ADMIN_ORIGIN` to it in the shell that runs the
+deployment, as well as in `.dev.vars`. The deployment then adds the domain to
+the Worker. The domain's zone must be in the same Cloudflare account, and the
+token also needs Workers Routes Write on that zone. Passkeys belong to one
+address, so choose the domain before people create theirs.
 
 ## Sign in with GitHub or Google
 
@@ -132,7 +137,9 @@ day. Publishing works without them.
 - Secret `CMS_FOR_HUGO_GITHUB_TOKEN`: the fine-grained GitHub token described
   above.
 - Secret `CMS_FOR_HUGO_ADMIN_PASSWORD`: the initial passkey setup code.
-- Variable `CMS_FOR_HUGO_ORIGIN`: the HTTPS origin of the deployed CMS.
+- Variable `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account.
+- Variable `CMS_FOR_HUGO_ORIGIN`: the HTTPS origin of the deployed CMS. A
+  domain of your own is added to the Worker.
 - Variable `CMS_FOR_HUGO_GITHUB_REPO`: the target repository.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
 - Variables `CMS_FOR_HUGO_COMMITTER` and `CMS_FOR_HUGO_SITE_URL`: optional,
