@@ -1,0 +1,60 @@
+.changes {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	margin: 0;
+}
+
+.change {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+}
+
+.name {
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 550;
+}
+
+.value,
+.code {
+	margin: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
+
+/* Paragraphs of the text are apart on the page, so each one keeps a mark of its own. */
+.value + .value {
+	padding-top: 6px;
+	border-top: 1px solid var(--line);
+}
+
+.code {
+	font:
+		13px / 20px ui-monospace,
+		monospace;
+	white-space: pre-wrap;
+}
+
+.changes ins,
+.changes del {
+	padding-inline: 2px;
+	border-radius: 3px;
+	box-decoration-break: clone;
+	-webkit-box-decoration-break: clone;
+}
+
+.changes ins {
+	background: var(--added);
+	text-decoration: none;
+}
+
+.changes del {
+	background: var(--removed);
+}
+
+.none {
+	margin: 0;
+	color: var(--muted);
+}

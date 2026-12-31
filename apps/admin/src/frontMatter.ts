@@ -178,9 +178,11 @@ export function frontMatter(source: string) {
 			return header.slice(0, insertAt) + line + header.slice(insertAt);
 		}
 
-		/** Write one field, or remove it with null. A structure is never touched. */
+		/** Write one field, or remove it with null. A structure, or a field with that value already, is never touched. */
 		function set(name: string, value: FieldValue | null, type: FieldType) {
-			if (slots.get(name)?.type === "structure") return source;
+			const field = slots.get(name);
+			const unchanged = value !== null && JSON.stringify(field?.value) === JSON.stringify(value);
+			if (field?.type === "structure" || unchanged) return source;
 			return opening + edit(name, value, type).replaceAll("\n", newline) + closing + body;
 		}
 

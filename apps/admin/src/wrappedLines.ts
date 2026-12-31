@@ -1,5 +1,6 @@
-import { syntaxTree } from "@codemirror/language";
-import { StateField, type EditorState } from "@codemirror/state";
+import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
+import { EditorState, StateField } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType, type Command, type DecorationSet } from "@codemirror/view";
 
 /** A line that ends a block of its own: a tag, a table row, a formula or a forced break. */
@@ -15,10 +16,10 @@ function endsInFormula(text: string) {
 }
 
 /** The line breaks that Hugo shows as a space, each with the indent of the next line. */
-export function wrappedLineBreaks(state: EditorState) {
+export function wrappedLineBreaks(state: EditorState, tree = syntaxTree(state)) {
 	const breaks: { from: number; to: number }[] = [];
 
-	syntaxTree(state).iterate({
+	tree.iterate({
 		enter({ name, from, to }) {
 			if (name !== "Paragraph") return;
 			const text = state.sliceDoc(from, to);
@@ -33,6 +34,14 @@ export function wrappedLineBreaks(state: EditorState) {
 		},
 	});
 	return breaks;
+}
+
+/** The text with each paragraph on one line, as the canvas shows it. */
+export function withoutWrapping(text: string) {
+	const state = EditorState.create({ doc: text, extensions: markdown({ base: markdownLanguage }) });
+	const tree = ensureSyntaxTree(state, text.length, 1000) ?? syntaxTree(state);
+	const joined = wrappedLineBreaks(state, tree).map(({ from, to }) => ({ from, to, insert: " " }));
+	return state.update({ changes: joined }).state.doc.toString();
 }
 
 class Space extends WidgetType {

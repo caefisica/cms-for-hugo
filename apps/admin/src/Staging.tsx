@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { Ago, fullTime } from "./Ago";
 import { Button } from "./Button";
+import { UnpublishedChanges } from "./Changes";
+import { ChangesDialog } from "./ChangesDialog";
 import { isUnpublished, request, status, title, type Page, type Stage } from "./client";
 import { pageNames } from "./publicationText";
 import { PublishDialog } from "./PublishDialog";
@@ -32,11 +34,17 @@ export function Staging() {
 	/** The stage whose button was pressed, or "new". */
 	const [working, setWorking] = useState<string>();
 	const [publishing, setPublishing] = useState<Stage>();
+	const [reviewing, setReviewing] = useState<Page>();
 
 	const pages = library?.pages ?? [];
 	const drafts = pages.filter(isUnpublished);
 	const chosen = drafts.filter((page) => selected.includes(page.id));
 	const { stages = [], canStage } = staging.data ?? {};
+
+	/** A version that can still be published holds each page's newest draft. */
+	function staged(stage: Stage) {
+		return pages.filter((page) => stage.pages.some(({ id }) => id === page.id));
+	}
 
 	function toggle(id: string, checked: boolean) {
 		setSelected(checked ? [...selected, id] : selected.filter((other) => other !== id));
@@ -116,7 +124,7 @@ export function Staging() {
 					<>
 						<ul className={styles.drafts}>
 							{drafts.map((page) => (
-								<li key={page.id}>
+								<li key={page.id} className={styles.row}>
 									<label className={styles.draft}>
 										<input
 											type="checkbox"
@@ -128,8 +136,13 @@ export function Staging() {
 											<small className={styles.detail}>{page.path.slice("content/".length)}</small>
 											{page.hidden && <small className={styles.detail}>{ui.staging.hidden}</small>}
 										</span>
-										<StatusTag status={status(page)} />
+										{!page.live && <StatusTag status={status(page)} />}
 									</label>
+									{page.live && (
+										<Button aria-label={ui.changes.see(title(page))} onClick={() => setReviewing(page)}>
+											{ui.changes.show}
+										</Button>
+									)}
 								</li>
 							))}
 						</ul>
@@ -158,9 +171,14 @@ export function Staging() {
 					/>
 				))}
 			</section>
+			{reviewing && (
+				<ChangesDialog heading={title(reviewing)} onClose={() => setReviewing(undefined)}>
+					<UnpublishedChanges page={reviewing} />
+				</ChangesDialog>
+			)}
 			{publishing && (
 				<PublishDialog
-					pages={publishing.pages.map((page) => ({ id: page.id, name: pageNames([page], pages) }))}
+					pages={staged(publishing).map((page) => ({ ...page, name: title(page) }))}
 					detail={ui.staging.exactly}
 					onPublish={(note) => void run(publishing.id, () => publish(publishing, note))}
 					onClose={() => setPublishing(undefined)}

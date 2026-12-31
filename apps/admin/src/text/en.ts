@@ -328,11 +328,28 @@ export const en = {
 		heading: "Revision history",
 		current: "Current",
 		published: "Published",
-		compare: "Compare with selected revision",
-		legend: "Red lines will be removed. Green lines will be restored.",
-		attachments: "Attachments",
-		tooLarge: "Comparison too large",
+		compare: "What restoring this version changes",
 		restore: "Restore as draft",
+	},
+
+	changes: {
+		heading: "Changes",
+		show: "See changes",
+		see: (page: string) => "See changes in " + page,
+		unpublished: "What changes on the site",
+		loading: "Comparing versions…",
+		none: "Nothing changes.",
+		newPage: "This page is new on the site.",
+		text: "Text",
+		files: "Files",
+		file: {
+			added: (filename: string) => filename + " is added",
+			replaced: (filename: string) => filename + " is replaced",
+			removed: (filename: string) => filename + " is no longer attached",
+		},
+		other: "Other settings",
+		yes: "Yes",
+		no: "No",
 	},
 
 	review: {

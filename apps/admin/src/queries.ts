@@ -61,3 +61,12 @@ export function articleQuery(id: string) {
 		refetchOnWindowFocus: false,
 	});
 }
+
+/** One saved version of a page. Its text never changes. */
+export function revisionQuery(id: string, revision: string) {
+	return queryOptions({
+		queryKey: ["content", id, "revision", revision],
+		queryFn: () => request<Document>("pages/" + id + "?revision=" + revision),
+		staleTime: Infinity,
+	});
+}

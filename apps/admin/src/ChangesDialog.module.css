@@ -1,0 +1,27 @@
+.dialog {
+	width: min(680px, 94vw);
+	padding: 28px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+}
+
+.dialog::backdrop {
+	background: var(--shade);
+}
+
+.heading {
+	margin: 0 0 16px;
+	overflow-wrap: anywhere;
+}
+
+.changes {
+	max-height: 60dvh;
+	overflow: auto;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 20px;
+}

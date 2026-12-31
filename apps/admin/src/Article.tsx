@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { request, title, uploadFile, type Document } from "./client";
-import { articleQuery, libraryQuery, publicationsQuery, stagesQuery } from "./queries";
-import { Compare } from "./Compare";
+import { articleQuery, libraryQuery, publicationsQuery, revisionQuery, stagesQuery } from "./queries";
+import { Button } from "./Button";
+import { Changes, UnpublishedChanges } from "./Changes";
+import { ChangesDialog } from "./ChangesDialog";
 import { GitReview } from "./GitReview";
 import { ui } from "./interfaceText";
 import { Editor, type Action, type Notice } from "./Editor";
@@ -23,6 +25,7 @@ export function Article({ initial }: { initial: Document }) {
 	const [busy, setBusy] = useState(false);
 	const [autosaving, setAutosaving] = useState(false);
 	const [publishing, setPublishing] = useState(false);
+	const [reviewing, setReviewing] = useState(false);
 
 	const latest = useRef(draft);
 	useLayoutEffect(() => {
@@ -83,7 +86,14 @@ export function Article({ initial }: { initial: Document }) {
 	}
 
 	async function compare(id: string) {
-		setRevision(await request<Document>(path + "?revision=" + id));
+		setRevision(await client.ensureQueryData(revisionQuery(page.id, id)));
+	}
+
+	function restore() {
+		if (!revision) return;
+		setDraft({ ...draft, source: revision.source, resources: revision.resources });
+		setNotice(undefined);
+		setRevision(undefined);
 	}
 
 	/** An autosave keeps what the person types while it runs. */
@@ -224,26 +234,33 @@ export function Article({ initial }: { initial: Document }) {
 				}}
 				onAction={act}
 				onCompare={(id) => void run(() => compare(id))}
+				onChanges={() => setReviewing(true)}
 				onUpload={upload}
 			/>
+			{reviewing && (
+				<ChangesDialog heading={ui.changes.unpublished} onClose={() => setReviewing(false)}>
+					<UnpublishedChanges page={page} after={draft} />
+				</ChangesDialog>
+			)}
 			{publishing && (
 				<PublishDialog
-					pages={[{ id: page.id, name: title(page) }]}
+					pages={[{ ...page, name: title(page) }]}
 					onPublish={(note) => void run(() => send("publish", note))}
 					onClose={() => setPublishing(false)}
 				/>
 			)}
 			{revision && (
-				<Compare
-					current={draft}
-					revision={revision}
-					close={() => setRevision(undefined)}
-					restore={() => {
-						setDraft({ ...draft, source: revision.source, resources: revision.resources });
-						setNotice(undefined);
-						setRevision(undefined);
-					}}
-				/>
+				<ChangesDialog
+					heading={ui.history.compare}
+					onClose={() => setRevision(undefined)}
+					action={
+						<Button primary onClick={restore}>
+							{ui.history.restore}
+						</Button>
+					}
+				>
+					<Changes before={draft} after={revision} />
+				</ChangesDialog>
 			)}
 		</>
 	);

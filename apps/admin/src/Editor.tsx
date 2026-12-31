@@ -60,6 +60,8 @@ interface Props {
 	onChange(doc: Document): void;
 	onAction(action: Action): void;
 	onCompare(revision: string): void;
+	/** Show what the draft changes on the site. */
+	onChanges(): void;
 	/** Attach a file and return its name, or nothing if the person cancels. */
 	onUpload(file: File): Promise<string | undefined>;
 }
@@ -74,6 +76,7 @@ export function Editor({
 	onChange,
 	onAction,
 	onCompare,
+	onChanges,
 	onUpload,
 }: Props) {
 	const [pending, transition] = useTransition();
@@ -159,7 +162,7 @@ export function Editor({
 	return (
 		<article aria-busy={pending} className={styles.editor}>
 			<header className={styles.bar}>
-				<Place page={page} />
+				<Place page={page} dirty={dirty} onChanges={onChanges} />
 
 				<div className={styles.view}>
 					<Segments
@@ -328,7 +331,8 @@ export function Editor({
 }
 
 /** Where the page belongs, and the way back to the list it was opened from. */
-function Place({ page }: { page: Document }) {
+function Place({ page, dirty, onChanges }: Pick<Props, "page" | "dirty" | "onChanges">) {
+	const changed = page.live && !page.conflict && (dirty || page.draft !== page.live);
 	const { library, lastList } = useWorkspace();
 	const folder = topFolder(page);
 	const section = siteSections(library?.pages ?? []).find((item) => item.folder === folder);
@@ -349,7 +353,7 @@ function Place({ page }: { page: Document }) {
 					{section.label}
 				</Link>
 			)}
-			<StatusTag status={status(page)} />
+			{changed ? <Button onClick={onChanges}>{ui.changes.show}</Button> : <StatusTag status={status(page)} />}
 		</div>
 	);
 }

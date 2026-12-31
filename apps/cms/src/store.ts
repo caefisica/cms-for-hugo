@@ -286,23 +286,36 @@ export class CmsStore {
 		return Boolean(this.db.prepare("SELECT 1 FROM autosaves WHERE page = ? AND revision = ?").get(page.id, page.draft));
 	}
 
-	/** A draft keeps the editors of the unpublished draft that it builds on. */
+	private isPublishedVersion(page: Page, source: string, attachments: string[]) {
+		const live = page.live && this.version(page.id, page.live);
+		return live ? live.source === source && live.attachments.join() === attachments.join() : false;
+	}
+
+	/**
+	 * A draft keeps the editors of the unpublished draft that it builds on.
+	 * Saving the published text ends the draft, unless a conflict still needs a decision.
+	 */
 	save(page: Page, source: string, attachments: string[], autosave = false, author?: string) {
-		const id = crypto.randomUUID();
+		const endsDraft = !this.conflict(page.id) && this.isPublishedVersion(page, source, attachments);
+		if (endsDraft && page.live === page.draft) return page;
+
+		const id = endsDraft ? page.live! : crypto.randomUUID();
 		this.db.transaction(() => {
 			const unpublished = page.live !== page.draft;
 			const replace = unpublished && this.isAutosave(page);
 			const earlier = unpublished ? this.editors(page.draft).map((editor) => editor.id) : [];
 
-			this.insertVersion(page.id, id, source, attachments);
-			this.credit(id, author ? [...earlier, author] : earlier);
+			if (!endsDraft) {
+				this.insertVersion(page.id, id, source, attachments);
+				this.credit(id, author ? [...earlier, author] : earlier);
+			}
 			this.db.prepare("UPDATE pages SET draft = ? WHERE id = ?").run(id, page.id);
 			if (replace) {
 				this.db.prepare("DELETE FROM autosaves WHERE page = ?").run(page.id);
 				this.db.prepare("DELETE FROM version_authors WHERE version = ?").run(page.draft);
 				this.db.prepare("DELETE FROM versions WHERE id = ?").run(page.draft);
 			}
-			if (autosave) this.db.prepare("INSERT INTO autosaves VALUES (?, ?)").run(page.id, id);
+			if (autosave && !endsDraft) this.db.prepare("INSERT INTO autosaves VALUES (?, ?)").run(page.id, id);
 		});
 		return this.page(page.id)!;
 	}
