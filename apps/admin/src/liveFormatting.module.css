@@ -1,0 +1,31 @@
+.heading {
+	font-size: 1.4em;
+	font-weight: 600;
+	letter-spacing: -0.025em;
+}
+
+.bold {
+	font-weight: 700;
+}
+
+.italic {
+	font-style: italic;
+}
+
+.link {
+	color: var(--accent);
+	text-decoration: underline;
+	text-underline-offset: 0.15em;
+}
+
+.shortcode,
+.page {
+	border-radius: 4px;
+	background: var(--tint);
+	color: var(--accent);
+	font-size: 0.875em;
+}
+
+.page {
+	padding: 1px 5px;
+}

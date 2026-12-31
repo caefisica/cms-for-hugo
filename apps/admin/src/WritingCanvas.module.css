@@ -46,6 +46,10 @@
 	background: var(--tint);
 }
 
+.tool[aria-pressed="true"] {
+	background: var(--active);
+}
+
 .tools .insert {
 	padding-inline: 4px;
 	border-color: transparent;
@@ -74,25 +78,4 @@
 
 .canvas :global(.cm-focused) {
 	outline: none;
-}
-
-.heading {
-	font-size: 1.4em;
-	font-weight: 600;
-	letter-spacing: -0.025em;
-}
-
-.bold {
-	font-weight: 700;
-}
-
-.italic {
-	font-style: italic;
-}
-
-.shortcode {
-	border-radius: 4px;
-	background: var(--tint);
-	color: var(--accent);
-	font-size: 0.875em;
 }

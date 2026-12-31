@@ -24,6 +24,7 @@ export interface SlashActions {
 	shortcodes: ShortcodeModel[];
 	/** Open the media panel. Without it, the page cannot hold files. */
 	onMedia?(): void;
+	onLink(): void;
 	onShortcode(model: ShortcodeModel): void;
 }
 
@@ -55,7 +56,7 @@ export function writeTemplate(view: EditorView, from: number, to: number, templa
 	view.dispatch({ changes, selection: { anchor: start + offset }, scrollIntoView: true, userEvent: "input.complete" });
 }
 
-function slashOptions({ shortcodes, onMedia, onShortcode }: SlashActions): SlashOption[] {
+function slashOptions({ shortcodes, onMedia, onLink, onShortcode }: SlashActions): SlashOption[] {
 	const every = { name: ui.slash.basics, rank: 0 };
 	const site = { name: ui.slash.site, rank: 1 };
 
@@ -70,6 +71,7 @@ function slashOptions({ shortcodes, onMedia, onShortcode }: SlashActions): Slash
 	return [
 		...basics.map(({ template, ...option }) => ({ ...option, section: every, apply: write(template) })),
 		{ ...ui.slash.table, glyph: "▦", section: every, apply: write(table, "¦") },
+		{ ...ui.slash.link, glyph: "↗", section: every, apply: clear(onLink) },
 		...(onMedia ? [{ ...ui.slash.media, glyph: "↥", section: every, apply: clear(onMedia) }] : []),
 		...shortcodes.map((model) => ({
 			label: fieldLabel(model.name),

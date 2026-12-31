@@ -19,6 +19,11 @@ export interface PlacedShortcodeTag extends ShortcodeTag {
 	end: number;
 }
 
+/** Whether the shortcode is one of Hugo's own that give the address of a page. They go inside a Markdown link. */
+export function isLinkHelper(name: string) {
+	return name === "ref" || name === "relref";
+}
+
 // \x60 is a backtick, which starts a raw value.
 const quotedValue = String.raw`"(?:\\"|[^"])*"|\x60[^\x60]*\x60`;
 const tagPattern = new RegExp(String.raw`\{\{([<%])\s*(/?)\s*(\w[\w./-]*)((?:${quotedValue}|[^"\x60])*?)[>%]\}\}`, "g");

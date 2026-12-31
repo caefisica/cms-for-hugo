@@ -1,10 +1,11 @@
-import { shortcodeTags } from "@cms-for-hugo/hugo/shortcode";
+import { isLinkHelper, shortcodeTags } from "@cms-for-hugo/hugo/shortcode";
 import { micromark } from "micromark";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
 import type { Resource } from "./client";
 import { fieldLabel } from "./fieldNames";
 import { ui } from "./interfaceText";
 import { lettersOf, readableParts, splitBlocks, withoutAttributes } from "./pageBlocks";
+import formattingStyles from "./liveFormatting.module.css?inline";
 import frameStyles from "./pageFrame.css?inline";
 import { BODY, BODY_END, BODY_START, type SitePage } from "./sitePage";
 import menuStyles from "./slashMenu.module.css?inline";
@@ -61,7 +62,7 @@ export function frameDocument(site: SitePage, base: string | null) {
 	const address = page.createElement("base");
 	if (base) address.href = base;
 	const style = page.createElement("style");
-	style.textContent = canvasStyles + menuStyles + frameStyles;
+	style.textContent = canvasStyles + formattingStyles + menuStyles + frameStyles;
 
 	page.head.prepend(policy, ...(base ? [address] : []));
 	page.head.append(style);
@@ -78,7 +79,9 @@ function draftHtml(text: string, definitions: string) {
 	let end = 0;
 	for (const tag of shortcodeTags(text)) {
 		const chip = `<span data-cms-shortcode="">${escapeHtml(fieldLabel(tag.name))}</span>`;
-		html += text.slice(end, tag.start) + (tag.closing ? "" : chip);
+		// A link needs some address to look like one.
+		const shown = isLinkHelper(tag.name) ? "#" : chip;
+		html += text.slice(end, tag.start) + (tag.closing ? "" : shown);
 		end = tag.end;
 	}
 	html += withoutAttributes(text.slice(end));

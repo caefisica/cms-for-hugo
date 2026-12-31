@@ -106,7 +106,7 @@ try {
 		if (route.request().method() === "PUT") await Bun.sleep(500);
 		await route.continue();
 	});
-	await page.getByLabel("Article body").getByText("note.txt").waitFor();
+	await page.getByLabel("Article body").getByText("note", { exact: true }).waitFor();
 	await page.getByLabel("Article body").click();
 	await page.keyboard.press("Control+End");
 	await page.waitForRequest((request) => request.method() === "PUT", { timeout: 12000 });
@@ -326,6 +326,22 @@ try {
 		withFile.attachments.map((id) => store.filename(id)),
 		["lesson.pdf"],
 	);
+
+	const linkTo = async (typed: string) => {
+		await page.getByLabel("Page or web address").fill(typed);
+		await page.keyboard.press("Enter");
+	};
+	await page.getByLabel("Article body").getByText("First.").dblclick({ position: { x: 8, y: 10 } });
+	await click("Link");
+	await linkTo("incoming");
+	await page.keyboard.press("Control+End");
+	await page.keyboard.press("Control+k");
+	await linkTo("example.org/a_(b)");
+	await click("Save draft");
+	await page.getByRole("status").filter({ hasText: "Draft saved" }).waitFor();
+	const linked = store.version(lesson.id, store.page(lesson.id)!.draft)!.source;
+	assert.match(linked, /\n\[First\]\(\{\{< relref "\/incoming" >\}\}\)\.\n/);
+	assert.match(linked, /\[example\.org\/a_\(b\)\]\(https:\/\/example\.org\/a_%28b%29\)\s*$/);
 
 	const restoredPath = join(site, "restored.sqlite");
 	store.db.prepare("VACUUM INTO ?").run(restoredPath);

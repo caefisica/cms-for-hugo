@@ -59,6 +59,19 @@ export function matchesText(page: Page, query: string) {
 		.every((word) => text.includes(word));
 }
 
+/** The first pages that match the query. Titles that start with it come first, then those that have it. */
+export function searchPages(pages: Page[], query: string, max: number) {
+	const wanted = plain(query.trim());
+	const rank = (page: Page) => {
+		const name = plain(title(page));
+		return Number(name.startsWith(wanted)) + Number(name.includes(wanted));
+	};
+	return pages
+		.filter((page) => matchesText(page, wanted))
+		.sort((a, b) => rank(b) - rank(a))
+		.slice(0, max);
+}
+
 /** The pages in the chosen place, before the status filter. */
 export function pagesInScope(pages: Page[], { folder, language, q }: ListSearch) {
 	return pages.filter(
