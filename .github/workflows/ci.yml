@@ -56,6 +56,7 @@ jobs:
     env:
       CF_SEND_TELEMETRY: "false"
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CMS_FOR_HUGO_WORKER: ${{ matrix.worker }}
       CMS_ADMIN_ORIGIN: ${{ vars.CMS_FOR_HUGO_ORIGIN }}
       CMS_GITHUB_TOKEN: ${{ secrets.CMS_FOR_HUGO_GITHUB_TOKEN }}
@@ -73,7 +74,7 @@ jobs:
       - name: Require the deployment settings
         run: |
           missing=0
-          for name in CLOUDFLARE_API_TOKEN CMS_ADMIN_ORIGIN CMS_GITHUB_TOKEN CMS_GITHUB_REPO CMS_GITHUB_BRANCH CMS_ADMIN_PASSWORD; do
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CMS_ADMIN_ORIGIN CMS_GITHUB_TOKEN CMS_GITHUB_REPO CMS_GITHUB_BRANCH CMS_ADMIN_PASSWORD; do
             if [ -z "${!name}" ]; then
               echo "::error::$name is not set. Read docs/cloudflare.md."
               missing=1
