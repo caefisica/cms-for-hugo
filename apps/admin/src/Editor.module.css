@@ -143,12 +143,19 @@
 	background: none;
 	color: var(--ink);
 	font:
-		650 30px / 1.25 "Noto Sans Variable",
+		650 30px / 38px "Noto Sans Variable",
 		system-ui,
 		sans-serif;
 	letter-spacing: -0.03em;
 	field-sizing: content;
 	resize: none;
+}
+
+/* The field grows with its text, and letters taller than their line would add a scrollbar. */
+@supports (field-sizing: content) {
+	.title {
+		overflow: hidden;
+	}
 }
 
 .form {
@@ -223,5 +230,6 @@
 
 	.title {
 		font-size: 26px;
+		line-height: 32px;
 	}
 }

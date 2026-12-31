@@ -299,6 +299,8 @@ export const es: Text = {
 		editFieldInSource: (field) => `Editar ${field} en Código`,
 		addTo: (field) => "Agregar a " + field,
 		addAnother: "Agregar otro",
+		onPage: (fields) => "Se editan en la página: " + fields.join(", "),
+		titleHint: "La página muestra otro encabezado. Los menús, las listas y los buscadores usan este título.",
 	},
 
 	files: {
@@ -463,7 +465,8 @@ export const es: Text = {
 		fromSite: "El sitio tomó esta descripción de la página. Escribe una abajo para reemplazarla.",
 		image: "Imagen que aparece al compartir la página",
 		imageNow: "La imagen que tiene el sitio ahora. Puede cambiar cuando publiques.",
-		brokenImage: "La imagen que el sitio le da a esta página no carga, así que los enlaces se comparten sin imagen.",
+		brokenImage:
+			"El diseño del sitio usa una imagen que no carga, así que los enlaces se comparten sin imagen. No se arregla desde esta página. Avisa a quien mantiene el sitio.",
 		longTitle: (room: number) => `Los buscadores pueden cortar los títulos de más de ${room} caracteres.`,
 		length: (length: number, room: number) => `${length} de ${room} caracteres`,
 		longDescription: (length: number, room: number) =>
@@ -484,7 +487,6 @@ export const es: Text = {
 		},
 		file: { label: "Archivo" },
 		images: { label: "Imágenes" },
-		lastmod: { label: "Última actualización" },
 		layout: { label: "Diseño" },
 		linkTitle: { label: "Título corto", hint: "Se usa en menús y listas." },
 		publishDate: {

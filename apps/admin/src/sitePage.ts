@@ -12,6 +12,10 @@ export interface SitePage {
 	html: string;
 	/** The body as the site shows it, by the Markdown that Hugo read. */
 	blocks: { source: string; html: string }[];
+	/** The front matter fields that a person can edit on the page itself. */
+	fields: string[];
+	/** The field that the page's main heading shows, if it is one of them. */
+	heading?: string;
 }
 
 /** One block can be a list of one item or a bold line, so its parts have the same letters as the block. */
@@ -114,19 +118,29 @@ function outerHtml(node: ChildNode) {
 	return node instanceof Element ? node.outerHTML : new XMLSerializer().serializeToString(node);
 }
 
+/** Where a field can be on the page. A short value such as a name can be in many places, so it must be the heading. */
+function fieldPlaces(name: string, letters: string) {
+	return name === "title" || letters.length < 20 ? "h1" : "h1, h2, p, div, span";
+}
+
 /** Mark the elements that show a field's text and nothing else, so a person can edit them in place. */
 function markFields(body: Element, fields: Map<string, string>) {
 	const main = body.closest("main, article") ?? body.ownerDocument.body;
-	for (const [name, value] of fields) {
-		const letters = lettersOf(value);
-		// A short value such as a name can be in many places, so only a title may be short.
-		if (!letters || (name !== "title" && letters.length < 20)) continue;
-		const candidates = [...main.querySelectorAll(name === "title" ? "h1" : "h2, p, div, span")];
-		const shown = candidates.filter(
+	const marked = new Map<string, Element>();
+	// The title goes first, since another field can have the same text.
+	const names = ["title", ...[...fields.keys()].filter((name) => name !== "title")];
+
+	for (const name of names) {
+		const letters = lettersOf(fields.get(name) ?? "");
+		if (!letters) continue;
+		const shown = [...main.querySelectorAll(fieldPlaces(name, letters))].filter(
 			(element) => !element.children.length && lettersOf(element.textContent!) === letters,
 		);
-		if (shown.length === 1 && !shown[0].hasAttribute(FIELD)) shown[0].setAttribute(FIELD, name);
+		if (shown.length !== 1 || shown[0].hasAttribute(FIELD)) continue;
+		shown[0].setAttribute(FIELD, name);
+		marked.set(name, shown[0]);
 	}
+	return marked;
 }
 
 function removeActiveParts(page: Document) {
@@ -161,7 +175,12 @@ export function readSitePage(html: string, body: string, fields: Map<string, str
 	nodes[nodes.length - 1].after(end);
 	for (const node of nodes) node.remove();
 	container.setAttribute(BODY, "");
-	markFields(container, fields); // Only the theme is left in the page now.
+	const marked = markFields(container, fields); // Only the theme is left in the page now.
 
-	return { html: "<!doctype html>\n" + page.documentElement.outerHTML, blocks: known };
+	return {
+		html: "<!doctype html>\n" + page.documentElement.outerHTML,
+		blocks: known,
+		fields: [...marked.keys()],
+		heading: [...marked].find(([, element]) => element.matches("h1"))?.[0],
+	};
 }
