@@ -149,7 +149,7 @@ export interface Profile {
 	/** The GitHub account that commits link to. */
 	login: string | null;
 	github: number | null;
-	/** Whether the site is on GitHub. */
+	/** Whether the person types their GitHub username. Connecting a GitHub account sets it elsewhere. */
 	canLink: boolean;
 }
 

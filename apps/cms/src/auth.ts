@@ -1,4 +1,4 @@
-import { accounts } from "./accounts.js";
+import { accounts, type Refusal } from "./accounts.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
@@ -10,11 +10,15 @@ import {
 	type AuthenticationResponseJSON,
 	type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import type { LoginProviders, ProviderName } from "./login-providers.js";
 import { requestFields } from "./request-fields.js";
 import type { SqlDatabase } from "./store.js";
 
 type Key = { id: string; public_key: string; counter: number };
 type Ticket = { challenge: string; action: string; first_key: number };
+
+const SESSION_SECONDS = 12 * 60 * 60;
+const HANDSHAKE_SECONDS = 10 * 60;
 
 function hash(value: string) {
 	return createHash("sha256").update(value).digest();
@@ -23,13 +27,27 @@ function hash(value: string) {
 /** What the API learns about a request that passed the sign-in check. */
 export type Signed = { Bindings: { member?: string } };
 
-export function protectAdmin(api: Hono<Signed>, db: SqlDatabase, origin: string, setupSecret?: string) {
+export interface AccessOptions {
+	/** The address of this CMS. Passkeys and sign-in callbacks belong to it. */
+	origin: string;
+	/** The code that creates the first passkey. */
+	secret?: string;
+	/** Where people can sign in besides their passkeys. */
+	providers?: LoginProviders;
+}
+
+export function protectAdmin(
+	api: Hono<Signed>,
+	db: SqlDatabase,
+	{ origin, secret: setupSecret, providers = {} }: AccessOptions,
+) {
 	const app = new Hono();
 	const rpID = new URL(origin).hostname;
 	const secure = origin.startsWith("https:");
 	const prefix = secure ? "__Host-" : "";
 	const session = prefix + "cms-session";
 	const ceremony = prefix + "cms-challenge";
+	const departure = prefix + "cms-departure";
 	const cookie = { httpOnly: true, secure, sameSite: "Strict" as const, path: "/" };
 	const denied = () =>
 		Response.json(
@@ -54,8 +72,14 @@ export function protectAdmin(api: Hono<Signed>, db: SqlDatabase, origin: string,
 		return Boolean(team.current(token(c)));
 	}
 
-	function hasKey() {
-		return Boolean(db.prepare("SELECT 1 FROM passkeys LIMIT 1").get());
+	function startSession(c: Context, member: string) {
+		const value = randomBytes(32).toString("hex");
+		const stored = hash(value).toString("hex");
+		db.prepare("DELETE FROM sessions WHERE expires <= ? OR token = ?").run(Date.now(), token(c));
+		db.prepare("INSERT INTO sessions VALUES (?, ?)").run(stored, Date.now() + SESSION_SECONDS * 1000);
+		db.prepare("DELETE FROM logins WHERE token NOT IN (SELECT token FROM sessions)").run();
+		db.prepare("INSERT INTO logins VALUES (?,?)").run(stored, member);
+		setCookie(c, session, value, { ...cookie, maxAge: SESSION_SECONDS });
 	}
 
 	function allowSetup(secret: unknown) {
@@ -73,19 +97,25 @@ export function protectAdmin(api: Hono<Signed>, db: SqlDatabase, origin: string,
 		await next();
 	});
 
-	app.get("/admin/api/session", (c) => c.json({ data: { signedIn: signedIn(c), enrolled: hasKey() } }));
+	app.get("/admin/api/session", (c) =>
+		c.json({ data: { signedIn: signedIn(c), enrolled: team.enrolled(), providers: Object.keys(providers) } }),
+	);
+
 	app.get("/admin/api/team", (c) => {
 		const member = team.current(token(c));
 		if (!member) return denied();
-		const members =
-			member === "admin"
-				? db
-						.prepare(
-							"SELECT id,name,(SELECT COUNT(*) FROM member_keys WHERE member=members.id) AS devices FROM members",
-						)
-						.all()
-				: [];
-		return c.json({ data: { member, members } });
+		const everyone = db
+			.prepare("SELECT id,name,(SELECT COUNT(*) FROM member_keys WHERE member=members.id) AS devices FROM members")
+			.all() as { id: string; name: string; devices: number }[];
+		const members = everyone.map((one) => ({ ...one, accounts: team.connected(one.id) }));
+		return c.json({
+			data: {
+				member,
+				accounts: team.connected(member),
+				providers: Object.keys(providers),
+				members: member === "admin" ? members : [],
+			},
+		});
 	});
 
 	app.post("/admin/api/team", async (c) => {
@@ -115,7 +145,7 @@ export function protectAdmin(api: Hono<Signed>, db: SqlDatabase, origin: string,
 
 	app.post("/admin/api/options", async (c) => {
 		const { action, secret } = await requestFields(c);
-		const first = !hasKey();
+		const first = !team.enrolled();
 		const code = !first && typeof secret === "string" && secret ? secret : undefined;
 		const member = first ? "admin" : code ? team.resolve(code) : team.current(token(c));
 		if (action === "register") {
@@ -168,7 +198,7 @@ export function protectAdmin(api: Hono<Signed>, db: SqlDatabase, origin: string,
 		let member: string | undefined;
 		if (ticket.action === "register") {
 			const result = await verifyRegistrationResponse({ response, ...expected }).catch(() => null);
-			if (!result?.verified || (ticket.first_key && hasKey())) return denied();
+			if (!result?.verified || (ticket.first_key && team.enrolled())) return denied();
 			const key = result.registrationInfo.credential;
 			member = db.transaction(() => {
 				const account = team.finish(id, ticket.first_key ? "admin" : team.current(token(c)));
@@ -199,13 +229,74 @@ export function protectAdmin(api: Hono<Signed>, db: SqlDatabase, origin: string,
 		}
 
 		if (!member) return denied();
-		const value = randomBytes(32).toString("hex");
-		const lifetime = 12 * 60 * 60;
-		db.prepare("DELETE FROM sessions WHERE expires <= ? OR token = ?").run(Date.now(), token(c));
-		db.prepare("INSERT INTO sessions VALUES (?, ?)").run(hash(value).toString("hex"), Date.now() + lifetime * 1000);
-		db.prepare("DELETE FROM logins WHERE token NOT IN (SELECT token FROM sessions)").run();
-		db.prepare("INSERT INTO logins VALUES (?,?)").run(hash(value).toString("hex"), member);
-		setCookie(c, session, value, { ...cookie, maxAge: lifetime });
+		startSession(c, member);
+		return c.json({ data: true });
+	});
+
+	function callbackOf(provider: ProviderName) {
+		return `${origin}/admin/api/logins/${provider}/callback`;
+	}
+
+	/** Sends the person to GitHub or Google. A session or a code decides who gets the account connected. */
+	app.post("/admin/api/logins/:provider", async (c) => {
+		const name = c.req.param("provider") as ProviderName;
+		const provider = providers[name];
+		if (!provider || !team.enrolled()) return denied();
+
+		const { secret } = await requestFields(c);
+		const code = typeof secret === "string" && secret ? secret : undefined;
+		const member = code ? team.resolve(code) : team.current(token(c));
+		if (code && !member) return denied();
+
+		const { state, verifier } = team.leave(name, HANDSHAKE_SECONDS * 1000, member, code);
+		// The provider sends the person back from another site, and a Strict cookie would stay behind.
+		setCookie(c, departure, state, { ...cookie, sameSite: "Lax", maxAge: HANDSHAKE_SECONDS });
+		return c.json({ data: provider.authorizeUrl({ callback: callbackOf(name), state, verifier }) });
+	});
+
+	app.get("/admin/api/logins/:provider/callback", async (c) => {
+		const name = c.req.param("provider") as ProviderName;
+		const { state = "", code } = c.req.query();
+		const started = state && state === getCookie(c, departure) ? team.handshake(state) : undefined;
+		setCookie(c, departure, "", { ...cookie, sameSite: "Lax", maxAge: 0 });
+
+		const connecting = Boolean(started?.member && !started.code);
+		const back = (problem?: Refusal | "canceled" | "failed") =>
+			c.redirect((connecting ? "/admin/team" : "/admin/") + (problem ? "#login=" + problem : ""));
+		const provider = providers[name];
+		if (!provider || started?.provider !== name) return back("expired");
+		if (!code) {
+			team.abandon(state);
+			return back("canceled");
+		}
+
+		const account = await provider
+			.identify({ callback: callbackOf(name), code, verifier: started.verifier })
+			.catch(() => undefined);
+		if (!account) {
+			team.abandon(state);
+			return back("failed");
+		}
+
+		const arrival = team.arrive(state, account);
+		if ("refused" in arrival) return back(arrival.refused);
+		startSession(c, arrival.member);
+		return back();
+	});
+
+	app.delete("/admin/api/logins/:provider", (c) => {
+		const member = team.current(token(c));
+		if (!member) return denied();
+		if (!team.disconnect(member, c.req.param("provider") as ProviderName))
+			return c.json(
+				{
+					error: {
+						code: "LAST_LOGIN",
+						message: "This is your only way to sign in. Add a passkey or connect another account first.",
+					},
+				},
+				409,
+			);
 		return c.json({ data: true });
 	});
 

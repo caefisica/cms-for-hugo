@@ -42,6 +42,7 @@ export const es: Text = {
 		UNREADABLE_PAGE: ({ path }) => `Hugo no puede leer los ajustes de ${path}. Corrígelos primero.`,
 		INVALID_NAME: () => "Usa un nombre de hasta 80 caracteres, sin < ni >.",
 		NAME_TAKEN: () => "Ya hay alguien con ese nombre.",
+		LAST_LOGIN: () => "Es tu única forma de ingresar. Agrega antes una llave de acceso o conecta otra cuenta.",
 		UNKNOWN_GITHUB_USER: () => "GitHub no tiene a nadie con ese usuario.",
 		TOO_LARGE: ({ megabytes }) => `Cada archivo puede pesar hasta ${megabytes} MB.`,
 		INVALID_FILENAME: () =>
@@ -76,11 +77,12 @@ export const es: Text = {
 		canceled: "Se canceló el uso de la llave de acceso. Inténtalo de nuevo.",
 		signInFailed: "No pudiste ingresar. Usa una llave de acceso ya registrada.",
 		registerFailed: "No se pudo crear la llave de acceso. Revisa el código e inténtalo de nuevo.",
-		registerHeading: "Registra este dispositivo",
+		registerHeading: "Elige cómo ingresar",
 		setupHeading: "Crea tu llave de acceso",
 		signInHeading: "Ingresa a tu espacio de trabajo",
+		invitedHelp: "Tienes una invitación. Elige cómo quieres ingresar desde ahora.",
 		registerHelp:
-			"Pega tu código de invitación o de recuperación y acepta el aviso de tu dispositivo. ¿No tienes uno? Pide una invitación a quien administra este CMS. Al recuperar tu cuenta, se borran tus llaves de acceso anteriores.",
+			"Escribe tu código de invitación o de recuperación y elige cómo quieres ingresar desde ahora. ¿No tienes uno? Pide una invitación a quien administra este CMS. Un código de recuperación borra tus llaves de acceso y desconecta tus cuentas.",
 		setupHelp:
 			"Escribe el código de instalación y acepta el aviso de tu dispositivo. Después, entra a Equipo y guarda un código de recuperación.",
 		signInHelp: "Usa tu huella, tu rostro, el PIN de tu dispositivo o una llave de seguridad.",
@@ -91,6 +93,28 @@ export const es: Text = {
 		signIn: "Ingresar con llave de acceso",
 		back: "Volver a ingresar",
 		useCode: "Tengo un código",
+	},
+
+	providerLogin: {
+		or: "o",
+		continueWith: (provider) => "Continuar con " + provider,
+		codeRefused: "Ese código no funciona. Puede que haya vencido o que ya se haya usado. Pide uno nuevo.",
+		problems: {
+			unknown:
+				"Nadie usa esa cuenta aquí todavía. Ingresa de otra forma y conéctala en Equipo, o abre tu enlace de invitación.",
+			taken: "Esa cuenta ya es de otra persona en este CMS.",
+			expired: "Pasó demasiado tiempo o tu acceso cambió. Inténtalo de nuevo.",
+			canceled: "Se canceló el ingreso. Inténtalo de nuevo.",
+			failed: "No se pudo ingresar con ese servicio. Inténtalo de nuevo.",
+		},
+		heading: "Formas de ingresar",
+		help: (providers) => `Conecta ${providers.join(" o ")} para ingresar sin llave de acceso.`,
+		githubCredit: "Al conectar GitHub, los cambios que publicas también se enlazan con tu perfil.",
+		notConnected: "Sin conectar",
+		connect: "Conectar",
+		connectTo: (provider) => "Conectar " + provider,
+		disconnect: "Desconectar",
+		disconnectFrom: (provider) => "Desconectar " + provider,
 	},
 
 	shell: {
@@ -473,7 +497,7 @@ export const es: Text = {
 	team: {
 		recovery: "Recuperar tu cuenta",
 		recoveryHelp:
-			"Guarda este código en un lugar privado. Sirve una sola vez y vence en un año. Si generas otro, el anterior deja de funcionar. Al usarlo, se borran tus llaves de acceso y se cierran tus sesiones.",
+			"Guarda este código en un lugar privado. Sirve una sola vez y vence en un año. Si generas otro, el anterior deja de funcionar. Al usarlo, se borran tus llaves de acceso, se desconectan tus cuentas y se cierran tus sesiones.",
 		generate: "Generar código de recuperación",
 		editors: "Editores",
 		editorsHelp:
@@ -481,7 +505,9 @@ export const es: Text = {
 		editorName: "Nombre del editor",
 		invite: "Invitar editor",
 		code: "Código de un solo uso",
-		hideCode: "Ocultar código",
+		invitation: "Enlace de invitación",
+		copy: "Copiar",
+		hideCode: "Ocultar",
 		pending: "Pendiente",
 		passkeys: (count) => (count === 1 ? "1 llave de acceso" : count + " llaves de acceso"),
 		remove: "Quitar",

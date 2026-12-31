@@ -62,6 +62,10 @@ chmod 600 apps/cloudflare/.dev.vars
   links to it as **View site**. Hugo's `baseURL` is not used, because a test
   copy keeps the real site's.
 
+- `CMS_FOR_HUGO_GITHUB_CLIENT_ID` and `CMS_FOR_HUGO_GITHUB_CLIENT_SECRET`,
+  `CMS_FOR_HUGO_GOOGLE_CLIENT_ID` and `CMS_FOR_HUGO_GOOGLE_CLIENT_SECRET`:
+  optional. See [Sign in with GitHub or Google](#sign-in-with-github-or-google).
+
 The deployment command uploads these values as Worker secrets. The Cloudflare
 credentials are separate: set `CLOUDFLARE_API_TOKEN` to a token with Workers
 Scripts Write on the account. `apps/cloudflare/cloudflare.config.ts` uses the
@@ -69,6 +73,26 @@ caefisica account by default. Set `CLOUDFLARE_ACCOUNT_ID` to deploy to another
 account. Set `CMS_FOR_HUGO_WORKER` to name the Worker; the default is
 `cms-for-hugo`. Give each site its own Worker, because one Worker holds the
 drafts and passkeys of one site.
+
+## Sign in with GitHub or Google
+
+Passkeys always work. To also offer GitHub or Google, create an OAuth client
+there and set its ID and secret. Give the client this callback address:
+
+- GitHub: `https://YOUR-CMS/admin/api/logins/github/callback`
+- Google: `https://YOUR-CMS/admin/api/logins/google/callback`
+
+The CMS offers a provider once both of its values are set. It reads only who the
+person is: the ID and username from GitHub, the ID and email address from
+Google. It does not keep the provider's tokens.
+
+An account signs in only after someone connects it. People do that when they
+open an invitation, use a recovery code, or choose **Connect** in **Team**. The
+CMS never matches people by their email address. Connecting GitHub also links
+the changes that person publishes to their GitHub profile, so **Team** no longer
+asks for a username.
+
+The first person still sets up the CMS with the setup code and a passkey.
 
 ## Local Cloudflare runtime
 
@@ -113,6 +137,9 @@ day. Publishing works without them.
 - Variable `CMS_FOR_HUGO_GITHUB_BRANCH`: the publishing branch.
 - Variables `CMS_FOR_HUGO_COMMITTER` and `CMS_FOR_HUGO_SITE_URL`: optional,
   as described above.
+- Variables `CMS_FOR_HUGO_GITHUB_CLIENT_ID` and `CMS_FOR_HUGO_GOOGLE_CLIENT_ID`,
+  with secrets `CMS_FOR_HUGO_GITHUB_CLIENT_SECRET` and
+  `CMS_FOR_HUGO_GOOGLE_CLIENT_SECRET`: optional, as described above.
 - Variable `CMS_FOR_HUGO_DEPLOY`: `true` once the other values are ready.
 
 To run the CMS for several sites, set the variable `CMS_FOR_HUGO_WORKERS` to a

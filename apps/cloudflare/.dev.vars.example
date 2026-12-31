@@ -10,5 +10,10 @@ CMS_FOR_HUGO_GITHUB_BRANCH=
 CMS_FOR_HUGO_COMMITTER=
 # Optional address of the published site, for the "View site" link. Example: https://example.com/
 CMS_FOR_HUGO_SITE_URL=
+# Optional OAuth clients, to offer GitHub and Google beside passkeys. See docs/cloudflare.md.
+CMS_FOR_HUGO_GITHUB_CLIENT_ID=
+CMS_FOR_HUGO_GITHUB_CLIENT_SECRET=
+CMS_FOR_HUGO_GOOGLE_CLIENT_ID=
+CMS_FOR_HUGO_GOOGLE_CLIENT_SECRET=
 # Setup code for the first passkey. The public site stays open; /admin is private.
 CMS_ADMIN_PASSWORD=

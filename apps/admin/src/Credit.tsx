@@ -18,7 +18,7 @@ function CreditForm({ profile }: { profile: Profile }) {
 	const client = useQueryClient();
 
 	const save = useMutation({
-		mutationFn: () => request<Profile>("profile", "PUT", { name, login: login.trim() || null }),
+		mutationFn: () => request<Profile>("profile", "PUT", { name, login: (profile.canLink && login.trim()) || null }),
 		onSuccess: (saved) => {
 			client.setQueryData(profileQuery.queryKey, saved);
 			setName(saved.name);

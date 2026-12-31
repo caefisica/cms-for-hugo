@@ -48,6 +48,26 @@
 	width: 100%;
 }
 
+.providers {
+	display: grid;
+	gap: 10px;
+}
+
+.or {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	color: var(--muted);
+}
+
+.or::before,
+.or::after {
+	content: "";
+	flex: 1;
+	border-top: 1px solid var(--line);
+}
+
 .panel [role="alert"] {
+	margin-top: 16px;
 	color: var(--danger);
 }

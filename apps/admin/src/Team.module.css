@@ -33,7 +33,7 @@
 	overflow-wrap: anywhere;
 }
 
-.panel div button {
+.panel div :not(button) + button {
 	margin-left: auto;
 }
 
