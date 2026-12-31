@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "./Button";
-import { request } from "./client";
+import { UnpublishedChanges } from "./Changes";
+import { request, type Page } from "./client";
 import { publicationsQuery } from "./queries";
 import { ui } from "./interfaceText";
 import styles from "./PublishDialog.module.css";
 
 const LONGEST_NOTE = 100;
 
-export interface PublishedDraft {
-	id: string;
+export interface PublishedDraft extends Pick<Page, "id" | "live" | "draft"> {
 	name: string;
 }
 
@@ -37,8 +37,8 @@ export function PublishDialog({ pages, detail, onPublish, onClose }: Props) {
 		<dialog className={styles.dialog} ref={dialog} aria-label={ui.publish.heading(pages.length)} onClose={onClose}>
 			<h1 className={styles.heading}>{ui.publish.heading(pages.length)}</h1>
 			<ul className={styles.pages}>
-				{pages.map(({ id, name }) => (
-					<li key={id}>{name}</li>
+				{pages.map((page) => (
+					<PageChanges key={page.id} page={page} initiallyOpen={pages.length === 1} />
 				))}
 			</ul>
 			{detail && <p className={styles.hint}>{detail}</p>}
@@ -49,6 +49,20 @@ export function PublishDialog({ pages, detail, onPublish, onClose }: Props) {
 				onCancel={() => dialog.current?.close()}
 			/>
 		</dialog>
+	);
+}
+
+/** Only an open page asks for its two versions, since a publication can hold many pages. */
+function PageChanges({ page, initiallyOpen }: { page: PublishedDraft; initiallyOpen: boolean }) {
+	const [open, setOpen] = useState(initiallyOpen);
+
+	return (
+		<li className={styles.page}>
+			<details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+				<summary className={styles.name}>{page.name}</summary>
+				<div className={styles.changes}>{open && <UnpublishedChanges page={page} />}</div>
+			</details>
+		</li>
 	);
 }
 

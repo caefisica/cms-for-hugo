@@ -351,11 +351,28 @@ export const es: Text = {
 		heading: "Historial de versiones",
 		current: "Actual",
 		published: "Publicada",
-		compare: "Comparar con la versión elegida",
-		legend: "Las líneas rojas se quitarán. Las verdes volverán.",
-		attachments: "Archivos adjuntos",
-		tooLarge: "Hay demasiadas diferencias para mostrarlas",
+		compare: "Qué cambia si recuperas esta versión",
 		restore: "Recuperar como borrador",
+	},
+
+	changes: {
+		heading: "Cambios",
+		show: "Ver cambios",
+		see: (page) => "Ver cambios en " + page,
+		unpublished: "Qué cambia en el sitio",
+		loading: "Comparando versiones…",
+		none: "No cambia nada.",
+		newPage: "Esta página es nueva en el sitio.",
+		text: "Texto",
+		files: "Archivos",
+		file: {
+			added: (filename) => "Se agrega " + filename,
+			replaced: (filename) => "Se reemplaza " + filename,
+			removed: (filename) => filename + " deja de estar adjunto",
+		},
+		other: "Otros ajustes",
+		yes: "Sí",
+		no: "No",
 	},
 
 	review: {

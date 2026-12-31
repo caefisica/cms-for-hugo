@@ -288,7 +288,7 @@ function Selection({ pages, onDone }: { pages: Page[]; onDone(): void }) {
 			<Button onClick={onDone}>{ui.list.clear}</Button>
 			{publishing && (
 				<PublishDialog
-					pages={pages.map((page) => ({ id: page.id, name: title(page) }))}
+					pages={pages.map((page) => ({ ...page, name: title(page) }))}
 					onPublish={(note) => change("publish", note)}
 					onClose={() => setPublishing(false)}
 				/>

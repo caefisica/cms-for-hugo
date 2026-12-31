@@ -1,5 +1,5 @@
 .dialog {
-	width: min(480px, 94vw);
+	width: min(640px, 94vw);
 	border: 1px solid var(--line);
 	border-radius: 14px;
 	padding: 28px;
@@ -14,11 +14,32 @@
 }
 
 .pages {
-	max-height: 30vh;
+	max-height: 45dvh;
 	margin: 0 0 12px;
-	padding-left: 20px;
+	padding: 0;
 	overflow: auto;
 	overflow-wrap: anywhere;
+	list-style: none;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+
+.page + .page {
+	border-top: 1px solid var(--line);
+}
+
+.name {
+	padding: 10px 14px;
+	font-weight: 550;
+	cursor: pointer;
+}
+
+.name:hover {
+	background: var(--tint);
+}
+
+.changes {
+	padding: 4px 14px 14px;
 }
 
 .form {

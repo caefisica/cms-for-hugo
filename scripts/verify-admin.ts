@@ -138,7 +138,7 @@ try {
 
 	await page.getByText(/^Revision history/).click();
 	await page.getByRole("list", { name: "Revision history" }).getByRole("button").first().click();
-	await page.getByText("Compare with selected revision").waitFor();
+	await page.getByRole("dialog", { name: "What restoring this version changes" }).locator("ins, del").first().waitFor();
 	await click("Cancel");
 	await follow("Back to pages");
 	const articleLink = page.getByRole("link", { name: /My article revised/ });
@@ -160,6 +160,7 @@ try {
 	await follow("Back to pages");
 	await page.getByLabel("Select My article revised").check();
 	await click("Publish selected");
+	await page.getByRole("dialog").getByText("This page is new on the site.").waitFor();
 	await click("Publish");
 	await page.getByText("Updated 1 page").first().waitFor();
 	assert(existsSync(join(site, "content/posts/test/note.txt")));
@@ -250,6 +251,10 @@ try {
 		'---\ntitle: third\nsemester: "2025-1"\ndate: 2026-08-15\nlayout: course\n---\n',
 	);
 	assert.equal(await page.getByLabel("Article body").count(), 0);
+	await click("See changes");
+	await page.locator("dialog del", { hasText: "2025-2" }).waitFor();
+	await page.locator("dialog ins", { hasText: "2025-1" }).waitFor();
+	await click("Close");
 
 	await follow("Back to pages");
 	const light = await background();

@@ -45,7 +45,14 @@
 	cursor: pointer;
 }
 
-.draft:hover {
+.row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	padding-right: 14px;
+}
+
+.row:hover {
 	background: var(--tint);
 }
 

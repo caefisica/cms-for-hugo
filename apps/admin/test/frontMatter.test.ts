@@ -34,6 +34,14 @@ test("changing a folded description leaves adjacent fields intact", () => {
 	expect(page.set("description", null, "text")).toBe(original.replace("description: >\n  Old text\n", ""));
 });
 
+test("writing the value that a field already has leaves the file as it was", () => {
+	const original = '---\nlead: "Send it before\n  the exam"\ntags: [ a,b ]\n---\n' + body;
+	const page = frontMatter(original)!;
+
+	expect(page.set("lead", "Send it before the exam", "text")).toBe(original);
+	expect(page.set("tags", ["a", "b"], "list")).toBe(original);
+});
+
 test("a block list keeps its indentation and the text of unchanged items", () => {
 	const original = "---\nauthors:\n  - 'ana'\n  - luis\ndate:\nlinks:\n  - url: x\n---\n" + body;
 	const page = frontMatter(original)!;

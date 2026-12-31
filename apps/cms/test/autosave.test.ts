@@ -31,4 +31,12 @@ test("autosaves replace only the temporary revision and reject stale tabs", asyn
 	expect((await save(kept.draft, "Third", true)).status).toBe(200);
 	expect(store.history(page.id)).toHaveLength(3);
 	expect(store.version(page.id, kept.draft)?.source).toBe("Second");
+
+	// Going back to the published text leaves no draft, and only the version saved by hand stays in history.
+	expect((await save(store.page(page.id)!.draft, "Original", true)).status).toBe(200);
+	const restored = store.page(page.id)!;
+	expect(restored.draft).toBe(page.live!);
+	expect(store.history(page.id)).toHaveLength(2);
+	expect((await save(restored.draft, "Original", false)).status).toBe(200);
+	expect(store.page(page.id)).toEqual(restored);
 });
