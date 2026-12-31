@@ -15,7 +15,6 @@ import { PageFields } from "./PageFields";
 import { PageSettings } from "./PageSettings";
 import { SharingCard } from "./SharingCard";
 import { PageView } from "./PageView";
-import { FIELD } from "./sitePage";
 import { textFields, useSitePage } from "./sitePageQuery";
 import { modelsQuery } from "./queries";
 import { Segments } from "./Segments";
@@ -134,7 +133,14 @@ export function Editor({
 	}
 
 	const fields = meta && mode !== "source" && (
-		<PageFields meta={meta} model={model} busy={busy} onChange={update} onSource={() => setMode("source")} />
+		<PageFields
+			meta={meta}
+			model={model}
+			busy={busy}
+			onPage={mode === "page" && view?.site.heading ? view.site.fields : undefined}
+			onChange={update}
+			onSource={() => setMode("source")}
+		/>
 	);
 
 	const title = meta && (
@@ -229,7 +235,7 @@ export function Editor({
 					{mode === "page" && !view && <p role="status">{ui.pageView.loading}</p>}
 					{mode === "page" && meta && view && (
 						<>
-							{!view.site.html.includes(`${FIELD}="title"`) && <div className={styles.head}>{title}</div>}
+							{!view.site.heading && <div className={styles.head}>{title}</div>}
 							<PageView
 								ref={canvas}
 								view={view}

@@ -7,5 +7,7 @@ export default defineConfig({
 	build: {
 		outDir: "dist",
 		emptyOutDir: true,
+		// Older targets rewrite light-dark() to follow only the system's theme, not the one a person chose.
+		cssTarget: ["chrome123", "firefox120", "safari17.5"],
 	},
 });

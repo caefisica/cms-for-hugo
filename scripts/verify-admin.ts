@@ -45,6 +45,7 @@ try {
 		await click(name);
 	};
 	const pages = () => page.request.get(origin + "/admin/api/pages");
+	const background = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
 	const spanish = await browser.newContext({ locale: "es-PE" });
 	const spanishPage = await spanish.newPage();
@@ -251,6 +252,13 @@ try {
 	assert.equal(await page.getByLabel("Article body").count(), 0);
 
 	await follow("Back to pages");
+	const light = await background();
+	await chooseInAccount("Dark");
+	assert.notEqual(await background(), light);
+	await page.keyboard.press("Escape");
+	await chooseInAccount("Light");
+	assert.equal(await background(), light);
+	await page.keyboard.press("Escape");
 	await chooseInAccount("Español");
 	await click("Nueva página");
 	await page.getByLabel("Tipo").selectOption({ label: "Otro" });

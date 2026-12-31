@@ -276,6 +276,8 @@ export const en = {
 		editFieldInSource: (field: string) => `Edit ${field} in Source`,
 		addTo: (field: string) => "Add to " + field,
 		addAnother: "Add another",
+		onPage: (fields: string[]) => "Edit on the page: " + fields.join(", "),
+		titleHint: "The page shows its headline instead. Menus, lists and search use this title.",
 	},
 
 	files: {
@@ -437,7 +439,8 @@ export const en = {
 		fromSite: "The site took this description from the page. Write one below to replace it.",
 		image: "Image shown when the page is shared",
 		imageNow: "The image on the site now. It can change after you publish.",
-		brokenImage: "The image that the site gives this page does not load, so shared links show none.",
+		brokenImage:
+			"The site's theme points to an image that does not load, so shared links show none. You cannot fix it from this page. Tell whoever maintains the site.",
 		longTitle: (room: number) => `Search results can cut titles longer than ${room} characters.`,
 		length: (length: number, room: number) => `${length} of ${room} characters`,
 		longDescription: (length: number, room: number) =>
@@ -447,7 +450,6 @@ export const en = {
 		alt: { label: "Image description", hint: "Read aloud to people who cannot see the image." },
 		draft: { label: "Hide from the site" },
 		expiryDate: { label: "Expiry date", hint: "The page leaves the site at the first build after this date." },
-		lastmod: { label: "Last updated" },
 		linkTitle: { label: "Short title", hint: "Used in menus and lists." },
 		publishDate: { label: "Publish date", hint: "The page appears at the first build after this date." },
 		src: { label: "File" },
