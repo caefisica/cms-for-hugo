@@ -76,6 +76,35 @@ test("a page lists the site's files in its folder, but not those of a page below
 	expect((await document(exam)).siteFiles).toEqual(["exam.pdf"]);
 });
 
+test("the media library lists the site's files with the page that has them, and uploads still in a draft", async () => {
+	const { store, runtime, api, upload, attach, publish } = fixture({
+		"content/unit/map.png": "map",
+		"content/unit/notes.tex": "not media",
+		"static/images/logo.svg": '<svg stroke="var(--line)"/>',
+	});
+	const unit = store.create("content/unit/index.md", "---\ntitle: Unit\n---\n", true);
+	await runtime.exportPublished!(store);
+	const guide = (await (await upload("guide.pdf", "guide")).json()).data.id;
+	await attach(unit, guide);
+
+	const media = async () => (await (await api.request("/admin/api/media")).json()).data;
+	const [waiting, map, logo, ...rest] = await media();
+	expect(rest).toEqual([]);
+	expect(waiting).toMatchObject({ filename: "guide.pdf", source: "resources/" + guide, page: { id: unit.id } });
+	expect(map).toMatchObject({ path: "content/unit/map.png", image: true, page: { id: unit.id } });
+	expect(logo).toMatchObject({ path: "static/images/logo.svg", image: true });
+	expect(logo.page).toBeUndefined();
+
+	const drawing = await api.request("/admin/api/" + logo.source);
+	expect(await drawing.text()).toBe('<svg stroke="var(--line, currentColor)"/>');
+	expect(drawing.headers.get("Content-Security-Policy")).toContain("sandbox");
+	expect((await api.request("/admin/api/files/" + "0".repeat(40))).status).toBe(404);
+
+	await publish(unit);
+	const published = (await media()).map(({ path }: { path?: string }) => path);
+	expect(published).toEqual(["content/unit/guide.pdf", "content/unit/map.png", "static/images/logo.svg"]);
+});
+
 test("pages in one folder can share an upload but not a filename", async () => {
 	const { store, upload, attach, publish, read } = fixture({});
 	const first = store.create("content/first.md", "First\n");

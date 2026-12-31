@@ -68,6 +68,10 @@ the exact result.
 a file that the site already has in the page's folder. It works on pages named
 `index.md` or `_index.md`, because Hugo only resolves such links there.
 
+**Media** lists the images and documents of the whole site, each with the page
+that has it. Files in `static/` and `assets/` are shared by the site. The CMS
+shows them but only Git changes them.
+
 **Page settings** lists the page's files and adds new ones, up to 7.5 MB each.
 They are published to the page's folder. A page such as `lesson.md` shares its
 folder with other pages, so two of them cannot have different uploads with one

@@ -304,6 +304,20 @@ export const en = {
 		uploadFailed: "The upload failed. Try again.",
 	},
 
+	mediaLibrary: {
+		search: "Search by file or page",
+		kind: "File type",
+		all: "All",
+		images: "Images",
+		documents: "Documents",
+		help: "Each page keeps its files in its own folder. To add a file, open the page that uses it.",
+		shared: (folder: string) => `Shared: ${folder}`,
+		draft: "Not published yet",
+		noMatch: "No files match.",
+		empty: "This site has no images or documents yet.",
+		more: "Show more",
+	},
+
 	media: {
 		search: "Search files",
 		searchPlaceholder: "Search files…",

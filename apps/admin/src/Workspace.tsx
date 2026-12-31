@@ -14,7 +14,7 @@ import { Article } from "./Article";
 import { request, type Document } from "./client";
 import { Dashboard } from "./Dashboard";
 import { Finder } from "./Finder";
-import { MediaView } from "./Media";
+import { MediaLibrary } from "./MediaLibrary";
 import { NewPage } from "./NewPage";
 import type { NewPageDraft } from "./pageKinds";
 import { PageList } from "./PageList";
@@ -66,7 +66,7 @@ const staging = createRoute({
 });
 
 const publications = createRoute({ getParentRoute: () => root, path: "/publications", component: Publications });
-const media = createRoute({ getParentRoute: () => root, path: "/media", component: MediaView });
+const media = createRoute({ getParentRoute: () => root, path: "/media", component: MediaLibrary });
 const team = createRoute({ getParentRoute: () => root, path: "/team", component: Team });
 
 const article = createRoute({

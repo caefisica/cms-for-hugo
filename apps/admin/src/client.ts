@@ -36,6 +36,17 @@ export interface Resource {
 	id: string;
 	filename: string;
 }
+/** An image or document of the site, or an upload that waits in a draft. */
+export interface MediaFile {
+	filename: string;
+	/** Its path in the site. An upload that is not published yet has none. */
+	path?: string;
+	/** Where to load it, below the API's address. */
+	source: string;
+	image: boolean;
+	/** The page whose folder has it. A file that every page can use has none. */
+	page?: { id: string; title: string };
+}
 export interface Document extends Page {
 	autosave?: boolean;
 	source: string;

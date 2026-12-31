@@ -10,8 +10,13 @@ export function pageFolder(path: string) {
 	return path.slice(0, path.lastIndexOf("/") + 1);
 }
 
+/** The folders that have an index page, which owns the files in them. */
+export function bundleFolders(pages: string[]) {
+	return new Set(pages.filter((path) => INDEX_PAGE.test(path)).map(pageFolder));
+}
+
 /** Hugo gives a file to the closest folder above it that has an index page. */
-function ownerFolder(file: string, bundles: Set<string>) {
+export function ownerFolder(file: string, bundles: Set<string>) {
 	let folder = pageFolder(file);
 	while (folder && !bundles.has(folder)) folder = pageFolder(folder.slice(0, -1));
 	return folder;
@@ -20,8 +25,7 @@ function ownerFolder(file: string, bundles: Set<string>) {
 /** The files in Git that belong to the page's folder, without the ones the CMS published for this page. */
 export function siteFiles(store: CmsStore, page: Page) {
 	const folder = pageFolder(page.path);
-	const paths = store.list().map(({ path }) => path);
-	const bundles = new Set(paths.filter((path) => INDEX_PAGE.test(path)).map(pageFolder)).add(folder);
+	const bundles = bundleFolders(store.list().map(({ path }) => path)).add(folder);
 
 	const published = page.live ? store.version(page.id, page.live)!.attachments : [];
 	const managed = new Set(published.map((id) => folder + store.filename(id)!));

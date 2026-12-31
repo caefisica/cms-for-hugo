@@ -57,6 +57,7 @@ function repository(first: Files) {
 			const commit = push(Object.fromEntries(texts), message, author);
 			return { commit, files: new Map(texts.map(([path, text]) => [path, text === null ? null : store(text)])) };
 		},
+		read: async (sha) => new Blob([blobs.get(sha)!]).stream(),
 		startStage: async () => {},
 		user: async (login) => (login.toLowerCase() === "ana-gh" ? { id: 42, login: "Ana-GH" } : undefined),
 	};

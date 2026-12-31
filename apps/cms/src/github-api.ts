@@ -1,4 +1,4 @@
-import { validFilePath, validPagePath } from "./export-plan.js";
+import { isSiteFile, validPagePath } from "./export-plan.js";
 import type { FileChange } from "./publication-plan.js";
 
 export interface GitHubApiOptions {
@@ -26,6 +26,8 @@ export interface GitHubSite {
 	includes(commit: string, ancestor: string): Promise<boolean>;
 	/** Adds one commit to the branch. Fails if the branch has moved past the parent. */
 	commit(input: CommitInput): Promise<{ commit: string; files: Map<string, string | null> }>;
+	/** The content of a file, by its Git ID. */
+	read(sha: string): Promise<ReadableStream>;
 	/** Starts the site's staging workflow. */
 	startStage(stage: string): Promise<void>;
 	/** Finds a person's account. Undefined for an unknown name, an organization or a bot. */
@@ -67,6 +69,7 @@ export function githubSite(options: GitHubApiOptions): GitHubSite {
 		files: (commit) => readTree(options, commit),
 		includes: (commit, ancestor) => includesCommit(options, commit, ancestor),
 		commit: (input) => commitFiles(options, input),
+		read: (sha) => readBlob(options, sha),
 		startStage: (stage) => startStageBuild(options, stage),
 		user: (login) => findUser(options, login),
 	};
@@ -193,10 +196,19 @@ async function readTree(options: GitHubApiOptions, commit: string) {
 	return new Map(files.map(({ path, sha }) => [path, sha]));
 }
 
-/** The path and Git ID of each file under content/ that is not a page. */
+/** The path and Git ID of each file that the CMS lists. */
 export async function readSiteFiles(options: GitHubApiOptions, commit: string) {
 	const files = await readTree(options, commit);
-	return new Map([...files].filter(([path]) => validFilePath(path)));
+	return new Map([...files].filter(([path]) => isSiteFile(path)));
+}
+
+/** The content of a file, by its Git ID. */
+export async function readBlob(options: GitHubApiOptions, sha: string) {
+	const response = await githubResponse(options, "/git/blobs/" + sha, {
+		headers: { accept: "application/vnd.github.raw+json" },
+	});
+	if (!response.ok || !response.body) throw new Error("GitHub did not send the file (status " + response.status + ").");
+	return response.body;
 }
 
 async function commitFiles(options: GitHubApiOptions, { parent, message, author, files, upload }: CommitInput) {

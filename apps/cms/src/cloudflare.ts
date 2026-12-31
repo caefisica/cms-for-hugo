@@ -81,6 +81,7 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 		assertPublishReady: () => {
 			target();
 		},
+		readFile: ({ sha }) => githubSite(target()).read(sha),
 		github: () => githubSite(target()),
 		write: env.AI && workersAiWriter(env.AI),
 	};

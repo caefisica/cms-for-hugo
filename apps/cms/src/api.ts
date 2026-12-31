@@ -2,6 +2,7 @@ import type { Signed } from "./auth.js";
 import { metadata, parameters } from "./metadata.js";
 import { locatePage, type ContentLanguage } from "./languages.js";
 import type { LivePage } from "./live-page.js";
+import { fileResponse, mediaLibrary } from "./media.js";
 import { modelId, pageModels } from "./models.js";
 import { attachmentProblem, MAX_UPLOAD_BYTES, siteFiles } from "./page-files.js";
 import { SiteChangedError, type GitHubSite } from "./github-api.js";
@@ -30,6 +31,8 @@ export interface CmsRuntime {
 	): Promise<string>;
 	/** Reads a published page from the site that visitors see. */
 	livePage?(page: { path: string; source: string }, languages: ContentLanguage[]): Promise<LivePage | null>;
+	/** Reads one of the files that the last sync or publication found on the site. */
+	readFile?(file: { path: string; sha: string }): Promise<BodyInit>;
 	assertPublishReady?(): void | Promise<void>;
 	/** Writes every published page to a local Hugo folder. Absent where the site is on GitHub. */
 	exportPublished?(store: CmsStore): Array<Pick<OutputFile, "path">> | Promise<Array<Pick<OutputFile, "path">>>;
@@ -423,24 +426,18 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 	api.get("/resources/:id", (c) => {
 		const file = store.resource(c.req.param("id"));
 		if (!file) return apiError("NOT_FOUND", "File not found", 404);
-		const types: Record<string, string> = {
-			png: "image/png",
-			jpg: "image/jpeg",
-			jpeg: "image/jpeg",
-			webp: "image/webp",
-			gif: "image/gif",
-			avif: "image/avif",
-		};
-		const type = types[file.filename.split(".").pop()!.toLowerCase()];
-		return new Response(new Uint8Array(file.data), {
-			headers: {
-				"Content-Type": type ?? "application/octet-stream",
-				"Content-Disposition": type ? "inline" : "attachment",
-				"Content-Security-Policy": "default-src 'none'; sandbox",
-				"X-Content-Type-Options": "nosniff",
-				"Cache-Control": "private, no-store",
-			},
-		});
+		return fileResponse(file.filename, new Uint8Array(file.data), "private, no-store");
+	});
+
+	api.get("/media", () => data(mediaLibrary(store)));
+
+	api.get("/files/:sha", async (c) => {
+		const file = store.gitFile(c.req.param("sha"));
+		if (!file || !runtime.readFile) return apiError("NOT_FOUND", "File not found", 404);
+
+		const filename = file.path.slice(file.path.lastIndexOf("/") + 1);
+		// The address names the content, so a browser can keep the file for good.
+		return fileResponse(filename, await runtime.readFile(file), "private, max-age=31536000, immutable");
 	});
 
 	api.post("/resources", async (c) => {
