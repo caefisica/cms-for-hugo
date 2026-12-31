@@ -1,5 +1,5 @@
 import { localEngine } from "./local-engine.js";
-import { protectAdmin } from "./auth.js";
+import { protectAdmin, type AccessOptions } from "./auth.js";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,7 +16,7 @@ export interface CmsAppOptions {
 	databasePath: string;
 	hugoSiteDir: string;
 	adminDistDir?: string;
-	access?: { origin: string; secret?: string };
+	access?: AccessOptions;
 }
 
 export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
@@ -44,9 +44,12 @@ export function createNodeRuntime(hugoSiteDir: string): CmsRuntime {
 
 export function createCmsApp(options: CmsAppOptions): Hono {
 	const store = createNodeCmsStore(options.databasePath);
-	const api = createCmsApi(store, createNodeRuntime(options.hugoSiteDir));
+	const api = createCmsApi(store, {
+		...createNodeRuntime(options.hugoSiteDir),
+		githubLogin: Boolean(options.access?.providers?.github),
+	});
 	const app = new Hono();
-	const secured = options.access ? protectAdmin(api, store.db, options.access.origin, options.access.secret) : api;
+	const secured = options.access ? protectAdmin(api, store.db, options.access) : api;
 	app.all("/admin/api/*", (c) => secured.fetch(c.req.raw));
 
 	const adminDist = options.adminDistDir ?? fileURLToPath(new URL("../../admin/dist", import.meta.url));

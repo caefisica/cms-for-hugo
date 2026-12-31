@@ -39,6 +39,8 @@ export interface CmsRuntime {
 	importHugo?(store: CmsStore): ImportedHugoEntry[] | Promise<ImportedHugoEntry[]>;
 	/** The repository that CI builds the site from. Absent for a local folder. Throws until it is configured. */
 	github?(): GitHubSite;
+	/** Whether people can sign in with GitHub, which proves the account that their commits link to. */
+	githubLogin?: boolean;
 	/** Suggests what a publication changed. Absent without an AI model. */
 	write?: Writer;
 }
@@ -389,9 +391,12 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		});
 	}
 
+	/** Whether people type their GitHub username. Where they can sign in with GitHub, that sets it. */
+	const canLink = Boolean(runtime.github) && !runtime.githubLogin;
+
 	function profile(member?: string) {
 		const author = member && store.authors.get(member);
-		return author ? { ...author, canLink: Boolean(runtime.github) } : null;
+		return author ? { ...author, canLink } : null;
 	}
 
 	api.get("/profile", (c) => data(profile(memberOf(c))));
@@ -403,11 +408,16 @@ export function createCmsApi(store: CmsStore, runtime: CmsRuntime) {
 		if (typeof name !== "string" || !name.trim() || name.length > 80 || /[<>\p{Cc}]/u.test(name))
 			return apiError("INVALID_NAME", "Use a name of up to 80 characters, without < or >.", 400);
 
+		if (!canLink) {
+			if (login) return apiError("VALIDATION", "A username cannot be typed on this CMS.", 400);
+			store.authors.update({ ...author, name: name.trim() });
+			return data(profile(author.id));
+		}
+
 		let account = null;
 		if (login) {
-			if (!runtime.github || typeof login !== "string")
-				return apiError("VALIDATION", "GitHub accounts need a site connected to GitHub.", 400);
-			account = await runtime.github().user(login.trim().replace(/^@/, ""));
+			if (typeof login !== "string") return apiError("VALIDATION", "The username must be text.", 400);
+			account = await runtime.github!().user(login.trim().replace(/^@/, ""));
 			if (!account) return apiError("UNKNOWN_GITHUB_USER", "GitHub has no person with that username.", 400);
 		}
 		store.authors.update({

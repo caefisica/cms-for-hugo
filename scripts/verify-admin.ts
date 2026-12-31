@@ -186,22 +186,26 @@ try {
 	const invitation = await page.locator("code").innerText();
 	await chooseInAccount("Sign out");
 
-	async function enroll(code: string) {
-		await click("Use invitation or recovery code");
-		await page.getByLabel("Invitation or recovery code").fill(code);
+	async function createPasskey() {
 		await click("Create passkey");
 		await follow("Team");
 		await page.getByText("Account recovery").waitFor();
 	}
 
-	await enroll(invitation);
+	// The link differs from the current address only after the #, so it needs a page that starts over.
+	await page.goto("about:blank");
+	await page.goto(invitation);
+	await createPasskey();
+	assert(!page.url().includes("#"));
 	assert.equal(await page.getByLabel("Editor name").count(), 0);
 	await click("Generate recovery code");
 	const recovery = await page.locator("code").innerText();
 	await chooseInAccount("Sign out");
 	await client.send("WebAuthn.removeVirtualAuthenticator", backup);
 	await client.send("WebAuthn.addVirtualAuthenticator", { options });
-	await enroll(recovery);
+	await click("Use invitation or recovery code");
+	await page.getByLabel("Invitation or recovery code").fill(recovery);
+	await createPasskey();
 	assert.equal((await pages()).status(), 200);
 	const store = createNodeCmsStore(databasePath);
 	const path = "content/incoming.md";

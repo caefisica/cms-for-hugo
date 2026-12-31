@@ -23,10 +23,12 @@ bun run dev
 Open <http://localhost:4317/admin/>. Enter the setup code printed by the server and register a passkey. Use **Add passkey** to register a backup device.
 
 In **Team**, generate a recovery code and store it privately. It expires
-after one year. Redeeming it replaces your passkeys and signs out old
-sessions. The administrator can invite editors who can publish all pages.
-Invitations expire after 24 hours. Choose **Use invitation or recovery code**
-on the sign-in screen to register the new device.
+after one year. Redeeming it replaces your passkeys and connected accounts and
+signs out old sessions. To redeem it, choose **Use invitation or recovery code**
+on the sign-in screen. The administrator can invite editors who can publish all
+pages. An invitation is a link that works once and expires after 24 hours.
+A deployed CMS can also offer
+[GitHub and Google sign-in](docs/cloudflare.md#sign-in-with-github-or-google).
 
 The server starts with the fixture
 site in `fixtures/basic-site`. Set `HUGO_SITE_DIR` to manage another Hugo site

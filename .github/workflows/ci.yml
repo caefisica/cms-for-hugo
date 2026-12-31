@@ -64,6 +64,10 @@ jobs:
       CMS_ADMIN_PASSWORD: ${{ secrets.CMS_FOR_HUGO_ADMIN_PASSWORD }}
       CMS_COMMITTER: ${{ vars.CMS_FOR_HUGO_COMMITTER }}
       CMS_SITE_URL: ${{ vars.CMS_FOR_HUGO_SITE_URL }}
+      CMS_GITHUB_CLIENT_ID: ${{ vars.CMS_FOR_HUGO_GITHUB_CLIENT_ID }}
+      CMS_GITHUB_CLIENT_SECRET: ${{ secrets.CMS_FOR_HUGO_GITHUB_CLIENT_SECRET }}
+      CMS_GOOGLE_CLIENT_ID: ${{ vars.CMS_FOR_HUGO_GOOGLE_CLIENT_ID }}
+      CMS_GOOGLE_CLIENT_SECRET: ${{ secrets.CMS_FOR_HUGO_GOOGLE_CLIENT_SECRET }}
 
     steps:
       - name: Require the deployment settings
@@ -107,6 +111,10 @@ jobs:
             printf 'CMS_ADMIN_PASSWORD=%s\n' "$CMS_ADMIN_PASSWORD"
             printf 'CMS_FOR_HUGO_COMMITTER=%s\n' "$CMS_COMMITTER"
             printf 'CMS_FOR_HUGO_SITE_URL=%s\n' "$CMS_SITE_URL"
+            printf 'CMS_FOR_HUGO_GITHUB_CLIENT_ID=%s\n' "$CMS_GITHUB_CLIENT_ID"
+            printf 'CMS_FOR_HUGO_GITHUB_CLIENT_SECRET=%s\n' "$CMS_GITHUB_CLIENT_SECRET"
+            printf 'CMS_FOR_HUGO_GOOGLE_CLIENT_ID=%s\n' "$CMS_GOOGLE_CLIENT_ID"
+            printf 'CMS_FOR_HUGO_GOOGLE_CLIENT_SECRET=%s\n' "$CMS_GOOGLE_CLIENT_SECRET"
           } > .dev.vars
 
       - run: bun run deploy:cloudflare

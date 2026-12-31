@@ -53,11 +53,12 @@ export const en = {
 		canceled: "Passkey request canceled. Try again.",
 		signInFailed: "Could not sign in. Try a registered passkey.",
 		registerFailed: "Could not create a passkey. Check the setup code and try again.",
-		registerHeading: "Register a new device",
+		registerHeading: "Choose how to sign in",
 		setupHeading: "Set up your passkey",
 		signInHeading: "Sign in to your workspace",
+		invitedHelp: "You have an invitation. Choose how you want to sign in from now on.",
 		registerHelp:
-			"Paste your invitation or recovery code, then approve the device prompt. No code? Ask whoever runs this CMS for an invitation. Recovery replaces all previous passkeys.",
+			"Enter your invitation or recovery code and choose how you want to sign in from now on. No code? Ask whoever runs this CMS for an invitation. A recovery code removes your old passkeys and connected accounts.",
 		setupHelp:
 			"Enter the site setup code, then approve your device prompt. After registration, open Team to save a recovery code.",
 		signInHelp: "Use your fingerprint, face, device PIN or security key.",
@@ -68,6 +69,28 @@ export const en = {
 		signIn: "Sign in with a passkey",
 		back: "Back to sign in",
 		useCode: "Use invitation or recovery code",
+	},
+
+	providerLogin: {
+		or: "or",
+		continueWith: (provider: string) => "Continue with " + provider,
+		codeRefused: "That code does not work. It may have expired or been used. Ask for a new one.",
+		problems: {
+			unknown:
+				"Nobody here uses that account yet. Sign in another way and connect it in Team, or open your invitation link.",
+			taken: "That account already belongs to someone else on this CMS.",
+			expired: "That took too long or your access changed. Try again.",
+			canceled: "Sign-in canceled. Try again.",
+			failed: "Could not sign in with that service. Try again.",
+		} as Record<string, string>,
+		heading: "Ways to sign in",
+		help: (providers: string[]) => `Connect ${providers.join(" or ")} to sign in without a passkey.`,
+		githubCredit: "Connecting GitHub also links the changes you publish to your GitHub profile.",
+		notConnected: "Not connected",
+		connect: "Connect",
+		connectTo: (provider: string) => "Connect " + provider,
+		disconnect: "Disconnect",
+		disconnectFrom: (provider: string) => "Disconnect " + provider,
 	},
 
 	shell: {
@@ -447,7 +470,7 @@ export const en = {
 	team: {
 		recovery: "Account recovery",
 		recoveryHelp:
-			"Store the one-time code privately. It expires in a year. Generating a new code replaces your previous one. Using it removes your old passkeys and sessions.",
+			"Store the one-time code privately. It expires in a year. Generating a new code replaces your previous one. Using it removes your old passkeys, connected accounts and sessions.",
 		generate: "Generate recovery code",
 		editors: "Editors",
 		editorsHelp:
@@ -455,7 +478,9 @@ export const en = {
 		editorName: "Editor name",
 		invite: "Invite editor",
 		code: "One-time code",
-		hideCode: "Hide code",
+		invitation: "Invitation link",
+		copy: "Copy",
+		hideCode: "Hide",
 		pending: "Pending",
 		passkeys: (count: number) => (count === 1 ? "1 passkey" : count + " passkeys"),
 		remove: "Remove",

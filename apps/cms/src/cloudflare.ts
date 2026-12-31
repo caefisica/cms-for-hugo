@@ -7,6 +7,7 @@ import { createCmsApi, RuntimeUnavailableError, type CmsRuntime } from "./api.js
 import { ciRoutes } from "./ci.js";
 import { githubSite, parseSignature } from "./github-api.js";
 import { readLivePage } from "./live-page.js";
+import { githubLogin, googleLogin, type LoginProviders } from "./login-providers.js";
 import { Publications } from "./publications.js";
 import { Stages } from "./stages.js";
 import { CmsStore, type SqlDatabase, type SqlStatement } from "./store.js";
@@ -23,6 +24,10 @@ interface Env {
 	CMS_FOR_HUGO_GITHUB_BRANCH?: string;
 	CMS_FOR_HUGO_COMMITTER?: string;
 	CMS_FOR_HUGO_SITE_URL?: string;
+	CMS_FOR_HUGO_GITHUB_CLIENT_ID?: string;
+	CMS_FOR_HUGO_GITHUB_CLIENT_SECRET?: string;
+	CMS_FOR_HUGO_GOOGLE_CLIENT_ID?: string;
+	CMS_FOR_HUGO_GOOGLE_CLIENT_SECRET?: string;
 }
 
 class DurableSqlStatement implements SqlStatement {
@@ -87,6 +92,20 @@ function createCloudflareRuntime(env: Env): CmsRuntime {
 	};
 }
 
+/** Offers each provider whose client ID and secret are both set. */
+function loginProviders(env: Env): LoginProviders {
+	const {
+		CMS_FOR_HUGO_GITHUB_CLIENT_ID: github,
+		CMS_FOR_HUGO_GITHUB_CLIENT_SECRET: githubSecret,
+		CMS_FOR_HUGO_GOOGLE_CLIENT_ID: google,
+		CMS_FOR_HUGO_GOOGLE_CLIENT_SECRET: googleSecret,
+	} = env;
+	return {
+		...(github && githubSecret && { github: githubLogin({ id: github, secret: githubSecret }) }),
+		...(google && googleSecret && { google: googleLogin({ id: google, secret: googleSecret }) }),
+	};
+}
+
 export class CmsStoreDurableObject extends DurableObject<Env> {
 	private readonly app: Hono;
 	private readonly ci: ReturnType<typeof ciRoutes>;
@@ -100,12 +119,17 @@ export class CmsStoreDurableObject extends DurableObject<Env> {
 		super(ctx, env);
 		const store = new CmsStore(new DurableSqlDatabase(ctx.storage));
 		const runtime = createCloudflareRuntime(env);
-		const api = createCmsApi(store, { ...runtime, setAlarm: (due) => ctx.storage.setAlarm(due) });
+		const providers = loginProviders(env);
+		const api = createCmsApi(store, {
+			...runtime,
+			setAlarm: (due) => ctx.storage.setAlarm(due),
+			githubLogin: Boolean(providers.github),
+		});
 		this.wake = api.wake;
 		const origin = env.CMS_ADMIN_ORIGIN;
 		if (!origin) throw new Error("The CMS_ADMIN_ORIGIN secret is required");
 
-		this.app = protectAdmin(api, store.db, origin, env.CMS_ADMIN_PASSWORD);
+		this.app = protectAdmin(api, store.db, { origin, secret: env.CMS_ADMIN_PASSWORD, providers });
 		this.ci = ciRoutes(new Stages(store), new Publications(store, runtime), {
 			origin,
 			repo: env.CMS_FOR_HUGO_GITHUB_REPO,
