@@ -31,8 +31,8 @@ export async function importCatalog(store: CmsStore, catalog: Catalog, options: 
 	// The languages come from the site's configuration, which only a deployment of the CMS reads again.
 	store.setLanguages(catalog.languages);
 	if (head === before) {
-		// A workspace from before the CMS listed files is up to date but has none.
-		if (!store.gitFiles().length) store.setGitFiles(await readSiteFiles(options, head));
+		// A new version of the CMS can list more files than the one that synced last.
+		store.setGitFiles(await readSiteFiles(options, head));
 		return [];
 	}
 

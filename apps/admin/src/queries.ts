@@ -3,6 +3,7 @@ import {
 	request,
 	type Document,
 	type Library,
+	type MediaFile,
 	type PageModel,
 	type Profile,
 	type Publication,
@@ -42,6 +43,12 @@ export const modelsQuery = queryOptions({
 	refetchOnWindowFocus: false,
 });
 
+export const mediaQuery = queryOptions({
+	queryKey: ["media"],
+	queryFn: () => request<MediaFile[]>("media"),
+	staleTime: 0,
+});
+
 export const shortcodesQuery = queryOptions({
 	queryKey: ["shortcodes"],
 	queryFn: () => request<ShortcodeModel[]>("shortcodes"),
@@ -50,7 +57,7 @@ export const shortcodesQuery = queryOptions({
 
 /** Reloads what a sync, a publication or an undo can change. */
 export async function refreshSite(client: QueryClient) {
-	const queries = [libraryQuery, modelsQuery, stagesQuery, publicationsQuery, { queryKey: ["content"] }];
+	const queries = [libraryQuery, modelsQuery, stagesQuery, publicationsQuery, mediaQuery, { queryKey: ["content"] }];
 	await Promise.all(queries.map(({ queryKey }) => client.invalidateQueries({ queryKey })));
 }
 

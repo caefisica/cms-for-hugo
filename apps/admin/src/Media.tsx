@@ -2,21 +2,8 @@ import { useState, useEffect } from "react";
 import { request, uploadFile, type Resource } from "./client";
 import { Button } from "./Button";
 import { plain } from "./listSearch";
-import { ViewHeader } from "./ViewHeader";
 import { ui } from "./interfaceText";
 import styles from "./Media.module.css";
-
-/** Every upload, on a page of its own. */
-export function MediaView() {
-	return (
-		<>
-			<ViewHeader title={ui.views.media} />
-			<div className={styles.view}>
-				<Media />
-			</div>
-		</>
-	);
-}
 
 interface Props {
 	/** Files that the site already has in the page's folder. */

@@ -207,9 +207,15 @@ export class CmsStore {
 		}
 	}
 
-	/** The files under content/ that are not pages, as of the last sync or publication. */
+	/** The site's files that are not pages, as of the last sync or publication. */
 	gitFiles() {
 		return this.db.prepare("SELECT * FROM git_files ORDER BY path").all() as { path: string; sha: string }[];
+	}
+
+	/** A file of the site by its content. Copies of a file share one ID. */
+	gitFile(sha: string) {
+		return this.db.prepare("SELECT * FROM git_files WHERE sha = ? LIMIT 1").get(sha) as
+			{ path: string; sha: string } | undefined;
 	}
 
 	setGitFiles(files: Map<string, string>) {
@@ -353,6 +359,24 @@ export class CmsStore {
 		const row = this.db.prepare("SELECT filename FROM uploads WHERE id = ?").get(id) as
 			{ filename: string } | undefined;
 		return row?.filename;
+	}
+
+	/** The uploads that a draft adds to its page. */
+	unpublishedUploads() {
+		return this.db
+			.prepare(
+				`
+			SELECT uploads.id, uploads.filename, pages.id AS page
+			FROM pages
+			JOIN versions AS draft ON draft.id = pages.draft
+			JOIN json_each(draft.attachments) AS attached
+			JOIN uploads ON uploads.id = attached.value
+			LEFT JOIN versions AS live ON live.id = pages.live
+			WHERE NOT EXISTS (SELECT 1 FROM json_each(coalesce(live.attachments, '[]')) WHERE value = uploads.id)
+			ORDER BY draft.created DESC
+		`,
+			)
+			.all() as { id: string; filename: string; page: string }[];
 	}
 
 	resource(id: string) {

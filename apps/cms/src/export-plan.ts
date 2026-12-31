@@ -52,6 +52,12 @@ export function validFilePath(path: string): boolean {
 	);
 }
 
+/** A file that the CMS lists: one of a page's, or one that every page can use, which the CMS never changes. */
+export function isSiteFile(path: string): boolean {
+	const shared = /^(static|assets)\//.test(path) && path.split("/").every((part) => validName(part));
+	return shared || validFilePath(path);
+}
+
 export function validName(name: string): boolean {
 	return Boolean(name) && !name.startsWith(".") && !/[\\/:\x00-\x1f]/.test(name);
 }

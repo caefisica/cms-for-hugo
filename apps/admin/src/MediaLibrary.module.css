@@ -1,0 +1,132 @@
+.filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	padding: 10px 24px;
+}
+
+.search {
+	flex: 0 1 260px;
+	min-height: var(--control);
+}
+
+.help {
+	margin: 0;
+	padding: 0 24px 12px;
+	color: var(--muted);
+	font-size: 13px;
+}
+
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+	gap: 20px 16px;
+	margin: 0;
+	padding: 4px 24px 24px;
+	list-style: none;
+}
+
+.card {
+	display: grid;
+	align-content: start;
+	gap: 2px;
+	min-width: 0;
+	font-size: 13px;
+}
+
+.file {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	color: var(--ink);
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.picture {
+	display: grid;
+	place-items: center;
+	height: 128px;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--tint);
+}
+
+.file:hover .picture {
+	border-color: var(--rim);
+}
+
+/* Most drawings are dark lines on nothing, so the paper stays white in dark mode. */
+.picture img {
+	width: 100%;
+	height: 126px;
+	object-fit: contain;
+	background: #fff;
+}
+
+.document {
+	display: grid;
+	justify-items: center;
+	gap: 6px;
+	color: var(--muted);
+	font-size: 12px;
+}
+
+.name,
+.page,
+.shared {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.page {
+	color: var(--accent);
+	text-decoration: none;
+}
+
+.page:hover {
+	text-decoration: underline;
+}
+
+.shared {
+	color: var(--muted);
+}
+
+.draft {
+	color: var(--warn);
+}
+
+.empty {
+	margin: 0;
+	padding: 48px 24px;
+	color: var(--muted);
+	text-align: center;
+}
+
+.more {
+	display: grid;
+	justify-items: center;
+	padding: 0 24px 32px;
+}
+
+@media (max-width: 800px) {
+	.filters {
+		padding: 12px 16px 8px;
+	}
+
+	.search {
+		flex: 1 0 100%;
+	}
+
+	.help {
+		padding-inline: 16px;
+	}
+
+	.grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		padding-inline: 16px;
+	}
+}

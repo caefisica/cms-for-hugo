@@ -327,6 +327,20 @@ export const es: Text = {
 		uploadFailed: "No se pudo subir el archivo. Inténtalo de nuevo.",
 	},
 
+	mediaLibrary: {
+		search: "Buscar por archivo o página",
+		kind: "Tipo de archivo",
+		all: "Todos",
+		images: "Imágenes",
+		documents: "Documentos",
+		help: "Cada página guarda sus archivos en su propia carpeta. Para agregar uno, abre la página que lo usa.",
+		shared: (folder) => `Compartido: ${folder}`,
+		draft: "Sin publicar",
+		noMatch: "Ningún archivo coincide.",
+		empty: "Este sitio todavía no tiene imágenes ni documentos.",
+		more: "Mostrar más",
+	},
+
 	media: {
 		search: "Buscar archivos",
 		searchPlaceholder: "Buscar archivos…",
