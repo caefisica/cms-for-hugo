@@ -1,0 +1,16 @@
+.current {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 16px;
+	border-top: 1px solid var(--line);
+}
+
+.address {
+	min-width: 0;
+	margin: 0;
+	color: var(--muted);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}

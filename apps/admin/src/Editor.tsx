@@ -237,6 +237,7 @@ export function Editor({
 						<>
 							{!view.site.heading && <div className={styles.head}>{title}</div>}
 							<PageView
+								language={page.language}
 								ref={canvas}
 								view={view}
 								body={meta.body}
@@ -282,6 +283,7 @@ export function Editor({
 							{!formOnly && (
 								<WritingCanvas
 									ref={canvas}
+									language={page.language}
 									body={meta.body}
 									files={files}
 									busy={busy}

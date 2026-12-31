@@ -1,4 +1,4 @@
-.finder {
+.picker {
 	width: min(600px, 94vw);
 	max-height: 70dvh;
 	margin-top: 12dvh;
@@ -8,12 +8,12 @@
 	box-shadow: var(--shadow);
 }
 
-.finder[open] {
+.picker[open] {
 	display: flex;
 	flex-direction: column;
 }
 
-.finder::backdrop {
+.picker::backdrop {
 	background: var(--shade);
 }
 

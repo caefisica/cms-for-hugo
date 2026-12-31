@@ -35,6 +35,7 @@ import styles from "./PageView.module.css";
 interface Props {
 	ref?: Ref<CanvasHandle>;
 	view: SiteView;
+	language: string;
 	body: string;
 	/** The page's text fields by name. */
 	fields: Map<string, string>;

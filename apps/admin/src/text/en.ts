@@ -239,7 +239,19 @@ export const en = {
 		code: { label: "Code", words: "codigo" },
 		divider: { label: "Divider", words: "line hr linea separador" },
 		table: { label: "Table", words: "grid tabla" },
+		link: { label: "Link to a page", words: "url web address enlace pagina direccion" },
 		media: { label: "Image or file", words: "media photo pdf upload imagen foto archivo" },
+	},
+
+	link: {
+		add: "Add a link",
+		change: "Change link",
+		input: "Page or web address",
+		placeholder: "Find a page, or paste a web address…",
+		web: "Web address",
+		goesTo: (target: string) => "Goes to " + target,
+		remove: "Remove link",
+		nothing: (query: string) => `No published page matches “${query}”.`,
 	},
 
 	shortcode: {

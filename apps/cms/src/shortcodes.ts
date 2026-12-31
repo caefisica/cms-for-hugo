@@ -1,4 +1,4 @@
-import { shortcodeTags, type PlacedShortcodeTag } from "@cms-for-hugo/hugo/shortcode";
+import { isLinkHelper, shortcodeTags, type PlacedShortcodeTag } from "@cms-for-hugo/hugo/shortcode";
 import { isLong, reusedValues } from "./values.js";
 
 export interface ShortcodeParamModel {
@@ -28,8 +28,6 @@ interface Use {
 	inline: boolean;
 }
 
-/** Hugo's own link helpers. They go inside a Markdown link, not in the text. */
-const linkHelpers = new Set(["ref", "relref"]);
 const fileName = /^[^@:]+\.[a-z][a-z\d]{1,4}$/i;
 
 function most<T>(items: T[], matches: (item: T) => boolean) {
@@ -83,7 +81,7 @@ export function shortcodeModels(sources: string[]): ShortcodeModel[] {
 
 	for (const source of sources) {
 		for (const tag of shortcodeTags(source)) {
-			if (linkHelpers.has(tag.name)) continue;
+			if (isLinkHelper(tag.name)) continue;
 			if (tag.closing) {
 				closings.set(tag.name, (closings.get(tag.name) ?? 0) + 1);
 				continue;

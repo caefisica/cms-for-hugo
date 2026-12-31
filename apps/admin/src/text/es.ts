@@ -262,7 +262,19 @@ export const es: Text = {
 		code: { label: "Código", words: "code" },
 		divider: { label: "Línea divisoria", words: "hr separador divider" },
 		table: { label: "Tabla", words: "cuadro table" },
+		link: { label: "Enlace a una página", words: "url web direccion link page" },
 		media: { label: "Imagen o archivo", words: "foto pdf subir image file media" },
+	},
+
+	link: {
+		add: "Agregar un enlace",
+		change: "Cambiar el enlace",
+		input: "Página o dirección web",
+		placeholder: "Busca una página o pega una dirección web…",
+		web: "Dirección web",
+		goesTo: (target) => "Lleva a " + target,
+		remove: "Quitar el enlace",
+		nothing: (query) => `Ninguna página publicada coincide con “${query}”.`,
 	},
 
 	shortcode: {
