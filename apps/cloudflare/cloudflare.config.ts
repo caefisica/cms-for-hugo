@@ -26,12 +26,8 @@ export default defineConfig({
 		entrypoint: "../cms/src/cloudflare.ts",
 		observability: {
 			enabled: true,
-			logs: {
-				enabled: true,
-				headSamplingRate: 1,
-				persist: true,
-				invocationLogs: true,
-			},
+			redactQueryString: true,
+			issues: { enabled: true },
 		},
 		assets: {
 			runWorkerFirst: true,
